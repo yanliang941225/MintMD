@@ -561,6 +561,27 @@ export const enUS: Record<MessageKey, string> = {
   "palette.label": "Text",
   "palette.legend": "Legend",
 
+  /* ---------- class editor / ER ---------- */
+  "classEditor.title": "New UML Class",
+  "classEditor.name": "Class name",
+  "classEditor.attrs": "Attributes (one per line)",
+  "classEditor.methods": "Methods (one per line)",
+  "classEditor.lineHint": "e.g. + id: int · prefix _ for private",
+  "classEditor.hint": "Double-click the class name to rename; attr/method texts are editable too",
+  "classEditor.insert": "Insert class",
+  "palette.er": "ER Diagram",
+  "palette.erEntity": "Entity",
+  "palette.erWeakEntity": "Weak entity",
+  "palette.erKeyAttr": "Key attribute",
+  "palette.erAttr": "Attribute",
+  "palette.erMultivalued": "Multivalued",
+  "palette.erDerived": "Derived",
+  "palette.erRelationship": "Relationship",
+  "palette.erCrowFoot": "1:N crow's foot",
+  "palette.erTotal": "Total participation",
+  "palette.erPartial": "Partial participation",
+  "palette.multiplicity": "Multiplicity",
+
   /* misc */
   "common.ok": "OK",
   "common.cancel": "Cancel",

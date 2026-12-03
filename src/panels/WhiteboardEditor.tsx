@@ -5,7 +5,12 @@ import "@excalidraw/excalidraw/index.css";
 import { Icon } from "../ui/Icon";
 import { useI18n, getLocale } from "../i18n";
 import { ShapePalette } from "./ShapePalette";
-import { nextDropPosition, type PaletteItem } from "./whiteboard-palette";
+import { ClassEditor, type ClassSpec } from "./ClassEditor";
+import {
+  classBoxCustom,
+  nextDropPosition,
+  type PaletteItem,
+} from "./whiteboard-palette";
 
 /** Minimal shape of an Excalidraw scene we persist inside the diagram block. */
 export interface WhiteboardScene {
@@ -82,6 +87,7 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
   const [dirty, setDirty] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(true);
+  const [classEditorOpen, setClassEditorOpen] = useState(false);
   const modalRef = useRef<HTMLDivElement>(null);
   const excalidrawApi = useRef<{
     getSceneElements: () => unknown[];
@@ -107,15 +113,31 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
     }
   }, []);
 
-  /** Drop a palette symbol onto the canvas at a cascading position. */
-  const insertPaletteItem = (item: PaletteItem) => {
+  /** Append generated elements to the scene. */
+  const appendElements = (els: unknown[]) => {
     const api = excalidrawApi.current;
-    if (!api) return;
-    const { x, y } = nextDropPosition();
-    const els = item.build(x, y);
-    const current = api.getSceneElements().filter((e) => !(e as { isDeleted?: boolean }).isDeleted);
+    if (!api || !els.length) return;
+    const current = api
+      .getSceneElements()
+      .filter((e) => !(e as { isDeleted?: boolean }).isDeleted);
     api.updateScene({ elements: [...current, ...els] });
     setDirty(true);
+  };
+
+  /** Drop a palette symbol onto the canvas at a cascading position. */
+  const insertPaletteItem = (item: PaletteItem) => {
+    if (item.needsEdit === "class") {
+      // collect name / attributes / methods first
+      setClassEditorOpen(true);
+      return;
+    }
+    const { x, y } = nextDropPosition();
+    appendElements(item.build(x, y));
+  };
+
+  const insertCustomClass = (spec: ClassSpec) => {
+    const { x, y } = nextDropPosition();
+    appendElements(classBoxCustom(x, y, spec.name, spec.attributes, spec.methods));
   };
 
   // Esc closes (the native fullscreen Esc is handled by the browser first)
@@ -204,6 +226,13 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
           />
           </div>
         </div>
+
+        {classEditorOpen && (
+          <ClassEditor
+            onConfirm={insertCustomClass}
+            onClose={() => setClassEditorOpen(false)}
+          />
+        )}
 
         <div className="ie-footer">
           <span className="about-text">

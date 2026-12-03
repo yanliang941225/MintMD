@@ -2034,3 +2034,15 @@
   text-align: center;
   line-height: 1.2;
 }
+
+/* Class editor dialog (stacked above the whiteboard modal) */
+.class-editor {
+  width: min(460px, calc(100vw - 48px));
+  z-index: 260;
+}
+
+.class-editor .field textarea {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+}

@@ -557,6 +557,27 @@ export const zhCN = {
   "palette.label": "文字",
   "palette.legend": "图例",
 
+  /* ---------- class editor / ER ---------- */
+  "classEditor.title": "新建 UML 类",
+  "classEditor.name": "类名",
+  "classEditor.attrs": "属性（每行一条）",
+  "classEditor.methods": "方法（每行一条）",
+  "classEditor.lineHint": "例如：+ id: int　下划线用 _ 表示私有",
+  "classEditor.hint": "插入后可双击类名直接改；属性/方法文字也可双击编辑",
+  "classEditor.insert": "插入类",
+  "palette.er": "ER 图",
+  "palette.erEntity": "实体",
+  "palette.erWeakEntity": "弱实体",
+  "palette.erKeyAttr": "主键属性",
+  "palette.erAttr": "属性",
+  "palette.erMultivalued": "多值属性",
+  "palette.erDerived": "派生属性",
+  "palette.erRelationship": "联系",
+  "palette.erCrowFoot": "1:N 鸦爪",
+  "palette.erTotal": "完全参与",
+  "palette.erPartial": "部分参与",
+  "palette.multiplicity": "多重性",
+
   /* misc */
   "common.ok": "好",
   "common.cancel": "取消",
