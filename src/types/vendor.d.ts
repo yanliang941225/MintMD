@@ -44,3 +44,25 @@ declare module "wavedrom/skins/dark.js" {
   const skin: { dark: unknown };
   export = skin;
 }
+
+
+declare module "turndown" {
+  interface Rule {
+    filter: string | ((node: HTMLElement | Node) => boolean);
+    replacement: (content: string, node: HTMLElement | Node, options?: unknown) => string;
+  }
+  interface Options {
+    headingStyle?: "setext" | "atx";
+    hr?: string;
+    bulletListMarker?: "-" | "+" | "*";
+    codeBlockStyle?: "indented" | "fenced";
+    emDelimiter?: "_" | "*";
+    strongDelimiter?: "__" | "**";
+  }
+  class TurndownService {
+    constructor(options?: Options);
+    addRule(name: string, rule: Rule): this;
+    turndown(html: string | HTMLElement | Node): string;
+  }
+  export default TurndownService;
+}

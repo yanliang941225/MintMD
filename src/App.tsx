@@ -27,6 +27,7 @@ import {
   ImageEditor,
   type ImageEditorSource,
 } from "./panels/ImageEditor";
+import { WebClipper } from "./panels/WebClipper";
 import type { ViewMode } from "./types";
 import { useShortcuts } from "./app/use-shortcuts";
 
@@ -47,6 +48,7 @@ export default function App() {
   const saveTimers = useRef<Map<string, number>>(new Map());
   const sourceRef = useRef<SourceEditorHandle>(null);
   const [imageEdit, setImageEdit] = useState<ImageEditorSource | null>(null);
+  const [clipOpen, setClipOpen] = useState(false);
   const imageEditPos = useRef<number>(-1);
   const previewScrollRef = useRef<HTMLDivElement>(null);
   const syncingScroll = useRef(false);
@@ -309,6 +311,9 @@ export default function App() {
           <button type="button" className="menu-btn" onClick={() => void handleSave()}>
             保存
           </button>
+          <button type="button" className="menu-btn" onClick={() => setClipOpen(true)}>
+            网页剪藏
+          </button>
           <div className="menu-dropdown">
             <button type="button" className="menu-btn">
               导出 ▾
@@ -567,6 +572,19 @@ export default function App() {
       </div>
 
       <SelectionAiToolbar />
+      <WebClipper
+        open={clipOpen}
+        onClose={() => setClipOpen(false)}
+        onInsert={(md) => {
+          const ed = getLiveEditor();
+          const mode = useUi.getState().viewMode;
+          if (ed && mode === "write") {
+            ed.chain().focus().insertContentAt(ed.state.doc.content.size, `\n\n${md}`).run();
+          } else {
+            sourceRef.current?.insert(md);
+          }
+        }}
+      />
       <ImageEditor
         source={imageEdit}
         onClose={() => setImageEdit(null)}
