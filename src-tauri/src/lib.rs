@@ -273,9 +273,97 @@ async fn ai_request(
     Ok(text)
 }
 
+/// Register MintMD as the OS default handler for Markdown files.
+/// Windows: writes HKCU registry (no admin).  Linux: xdg-mime.
+/// macOS: LaunchServices decides via Info.plist; we run `duti` when
+/// present and otherwise report that the user should use Finder → Get Info.
+#[tauri::command]
+async fn set_default_markdown_app() -> Result<String, String> {
+    #[cfg(target_os = "windows")]
+    {
+        // HKCU\Software\Classes\.md → MintMD; per-user, no elevation.
+        let exe = std::env::current_exe()
+            .map_err(|e| e.to_string())?
+            .to_string_lossy()
+            .replace('\\', "\\\\");
+        for ext in ["md", "markdown", "mdown", "mkd"] {
+            let _ = std::process::Command::new("reg")
+                .args([
+                    "add",
+                    &format!("HKCU\\Software\\Classes\\.{ext}"),
+                    "/ve",
+                    "/d",
+                    "MintMD.Markdown",
+                    "/f",
+                ])
+                .output();
+            let _ = std::process::Command::new("reg")
+                .args([
+                    "add",
+                    "HKCU\\Software\\Classes\\MintMD.Markdown\\shell\\open\\command",
+                    "/ve",
+                    "/d",
+                    &format!("\"{exe}\" \"%1\""),
+                    "/f",
+                ])
+                .output();
+        }
+        return Ok("Windows 注册表已写入（对当前用户生效）".into());
+    }
+    #[cfg(target_os = "linux")]
+    {
+        // Write a .desktop entry then xdg-mime default.
+        let out = std::process::Command::new("sh")
+            .arg("-c")
+            .arg(
+                "mkdir -p ~/.local/share/applications && \
+                 printf '[Desktop Entry]\\nName=MintMD\\nExec=mintmd %f\\nMimeType=text/markdown;\\nType=Application\\n' > ~/.local/share/applications/mintmd.desktop && \
+                 xdg-mime default mintmd.desktop text/markdown",
+            )
+            .output()
+            .map_err(|e| e.to_string())?;
+        if out.status.success() {
+            return Ok("已通过 xdg-mime 注册（text/markdown）".into());
+        }
+        return Err(String::from_utf8_lossy(&out.stderr).to_string());
+    }
+    #[cfg(target_os = "macos")]
+    {
+        // Best effort via duti; otherwise tell the user the Finder steps.
+        let ok = std::process::Command::new("duti")
+            .args(["-s", "com.mintmd.app", ".md", "all"])
+            .output();
+        return match ok {
+            Ok(o) if o.status.success() => Ok("已通过 duti 设置为默认".into()),
+            _ => Ok(
+                "macOS 需要用户确认：右键任意 .md 文件 → 显示简介 → 打开方式 → 选 MintMD → 全部更改"
+                    .into(),
+            ),
+        };
+    }
+    #[allow(unreachable_code)]
+    {
+        Err("当前平台不支持".into())
+    }
+}
+
+/// The first CLI argument that points at an existing file (Windows/Linux
+/// pass the double-clicked document as argv[1]).
+fn file_from_args() -> Option<String> {
+    std::env::args().nth(1).filter(|a| {
+        !a.starts_with('-') && std::path::Path::new(a).is_file()
+    })
+}
+
+/// Tell the webview to open a document (emitted as the `mintmd://open-file` event).
+fn emit_open_file(app: &tauri::AppHandle, path: std::path::PathBuf) {
+    use tauri::Emitter;
+    let _ = app.emit("mintmd://open-file", path.to_string_lossy().to_string());
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_shell::init())
@@ -296,7 +384,27 @@ pub fn run() {
             secret_get,
             secret_delete,
             harden_config_file,
+            set_default_markdown_app,
         ])
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("error while running MintMD");
+
+    let app_handle = app.handle().clone();
+
+    // Windows / Linux: the document arrives as a CLI argument at launch.
+    if let Some(path) = file_from_args() {
+        emit_open_file(&app_handle, std::path::PathBuf::from(path));
+    }
+
+    app.run(|handle, event| {
+        // macOS: Finder "Open With" / default-app double-click arrives here.
+        // Tauri 2 exposes the paths as `urls` (file:// URLs).
+        if let tauri::RunEvent::Opened { urls } = event {
+            for url in urls {
+                if let Ok(path) = url.to_file_path() {
+                    emit_open_file(handle, path);
+                }
+            }
+        }
+    });
 }

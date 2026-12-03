@@ -2046,3 +2046,22 @@
   font-size: 12px;
   line-height: 1.5;
 }
+
+/* Default-app row in Settings */
+.default-app-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--fg) 2%, transparent);
+}
+
+.default-app-title {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 2px;
+}

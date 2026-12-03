@@ -595,6 +595,35 @@ export function SettingsPage() {
                 onChange={(e) => setSetting("autoSave", e.target.checked)}
               />
             </Field>
+            <div className="default-app-row">
+              <div>
+                <div className="default-app-title">
+                  {t("settings.defaultApp")}
+                </div>
+                <small className="field-hint">
+                  {t("settings.defaultAppHint")}
+                </small>
+              </div>
+              <button
+                type="button"
+                className="primary-btn"
+                onClick={() => {
+                  void (async () => {
+                    try {
+                      const { invoke } = await import("@tauri-apps/api/core");
+                      const msg = await invoke<string>(
+                        "set_default_markdown_app",
+                      );
+                      useUi.getState().showToast(msg);
+                    } catch (e) {
+                      useUi.getState().showToast(String(e));
+                    }
+                  })();
+                }}
+              >
+                {t("settings.setDefault")}
+              </button>
+            </div>
             <Field label={t("settings.spellcheck")} checkbox>
               <input
                 type="checkbox"

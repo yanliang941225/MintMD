@@ -99,6 +99,30 @@ function AppInner() {
     });
   }, []);
 
+  // OS "open with" / double-click on .md files (macOS Opened event, Win/Linux argv)
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    void (async () => {
+      try {
+        const { listen } = await import("@tauri-apps/api/event");
+        unlisten = await listen<string>("mintmd://open-file", (e) => {
+          const path = e.payload;
+          if (path) {
+            void useWorkspace
+              .getState()
+              .openPath(path)
+              .catch(() => undefined);
+          }
+        });
+      } catch {
+        /* browser dev */
+      }
+    })();
+    return () => {
+      unlisten?.();
+    };
+  }, []);
+
   // Load saved chat sessions
   useEffect(() => {
     void useChatSessions.getState().init();
