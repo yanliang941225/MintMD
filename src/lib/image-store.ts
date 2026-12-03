@@ -74,3 +74,38 @@ export async function pickAndStoreImage(): Promise<StoredImage | null> {
 export function canStoreLocally(): boolean {
   return isTauri();
 }
+
+
+/** Overwrite (or create) an image asset with new PNG bytes. */
+export async function saveImageBytes(
+  bytes: Uint8Array,
+  opts: { filePath?: string | null; ref?: string | null },
+): Promise<{ filePath: string; displayUrl: string; ref: string }> {
+  const { assetLocationFor, assetRef, makeAssetFileName } = await import("./assets");
+  const { writeBinaryFile, isTauri } = await import("./tauri");
+  const { ensureActiveDocPath } = await import("./doc-actions");
+
+  // Prefer overwriting the original file so markdown refs stay valid.
+  if (opts.filePath) {
+    await writeBinaryFile(opts.filePath, bytes);
+    return {
+      filePath: opts.filePath,
+      displayUrl: await toDisplayUrl(opts.filePath) + `?v=${Date.now()}`,
+      ref: opts.ref ?? opts.filePath,
+    };
+  }
+
+  // Otherwise store under the active document's assets folder.
+  const docPath = await ensureActiveDocPath();
+  const loc = assetLocationFor(docPath);
+  if (!loc) throw new Error("无法确定文档位置，无法保存图片");
+  const name = makeAssetFileName("png");
+  const filePath = `${loc.dirPath}/${name}`;
+  await writeBinaryFile(filePath, bytes);
+  void isTauri;
+  return {
+    filePath,
+    displayUrl: await toDisplayUrl(filePath),
+    ref: assetRef(loc, name),
+  };
+}

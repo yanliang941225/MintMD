@@ -18,7 +18,15 @@ import { useWorkspace } from "./stores/workspace";
 import { useUi } from "./stores/ui";
 import { isTauri } from "./lib/tauri";
 import { exportDocument } from "./export/export";
-import { pickAndStoreImage } from "./lib/image-store";
+import { pickAndStoreImage, saveImageBytes } from "./lib/image-store";
+import {
+  onImageEditRequest,
+  type ImageEditRequest,
+} from "./editor/portable-image";
+import {
+  ImageEditor,
+  type ImageEditorSource,
+} from "./panels/ImageEditor";
 import type { ViewMode } from "./types";
 import { useShortcuts } from "./app/use-shortcuts";
 
@@ -38,6 +46,8 @@ export default function App() {
   const [exporting, setExporting] = useState(false);
   const saveTimers = useRef<Map<string, number>>(new Map());
   const sourceRef = useRef<SourceEditorHandle>(null);
+  const [imageEdit, setImageEdit] = useState<ImageEditorSource | null>(null);
+  const imageEditPos = useRef<number>(-1);
   const previewScrollRef = useRef<HTMLDivElement>(null);
   const syncingScroll = useRef(false);
   const [previewContent, setPreviewContent] = useState("");
@@ -58,6 +68,14 @@ export default function App() {
         .setViewMode(useSettings.getState().settings.viewMode);
     });
   }, [initSettings]);
+
+  // Image edit requests from clicking "edit" on an image node
+  useEffect(() => {
+    return onImageEditRequest((req: ImageEditRequest) => {
+      imageEditPos.current = req.pos;
+      setImageEdit({ src: req.src, ref: req.ref, filePath: null });
+    });
+  }, []);
 
   // Custom CSS
   useEffect(() => {
@@ -529,6 +547,36 @@ export default function App() {
       </div>
 
       <SelectionAiToolbar />
+      <ImageEditor
+        source={imageEdit}
+        onClose={() => setImageEdit(null)}
+        onSave={async (bytes, src) => {
+          const saved = await saveImageBytes(bytes, {
+            filePath: src.filePath,
+            ref: src.ref,
+          });
+          const ed = getLiveEditor();
+          const pos = imageEditPos.current;
+          if (ed && pos >= 0) {
+            const node = ed.state.doc.nodeAt(pos);
+            if (node) {
+              ed
+                .chain()
+                .focus()
+                .command(({ tr }) => {
+                  tr.setNodeMarkup(pos, undefined, {
+                    ...node.attrs,
+                    src: saved.displayUrl,
+                    ref: saved.ref,
+                  });
+                  return true;
+                })
+                .run();
+            }
+          }
+          ui.showToast("图片已保存");
+        }}
+      />
       <SettingsPage />
       {ui.toast && <div className="toast">{ui.toast}</div>}
     </div>
