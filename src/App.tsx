@@ -1,4 +1,186 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { MintEditor, editorToMarkdown } from "./editor/MintEditor";
+import { SourceEditor } from "./editor/SourceEditor";
+import { EditorToolbar } from "./editor/EditorToolbar";
+import { getLiveEditor } from "./editor/bridge";
+import { FileTree } from "./panels/FileTree";
+import { Outline } from "./panels/Outline";
+import { FindReplace } from "./panels/FindReplace";
+import { AiSidebar } from "./panels/AiSidebar";
+import { SettingsPanel } from "./panels/Settings";
+import { SelectionAiToolbar } from "./panels/SelectionAiToolbar";
+import { useSettings } from "./stores/settings";
+import { useWorkspace } from "./stores/workspace";
+import { useUi } from "./stores/ui";
+import { isTauri } from "./lib/tauri";
+import { exportDocument } from "./export/export";
+
 export default function App() {
+  const initSettings = useSettings((s) => s.init);
+  const settings = useSettings((s) => s.settings);
+  const resolvedTheme = useSettings((s) => s.resolvedTheme);
+  const ws = useWorkspace();
+  const ui = useUi();
+  const [leftTab, setLeftTab] = useState<"files" | "outline">("files");
+  const [exporting, setExporting] = useState(false);
+  const saveTimer = useRef<number>(0);
+
+  const active = ws.getActive();
+
+  useEffect(() => {
+    void initSettings();
+  }, [initSettings]);
+
+  // Apply custom CSS
+  useEffect(() => {
+    let el = document.getElementById("mint-custom-css") as HTMLStyleElement | null;
+    if (!el) {
+      el = document.createElement("style");
+      el.id = "mint-custom-css";
+      document.head.appendChild(el);
+    }
+    el.textContent = settings.customCss || "";
+  }, [settings.customCss]);
+
+  // Open a blank document on first launch (guard against StrictMode double-run)
+  const bootstrapped = useRef(false);
+  useEffect(() => {
+    if (bootstrapped.current) return;
+    bootstrapped.current = true;
+    if (useWorkspace.getState().files.length === 0) {
+      useWorkspace.getState().openNew();
+    }
+  }, []);
+
+  const onContentChange = useCallback(
+    (id: string, md: string) => {
+      const { files } = useWorkspace.getState();
+      const current = files.find((f) => f.id === id);
+      if (current && current.content !== md) {
+        useWorkspace.getState().setContent(id, md);
+      }
+      if (useSettings.getState().settings.autoSave) {
+        window.clearTimeout(saveTimer.current);
+        saveTimer.current = window.setTimeout(() => {
+          void useWorkspace.getState().saveFile(id);
+        }, 500);
+      }
+    },
+    [],
+  );
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod) return;
+      const key = e.key.toLowerCase();
+
+      if (key === "s" && e.shiftKey) {
+        e.preventDefault();
+        void handleSaveAs();
+      } else if (key === "s") {
+        e.preventDefault();
+        void handleSave();
+      } else if (key === "o" && !e.shiftKey) {
+        e.preventDefault();
+        void handleOpen();
+      } else if (key === "n") {
+        e.preventDefault();
+        ws.openNew();
+      } else if (key === "f" && !e.shiftKey) {
+        e.preventDefault();
+        ui.setFindOpen(true);
+      } else if (key === "p" && e.shiftKey) {
+        e.preventDefault();
+        ui.setSourceMode(!useUi.getState().sourceMode);
+      } else if (key === "j") {
+        e.preventDefault();
+        ui.toggleAi();
+      } else if (key === "\\") {
+        e.preventDefault();
+        ui.setLeftPanel(ui.leftPanel === "hidden" ? "files" : "hidden");
+      } else if (key === "b" && e.shiftKey) {
+        e.preventDefault();
+        const s = useSettings.getState().settings;
+        useSettings.getState().setSetting("focusMode", !s.focusMode);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleSave = async () => {
+    const file = ws.getActive();
+    if (!file) return;
+    if (!file.path) {
+      await handleSaveAs();
+      return;
+    }
+    const ok = await ws.saveFile(file.id);
+    ui.showToast(ok ? "已保存" : "保存失败");
+  };
+
+  const handleSaveAs = async () => {
+    const file = ws.getActive();
+    if (!file) return;
+    if (!isTauri()) {
+      // browser dev fallback
+      const blob = new Blob([file.content], { type: "text/markdown" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = file.name || "untitled.md";
+      a.click();
+      ui.showToast("已下载");
+      return;
+    }
+    const { save } = await import("@tauri-apps/plugin-dialog");
+    const path = await save({
+      title: "另存为",
+      defaultPath: file.name || "untitled.md",
+      filters: [{ name: "Markdown", extensions: ["md", "markdown"] }],
+    });
+    if (!path) return;
+    const ok = await ws.saveFileAs(file.id, path);
+    ui.showToast(ok ? "已保存" : "保存失败");
+  };
+
+  const handleOpen = async () => {
+    if (!isTauri()) return;
+    const { open } = await import("@tauri-apps/plugin-dialog");
+    const path = await open({
+      multiple: false,
+      title: "打开文件",
+      filters: [
+        { name: "Markdown", extensions: ["md", "markdown", "txt"] },
+      ],
+    });
+    if (typeof path === "string") await ws.openPath(path);
+  };
+
+  const handleExport = async (format: "html" | "pdf" | "docx" | "md") => {
+    const file = ws.getActive();
+    if (!file) return;
+    setExporting(true);
+    try {
+      const md =
+        file.content ||
+        (getLiveEditor() ? editorToMarkdown(getLiveEditor()!) : "");
+      await exportDocument(format, md, file.name.replace(/\.(md|markdown)$/i, "") || "document");
+      ui.showToast(`已导出 ${format.toUpperCase()}`);
+    } catch (e) {
+      ui.showToast(`导出失败：${e}`);
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const toggleTheme = () => {
+    const next = resolvedTheme === "dark" ? "light" : "dark";
+    useSettings.getState().setTheme(next);
+  };
+
   return (
     <div className="app-shell">
       <header className="app-titlebar">
@@ -8,10 +190,197 @@ export default function App() {
           </span>
           <span className="app-name">MintMD</span>
         </div>
+
+        <nav className="menu-bar">
+          <button type="button" className="menu-btn" onClick={() => ws.openNew()}>
+            新建
+          </button>
+          <button type="button" className="menu-btn" onClick={() => void handleOpen()}>
+            打开
+          </button>
+          <button type="button" className="menu-btn" onClick={() => void handleSave()}>
+            保存
+          </button>
+          <div className="menu-dropdown">
+            <button type="button" className="menu-btn">
+              导出 ▾
+            </button>
+            <div className="menu-dropdown-content">
+              <button type="button" onClick={() => void handleExport("md")}>
+                Markdown
+              </button>
+              <button type="button" onClick={() => void handleExport("html")}>
+                HTML
+              </button>
+              <button type="button" onClick={() => void handleExport("pdf")}>
+                PDF
+              </button>
+              <button type="button" onClick={() => void handleExport("docx")}>
+                Word (.docx)
+              </button>
+            </div>
+          </div>
+        </nav>
+
+        <div className="titlebar-tabs">
+          {ws.files.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              className={`tab${f.id === ws.activeId ? " is-active" : ""}`}
+              onClick={() => ws.setActive(f.id)}
+            >
+              <span className="tab-name">
+                {f.dirty ? "● " : ""}
+                {f.name}
+              </span>
+              <span
+                className="tab-close"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void ws.closeFile(f.id);
+                }}
+              >
+                ×
+              </span>
+            </button>
+          ))}
+        </div>
+
+        <div className="titlebar-actions">
+          <button
+            type="button"
+            className="icon-btn"
+            title="源码模式 (⌘⇧P)"
+            onClick={() => ui.setSourceMode(!ui.sourceMode)}
+          >
+            {ui.sourceMode ? "◧" : "⌨"}
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            title="专注模式 (⌘⇧B)"
+            onClick={() =>
+              useSettings
+                .getState()
+                .setSetting("focusMode", !useSettings.getState().settings.focusMode)
+            }
+          >
+            ◎
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            title="打字机模式"
+            onClick={() =>
+              useSettings
+                .getState()
+                .setSetting(
+                  "typewriterMode",
+                  !useSettings.getState().settings.typewriterMode,
+                )
+            }
+          >
+            ⏎
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            title="查找 (⌘F)"
+            onClick={() => ui.setFindOpen(true)}
+          >
+            ⌕
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            title="AI 助手 (⌘J)"
+            onClick={() => ui.toggleAi()}
+          >
+            ✦
+          </button>
+          <button type="button" className="icon-btn" title="主题" onClick={toggleTheme}>
+            {resolvedTheme === "dark" ? "☾" : "☀"}
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            title="设置"
+            onClick={() => ui.setSettingsOpen(true)}
+          >
+            ⚙
+          </button>
+        </div>
       </header>
-      <main className="app-main">
-        <p className="app-hint">正在构建中…</p>
-      </main>
+
+      <div className="app-body">
+        {ui.leftPanel !== "hidden" && (
+          <aside className="left-sidebar" style={{ width: settings.sidebarWidth }}>
+            <div className="sidebar-tabs">
+              <button
+                type="button"
+                className={`sidebar-tab${leftTab === "files" ? " is-active" : ""}`}
+                onClick={() => setLeftTab("files")}
+              >
+                文件
+              </button>
+              <button
+                type="button"
+                className={`sidebar-tab${leftTab === "outline" ? " is-active" : ""}`}
+                onClick={() => setLeftTab("outline")}
+              >
+                大纲
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                title="隐藏侧栏"
+                onClick={() => ui.setLeftPanel("hidden")}
+              >
+                ‹
+              </button>
+            </div>
+            {leftTab === "files" ? <FileTree /> : <Outline />}
+          </aside>
+        )}
+
+        <section className="center-pane">
+          {!ui.sourceMode && <EditorToolbar />}
+          <FindReplace />
+          <div className="editor-surface">
+            {active && ui.sourceMode ? (
+              <SourceEditor
+                value={active.content}
+                onChange={(v) => onContentChange(active.id, v)}
+                fontSize={settings.fontSize}
+                fontFamily={settings.fontFamily}
+              />
+            ) : active ? (
+              <MintEditor
+                key={active.id}
+                content={active.content}
+                onChange={(md) => onContentChange(active.id, md)}
+              />
+            ) : (
+              <div className="app-hint">没有打开的文档</div>
+            )}
+          </div>
+          <footer className="status-bar">
+            <span>{active?.name ?? "—"}</span>
+            <span>
+              {ui.wordCount} 词 · {ui.charCount} 字
+            </span>
+            <span>{ui.sourceMode ? "源码模式" : "WYSIWYG"}</span>
+            {exporting && <span>导出中…</span>}
+          </footer>
+        </section>
+
+        <AiSidebar />
+      </div>
+
+      <SelectionAiToolbar />
+      <SettingsPanel />
+      {ui.toast && <div className="toast">{ui.toast}</div>}
     </div>
   );
 }

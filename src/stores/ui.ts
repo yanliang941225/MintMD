@@ -1,0 +1,76 @@
+import { create } from "zustand";
+import { AiMessage, OutlineItem } from "../types";
+
+interface UiState {
+  leftPanel: "files" | "outline" | "hidden";
+  aiOpen: boolean;
+  settingsOpen: boolean;
+  sourceMode: boolean;
+  findOpen: boolean;
+  findQuery: string;
+  replaceQuery: string;
+  outline: OutlineItem[];
+  wordCount: number;
+  charCount: number;
+  toast: string | null;
+
+  setLeftPanel: (p: UiState["leftPanel"]) => void;
+  toggleAi: () => void;
+  setSettingsOpen: (open: boolean) => void;
+  setSourceMode: (on: boolean) => void;
+  setFindOpen: (open: boolean) => void;
+  setFindQuery: (q: string) => void;
+  setReplaceQuery: (q: string) => void;
+  setOutline: (items: OutlineItem[]) => void;
+  setCounts: (wordCount: number, charCount: number) => void;
+  showToast: (msg: string) => void;
+}
+
+export const useUi = create<UiState>((set) => ({
+  leftPanel: "files",
+  aiOpen: false,
+  settingsOpen: false,
+  sourceMode: false,
+  findOpen: false,
+  findQuery: "",
+  replaceQuery: "",
+  outline: [],
+  wordCount: 0,
+  charCount: 0,
+  toast: null,
+
+  setLeftPanel: (p) => set({ leftPanel: p }),
+  toggleAi: () => set((s) => ({ aiOpen: !s.aiOpen })),
+  setSettingsOpen: (open) => set({ settingsOpen: open }),
+  setSourceMode: (on) => set({ sourceMode: on }),
+  setFindOpen: (open) => set({ findOpen: open }),
+  setFindQuery: (q) => set({ findQuery: q }),
+  setReplaceQuery: (q) => set({ replaceQuery: q }),
+  setOutline: (items) => set({ outline: items }),
+  setCounts: (wordCount, charCount) => set({ wordCount, charCount }),
+  showToast: (msg) => {
+    set({ toast: msg });
+    window.setTimeout(() => set({ toast: null }), 2200);
+  },
+}));
+
+interface AiState {
+  messages: AiMessage[];
+  streaming: boolean;
+  addMessage: (m: AiMessage) => void;
+  updateMessage: (id: string, patch: Partial<AiMessage>) => void;
+  setStreaming: (v: boolean) => void;
+  clear: () => void;
+}
+
+export const useAiChat = create<AiState>((set) => ({
+  messages: [],
+  streaming: false,
+  addMessage: (m) => set((s) => ({ messages: [...s.messages, m] })),
+  updateMessage: (id, patch) =>
+    set((s) => ({
+      messages: s.messages.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+    })),
+  setStreaming: (v) => set({ streaming: v }),
+  clear: () => set({ messages: [] }),
+}));
