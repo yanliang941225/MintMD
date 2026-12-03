@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "../ui/Icon";
 import {
   adjust,
   canvasToPngBytes,
@@ -329,8 +330,8 @@ export function ImageEditor({ source, onClose, onSave }: ImageEditorProps) {
       >
         <div className="modal-header">
           <h2>编辑图片</h2>
-          <button type="button" className="icon-btn" onClick={onClose}>
-            ✕
+          <button type="button" className="icon-btn" title="关闭" aria-label="关闭" onClick={onClose}>
+            <Icon name="close" size={16} />
           </button>
         </div>
 
@@ -339,35 +340,44 @@ export function ImageEditor({ source, onClose, onSave }: ImageEditorProps) {
             type="button"
             className={`tb-btn${tool === "crop" ? " is-active" : ""}`}
             onClick={() => setTool("crop")}
+            title="裁剪：拖拽框选保留区域"
+            aria-label="裁剪"
           >
-            裁剪
+            <Icon name="crop" size={16} />
+            <span className="tb-label">裁剪</span>
           </button>
           <button
             type="button"
             className={`tb-btn${tool === "draw" ? " is-active" : ""}`}
             onClick={() => setTool("draw")}
+            title="涂鸦：自由画笔"
+            aria-label="涂鸦"
           >
-            涂鸦
+            <Icon name="draw" size={16} />
+            <span className="tb-label">涂鸦</span>
           </button>
           <button
             type="button"
             className={`tb-btn${tool === "erase" ? " is-active" : ""}`}
             onClick={() => setTool("erase")}
+            title="橡皮：擦除涂鸦笔迹"
+            aria-label="橡皮"
           >
-            橡皮
+            <Icon name="eraser" size={16} />
+            <span className="tb-label">橡皮</span>
           </button>
           <span className="tb-sep" />
-          <button type="button" className="tb-btn" onClick={() => doRotate(-1)} title="逆时针 90°">
-            ⟲ 90°
+          <button type="button" className="tb-btn" onClick={() => doRotate(-1)} title="逆时针旋转 90°" aria-label="逆时针旋转">
+            <Icon name="rotateLeft" size={16} />
           </button>
-          <button type="button" className="tb-btn" onClick={() => doRotate(1)} title="顺时针 90°">
-            ⟳ 90°
+          <button type="button" className="tb-btn" onClick={() => doRotate(1)} title="顺时针旋转 90°" aria-label="顺时针旋转">
+            <Icon name="rotateRight" size={16} />
           </button>
-          <button type="button" className="tb-btn" onClick={() => doFlip("h")} title="水平翻转">
-            ⇋
+          <button type="button" className="tb-btn" onClick={() => doFlip("h")} title="水平翻转" aria-label="水平翻转">
+            <Icon name="flipH" size={16} />
           </button>
-          <button type="button" className="tb-btn" onClick={() => doFlip("v")} title="垂直翻转">
-            ⤒
+          <button type="button" className="tb-btn" onClick={() => doFlip("v")} title="垂直翻转" aria-label="垂直翻转">
+            <Icon name="flipV" size={16} />
           </button>
           <span className="tb-sep" />
           {tool === "crop" && (
@@ -426,14 +436,15 @@ export function ImageEditor({ source, onClose, onSave }: ImageEditorProps) {
             />
           </label>
           <span className="tb-sep" />
-          <button type="button" className="tb-btn" onClick={undo} disabled={history.current.length <= 1}>
-            ↺
+          <button type="button" className="tb-btn" onClick={undo} disabled={history.current.length <= 1} title="撤销 ⌘Z" aria-label="撤销">
+            <Icon name="undo" size={16} />
           </button>
-          <button type="button" className="tb-btn" onClick={redo} disabled={future.current.length === 0}>
-            ↻
+          <button type="button" className="tb-btn" onClick={redo} disabled={future.current.length === 0} title="重做 ⌘⇧Z" aria-label="重做">
+            <Icon name="redo" size={16} />
           </button>
-          <button type="button" className="tb-btn" onClick={reset} title="撤销全部编辑，回到原图">
-            恢复原图
+          <button type="button" className="tb-btn" onClick={reset} title="撤销全部编辑，回到原图" aria-label="恢复原图">
+            <Icon name="refresh" size={16} />
+            <span className="tb-label">恢复原图</span>
           </button>
         </div>
 

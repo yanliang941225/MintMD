@@ -7,6 +7,7 @@ import {
 } from "../lib/tauri";
 import { useWorkspace } from "../stores/workspace";
 import { useUi } from "../stores/ui";
+import { Icon } from "../ui/Icon";
 
 async function pickFolder(): Promise<string | null> {
   if (isTauri()) {
@@ -69,7 +70,13 @@ function TreeRow({
         style={{ paddingLeft: 8 + depth * 14 }}
         onClick={toggle}
       >
-        <span className="tree-icon">{entry.is_dir ? (expanded ? "▾" : "▸") : "·"}</span>
+        <span className="tree-icon">
+          {entry.is_dir ? (
+            <Icon name={expanded ? "chevronDown" : "chevronRight"} size={12} />
+          ) : (
+            <Icon name="fileNew" size={12} />
+          )}
+        </span>
         <span className="tree-name">{entry.name}</span>
       </button>
       {expanded &&
@@ -124,31 +131,34 @@ export function FileTree() {
             type="button"
             className="icon-btn"
             title="打开文件"
+            aria-label="打开文件"
             onClick={async () => {
               const f = await pickFile();
               if (f) await openPath(f);
             }}
           >
-            ⌕
+            <Icon name="fileOpen" size={15} />
           </button>
           <button
             type="button"
             className="icon-btn"
             title="打开文件夹"
+            aria-label="打开文件夹"
             onClick={async () => {
               const dir = await pickFolder();
               if (dir) openFolder(dir);
             }}
           >
-            ⊕
+            <Icon name="folder" size={15} />
           </button>
           <button
             type="button"
             className="icon-btn"
-            title="刷新"
+            title="刷新列表"
+            aria-label="刷新"
             onClick={() => void refresh()}
           >
-            ↻
+            <Icon name="refresh" size={15} />
           </button>
         </div>
       </div>

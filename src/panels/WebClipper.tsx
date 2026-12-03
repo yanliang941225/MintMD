@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { clipToNote, htmlToMarkdown } from "../lib/html-to-md";
 import { useUi } from "../stores/ui";
+import { Icon } from "../ui/Icon";
 
 const SELECTION_CSS = `
   .mint-clip-select {
@@ -246,8 +247,8 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
       <div className="modal web-clipper" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h2>网页剪藏</h2>
-          <button type="button" className="icon-btn" onClick={onClose}>
-            ✕
+          <button type="button" className="icon-btn" title="关闭" aria-label="关闭" onClick={onClose}>
+            <Icon name="close" size={16} />
           </button>
         </div>
 

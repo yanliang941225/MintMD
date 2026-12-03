@@ -10,6 +10,7 @@ import {
 import { ShortcutsSettings } from "./ShortcutsSettings";
 import { protocolLabel, testProfile } from "../ai/providers";
 import { clearSessionGrants } from "../ai/permissions";
+import { Icon } from "../ui/Icon";
 
 type CategoryId =
   | "general"
@@ -475,9 +476,11 @@ export function SettingsPage() {
             <button
               type="button"
               className="icon-btn"
+              title="关闭设置"
+              aria-label="关闭"
               onClick={() => setOpen(false)}
             >
-              ✕
+              <Icon name="close" size={16} />
             </button>
           </div>
           <div className="settings-main-body">{body}</div>

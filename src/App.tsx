@@ -28,6 +28,7 @@ import {
   type ImageEditorSource,
 } from "./panels/ImageEditor";
 import { WebClipper } from "./panels/WebClipper";
+import { Icon } from "./ui/Icon";
 import type { ViewMode } from "./types";
 import { useShortcuts } from "./app/use-shortcuts";
 
@@ -365,31 +366,34 @@ export default function App() {
           <button
             type="button"
             className={`icon-btn${toolbarVisible ? " is-on" : ""}`}
-            title="工具栏（⌘⇧T）"
+            title={toolbarVisible ? "隐藏工具栏 ⌘⇧T" : "显示工具栏 ⌘⇧T"}
+            aria-label="切换工具栏"
             onClick={() =>
               useSettings
                 .getState()
                 .setSetting("toolbarVisible", !toolbarVisible)
             }
           >
-            {toolbarVisible ? "⊟" : "⊞"}
+            <Icon name="toolbar" size={16} />
           </button>
           <button
             type="button"
-            className="icon-btn"
-            title="专注模式 (⌘⇧B)"
+            className={`icon-btn${settings.focusMode ? " is-on" : ""}`}
+            title="专注模式 F8（其余段落变淡）"
+            aria-label="专注模式"
             onClick={() =>
               useSettings
                 .getState()
                 .setSetting("focusMode", !useSettings.getState().settings.focusMode)
             }
           >
-            ◎
+            <Icon name="focus" size={16} />
           </button>
           <button
             type="button"
-            className="icon-btn"
-            title="打字机模式"
+            className={`icon-btn${settings.typewriterMode ? " is-on" : ""}`}
+            title="打字机模式 F9（当前行居中）"
+            aria-label="打字机模式"
             onClick={() =>
               useSettings
                 .getState()
@@ -399,34 +403,43 @@ export default function App() {
                 )
             }
           >
-            ⏎
+            <Icon name="typewriter" size={16} />
           </button>
           <button
             type="button"
             className="icon-btn"
-            title="查找 (⌘F)"
+            title="查找 ⌘F"
+            aria-label="查找"
             onClick={() => ui.setFindOpen(true)}
           >
-            ⌕
+            <Icon name="search" size={16} />
           </button>
           <button
             type="button"
             className="ai-cta-btn"
-            title="AI 助手 (⌘J)"
+            title="AI 助手 ⌘J"
+            aria-label="AI 助手"
             onClick={() => ui.toggleAi()}
           >
-            ✦ AI
+            <Icon name="ai" size={15} /> AI
           </button>
-          <button type="button" className="icon-btn" title="主题" onClick={toggleTheme}>
-            {resolvedTheme === "dark" ? "☾" : "☀"}
+          <button
+            type="button"
+            className="icon-btn"
+            title={resolvedTheme === "dark" ? "切换到浅色主题" : "切换到深色主题"}
+            aria-label="切换主题"
+            onClick={toggleTheme}
+          >
+            <Icon name={resolvedTheme === "dark" ? "sun" : "moon"} size={16} />
           </button>
           <button
             type="button"
             className="icon-btn"
             title="设置"
+            aria-label="设置"
             onClick={() => ui.setSettingsOpen(true)}
           >
-            ⚙
+            <Icon name="settings" size={16} />
           </button>
         </div>
       </header>
@@ -452,10 +465,11 @@ export default function App() {
               <button
                 type="button"
                 className="icon-btn"
-                title="隐藏侧栏"
+                title="隐藏侧栏 ⌘\"
+                aria-label="隐藏侧栏"
                 onClick={() => ui.setLeftPanel("hidden")}
               >
-                ‹
+                <Icon name="chevronLeft" size={16} />
               </button>
             </div>
             {leftTab === "files" ? <FileTree /> : <Outline />}

@@ -4,6 +4,8 @@ import { subscribeLiveEditor } from "./bridge";
 import type { SourceEditorHandle } from "./SourceEditor";
 import type { ViewMode } from "../types";
 import { diagramInsertItems } from "../diagrams";
+import { Icon, TextMark, type IconName } from "../ui/Icon";
+import { TableActions, TablePicker, type TableSpec } from "./TablePicker";
 
 function Btn({
   onClick,
@@ -23,6 +25,7 @@ function Btn({
       type="button"
       className={`tb-btn${active ? " is-active" : ""}`}
       title={title}
+      aria-label={title}
       disabled={disabled}
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
@@ -32,7 +35,55 @@ function Btn({
   );
 }
 
-const Sep = () => <span className="tb-sep" />;
+/** Icon button sized for the editor toolbar (18px glyph in 28px hit area). */
+function IconBtn(props: {
+  icon: IconName;
+  title: string;
+  onClick: () => void;
+  active?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <Btn
+      title={props.title}
+      onClick={props.onClick}
+      active={props.active}
+      disabled={props.disabled}
+    >
+      <Icon name={props.icon} size={17} />
+    </Btn>
+  );
+}
+
+const Sep = () => <span className="tb-sep" aria-hidden />;
+
+/** Table insert button + grid picker popover. */
+function TableMenu({ onInsert }: { onInsert: (spec: TableSpec) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span className="menu-dropdown" style={{ position: "relative", display: "inline-flex" }}>
+      <button
+        type="button"
+        className={`tb-btn${open ? " is-active" : ""}`}
+        title="表格 ⌘T（悬停网格选择行×列）"
+        aria-label="插入表格"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <Icon name="table" size={17} />
+      </button>
+      {open && (
+        <TablePicker
+          onClose={() => setOpen(false)}
+          onInsert={(spec) => {
+            onInsert(spec);
+            setOpen(false);
+          }}
+        />
+      )}
+    </span>
+  );
+}
 
 function DiagramMenu({
   onInsert,
@@ -61,10 +112,13 @@ function DiagramMenu({
         type="button"
         className={`tb-btn${open ? " is-active" : ""}`}
         title="插入专业图形 / 图表"
+        aria-label="插入专业图形或图表"
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => setOpen((v) => !v)}
       >
-        图表 ▾
+        <Icon name="chart" size={17} />
+        <span className="tb-label">图表</span>
+        <Icon name="chevronDown" size={12} />
       </button>
       {open && (
         <div className="menu-dropdown-content diagram-menu">
@@ -76,7 +130,7 @@ function DiagramMenu({
               onAiGenerate();
             }}
           >
-            ✦ AI 生成图形…
+            <Icon name="ai" size={14} /> AI 生成图形…
           </button>
           {items.map((item) => (
             <button
@@ -97,12 +151,9 @@ function DiagramMenu({
 }
 
 export interface EditorToolbarProps {
-  /** Active view mode — decides which command set is shown. */
   viewMode: ViewMode;
-  /** Source-mode command handle (source & split). */
   source: React.RefObject<SourceEditorHandle | null>;
   onInsertImage: () => void;
-  /** Open the AI sidebar with a diagram-generation prompt. */
   onAiGenerate: () => void;
 }
 
@@ -138,117 +189,134 @@ export function EditorToolbar({
 
   /* ---------- WYSIWYG commands ---------- */
   if (!useSource && editor) {
+    const inTable = editor.isActive("table");
     return (
       <div className="editor-toolbar">
-        <Btn
-          title="撤销"
+        {inTable && (
+          <>
+            <TableActions
+              can={{
+                addRowBefore: editor.can().addRowBefore(),
+                addRowAfter: editor.can().addRowAfter(),
+                addColumnBefore: editor.can().addColumnBefore(),
+                addColumnAfter: editor.can().addColumnAfter(),
+                deleteRow: editor.can().deleteRow(),
+                deleteColumn: editor.can().deleteColumn(),
+              }}
+              on={{
+                addRowBefore: () => editor.chain().focus().addRowBefore().run(),
+                addRowAfter: () => editor.chain().focus().addRowAfter().run(),
+                addColumnBefore: () => editor.chain().focus().addColumnBefore().run(),
+                addColumnAfter: () => editor.chain().focus().addColumnAfter().run(),
+                deleteRow: () => editor.chain().focus().deleteRow().run(),
+                deleteColumn: () => editor.chain().focus().deleteColumn().run(),
+                deleteTable: () => editor.chain().focus().deleteTable().run(),
+              }}
+            />
+            <Sep />
+          </>
+        )}
+        <IconBtn
+          icon="undo"
+          title="撤销 ⌘Z"
           onClick={() => editor.chain().focus().undo().run()}
           disabled={!editor.can().undo()}
-        >
-          ↺
-        </Btn>
-        <Btn
-          title="重做"
+        />
+        <IconBtn
+          icon="redo"
+          title="重做 ⌘⇧Z"
           onClick={() => editor.chain().focus().redo().run()}
           disabled={!editor.can().redo()}
-        >
-          ↻
-        </Btn>
+        />
         <Sep />
         {[1, 2, 3, 4].map((lvl) => (
           <Btn
             key={lvl}
-            title={`标题 ${lvl}`}
+            title={`${lvl} 级标题 ⌘${lvl}`}
             active={editor.isActive("heading", { level: lvl })}
             onClick={() =>
               editor.chain().focus().toggleHeading({ level: lvl as 1 }).run()
             }
           >
-            H{lvl}
+            <span className="tb-heading">H{lvl}</span>
           </Btn>
         ))}
         <Sep />
         <Btn
-          title="粗体 (⌘B)"
+          title="加粗 ⌘B"
           active={editor.isActive("bold")}
           onClick={() => editor.chain().focus().toggleBold().run()}
         >
-          <strong>B</strong>
+          <TextMark kind="bold" />
         </Btn>
         <Btn
-          title="斜体 (⌘I)"
+          title="斜体 ⌘I"
           active={editor.isActive("italic")}
           onClick={() => editor.chain().focus().toggleItalic().run()}
         >
-          <em>I</em>
+          <TextMark kind="italic" />
         </Btn>
         <Btn
-          title="删除线"
-          active={editor.isActive("strike")}
-          onClick={() => editor.chain().focus().toggleStrike().run()}
-        >
-          <s>S</s>
-        </Btn>
-        <Btn
-          title="下划线"
+          title="下划线 ⌘U"
           active={editor.isActive("underline")}
           onClick={() => editor.chain().focus().toggleUnderline().run()}
         >
-          <u>U</u>
+          <TextMark kind="underline" />
         </Btn>
         <Btn
-          title="行内代码"
+          title="删除线 Alt+Shift+5"
+          active={editor.isActive("strike")}
+          onClick={() => editor.chain().focus().toggleStrike().run()}
+        >
+          <TextMark kind="strike" />
+        </Btn>
+        <IconBtn
+          icon="code"
+          title="行内代码 ⌘E"
           active={editor.isActive("code")}
           onClick={() => editor.chain().focus().toggleCode().run()}
-        >
-          {"</>"}
-        </Btn>
-        <Btn
-          title="高亮"
+        />
+        <IconBtn
+          icon="highlight"
+          title="高亮 ⌘⇧H"
           active={editor.isActive("mintHighlight")}
           onClick={() => editor.chain().focus().toggleMintHighlight().run()}
-        >
-          <mark>HL</mark>
-        </Btn>
+        />
         <Sep />
-        <Btn
-          title="无序列表"
+        <IconBtn
+          icon="listBullet"
+          title="无序列表 ⌘⇧]"
           active={editor.isActive("bulletList")}
           onClick={() => editor.chain().focus().toggleBulletList().run()}
-        >
-          •≡
-        </Btn>
-        <Btn
-          title="有序列表"
+        />
+        <IconBtn
+          icon="listOrdered"
+          title="有序列表 ⌘⇧["
           active={editor.isActive("orderedList")}
           onClick={() => editor.chain().focus().toggleOrderedList().run()}
-        >
-          1.
-        </Btn>
-        <Btn
-          title="任务列表"
+        />
+        <IconBtn
+          icon="listTask"
+          title="任务列表 ⌘⇧X"
           active={editor.isActive("taskList")}
           onClick={() => editor.chain().focus().toggleTaskList().run()}
-        >
-          ☑
-        </Btn>
-        <Btn
-          title="引用"
+        />
+        <IconBtn
+          icon="quote"
+          title="引用 ⌘⇧Q"
           active={editor.isActive("blockquote")}
           onClick={() => editor.chain().focus().toggleBlockquote().run()}
-        >
-          ❝
-        </Btn>
-        <Btn
-          title="代码块"
+        />
+        <IconBtn
+          icon="codeBlock"
+          title="代码块 ⌘⇧K"
           active={editor.isActive("codeBlock")}
           onClick={() => editor.chain().focus().toggleCodeBlock().run()}
-        >
-          {"{ }"}
-        </Btn>
+        />
         <Sep />
-        <Btn
-          title="链接 (⌘K)"
+        <IconBtn
+          icon="link"
+          title="链接 ⌘K"
           active={editor.isActive("link")}
           onClick={() => {
             const prev = editor.getAttributes("link").href as string | undefined;
@@ -265,32 +333,33 @@ export function EditorToolbar({
               .setLink({ href: url })
               .run();
           }}
-        >
-          🔗
-        </Btn>
-        <Btn title="插入图片（自动保存到本地资源目录）" onClick={onInsertImage}>
-          🖼
-        </Btn>
-        <Btn
-          title="表格"
-          onClick={() =>
+        />
+        <IconBtn
+          icon="image"
+          title="插入图片 ⌘⇧I（自动保存到本地资源目录）"
+          onClick={onInsertImage}
+        />
+        <TableMenu
+          onInsert={(spec) =>
             editor
               .chain()
               .focus()
-              .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+              .insertTable({
+                rows: spec.rows,
+                cols: spec.cols,
+                withHeaderRow: spec.withHeaderRow,
+              })
               .run()
           }
-        >
-          ⊞
-        </Btn>
-        <Btn
-          title="分割线"
+        />
+        <IconBtn
+          icon="divider"
+          title="分割线 ⌘⇧-"
           onClick={() => editor.chain().focus().setHorizontalRule().run()}
-        >
-          ―
-        </Btn>
-        <Btn
-          title="行内公式"
+        />
+        <IconBtn
+          icon="formula"
+          title="行内公式 ⌘⇧M"
           onClick={() => {
             const tex = window.prompt("LaTeX 行内公式", "E = mc^2");
             if (tex === null) return;
@@ -300,11 +369,10 @@ export function EditorToolbar({
               .insertContent({ type: "mathInline", attrs: { content: tex } })
               .run();
           }}
-        >
-          𝑥²
-        </Btn>
-        <Btn
-          title="公式块"
+        />
+        <IconBtn
+          icon="formulaBlock"
+          title="公式块 ⌘⇧B"
           onClick={() => {
             const tex = window.prompt("LaTeX 公式块", "\\int_0^1 x^2 dx");
             if (tex === null) return;
@@ -314,9 +382,7 @@ export function EditorToolbar({
               .insertContent({ type: "mathBlock", attrs: { content: tex } })
               .run();
           }}
-        >
-          ∑
-        </Btn>
+        />
         <Sep />
         <DiagramMenu
           onAiGenerate={onAiGenerate}
@@ -344,109 +410,87 @@ export function EditorToolbar({
 
   return (
     <div className="editor-toolbar">
-      <Btn
-        title="粗体"
-        onClick={() => run((h) => h.wrap("**", "**", "粗体"))}
-      >
-        <strong>B</strong>
+      <Btn title="加粗 **文字**" onClick={() => run((h) => h.wrap("**", "**", "粗体"))}>
+        <TextMark kind="bold" />
       </Btn>
-      <Btn title="斜体" onClick={() => run((h) => h.wrap("*", "*", "斜体"))}>
-        <em>I</em>
+      <Btn title="斜体 *文字*" onClick={() => run((h) => h.wrap("*", "*", "斜体"))}>
+        <TextMark kind="italic" />
       </Btn>
-      <Btn title="删除线" onClick={() => run((h) => h.wrap("~~", "~~", "删除"))}>
-        <s>S</s>
+      <Btn title="删除线 ~~文字~~" onClick={() => run((h) => h.wrap("~~", "~~", "删除"))}>
+        <TextMark kind="strike" />
       </Btn>
-      <Btn title="行内代码" onClick={() => run((h) => h.wrap("`", "`", "code"))}>
-        {"</>"}
+      <Btn title="行内代码 `code`" onClick={() => run((h) => h.wrap("`", "`", "code"))}>
+        <Icon name="code" size={17} />
       </Btn>
-      <Btn title="高亮" onClick={() => run((h) => h.wrap("==", "==", "高亮"))}>
-        <mark>HL</mark>
+      <Btn title="高亮 ==文字==" onClick={() => run((h) => h.wrap("==", "==", "高亮"))}>
+        <Icon name="highlight" size={17} />
       </Btn>
-      <Btn
-        title="链接"
+      <IconBtn
+        icon="link"
+        title="链接 [文字](url)"
         onClick={() => {
           const url = window.prompt("链接地址", "https://");
           if (url === null) return;
           run((h) => h.wrap("[", `](${url})`, "链接文字"));
         }}
-      >
-        🔗
-      </Btn>
+      />
       <Sep />
       {[1, 2, 3, 4].map((lvl) => (
         <Btn
           key={lvl}
-          title={`标题 ${lvl}（再点取消）`}
+          title={`${lvl} 级标题（再点取消）`}
           onClick={() => run((h) => h.linePrefix("#".repeat(lvl) + " "))}
         >
-          H{lvl}
+          <span className="tb-heading">H{lvl}</span>
         </Btn>
       ))}
       <Sep />
-      <Btn
-        title="无序列表"
-        onClick={() => run((h) => h.linePrefix("- "))}
-      >
-        •≡
-      </Btn>
-      <Btn
-        title="有序列表"
+      <IconBtn icon="listBullet" title="无序列表 - " onClick={() => run((h) => h.linePrefix("- "))} />
+      <IconBtn
+        icon="listOrdered"
+        title="有序列表 1. "
         onClick={() => run((h) => h.linePrefix("1. "))}
-      >
-        1.
-      </Btn>
-      <Btn
-        title="任务列表"
+      />
+      <IconBtn
+        icon="listTask"
+        title="任务列表 - [ ] "
         onClick={() => run((h) => h.linePrefix("- [ ] "))}
-      >
-        ☑
-      </Btn>
-      <Btn
-        title="引用"
-        onClick={() => run((h) => h.linePrefix("> "))}
-      >
-        ❝
-      </Btn>
-      <Btn
-        title="代码块"
+      />
+      <IconBtn icon="quote" title="引用 > " onClick={() => run((h) => h.linePrefix("> "))} />
+      <IconBtn
+        icon="codeBlock"
+        title="代码块 ``` ```"
         onClick={() => run((h) => h.insert("```\n\n```"))}
-      >
-        {"{ }"}
-      </Btn>
+      />
       <Sep />
-      <Btn title="插入图片" onClick={onInsertImage}>
-        🖼
-      </Btn>
-      <Btn
-        title="表格"
-        onClick={() =>
-          run((h) =>
-            h.insert(
-              "| 列1 | 列2 | 列3 |\n| --- | --- | --- |\n|  |  |  |",
+      <IconBtn icon="image" title="插入图片" onClick={onInsertImage} />
+      <TableMenu
+        onInsert={(spec) => {
+          const header = Array.from({ length: spec.cols }, (_, i) => ` 列${i + 1} `).join("|");
+          const sep = Array.from({ length: spec.cols }, () => " --- ").join("|");
+          const blank = Array.from({ length: spec.cols }, () => "     ").join("|");
+          const lines = [
+            `|${header}|`,
+            `|${sep}|`,
+            ...Array.from(
+              { length: Math.max(0, spec.rows - (spec.withHeaderRow ? 1 : 0)) },
+              () => `|${blank}|`,
             ),
-          )
-        }
-      >
-        ⊞
-      </Btn>
-      <Btn
-        title="分割线"
-        onClick={() => run((h) => h.insert("---"))}
-      >
-        ―
-      </Btn>
-      <Btn
-        title="行内公式"
+          ];
+          run((h) => h.insert(lines.join("\n")));
+        }}
+      />
+      <IconBtn icon="divider" title="分割线 ---" onClick={() => run((h) => h.insert("---"))} />
+      <IconBtn
+        icon="formula"
+        title="行内公式 $...$"
         onClick={() => run((h) => h.wrap("$", "$", "E = mc^2"))}
-      >
-        𝑥²
-      </Btn>
-      <Btn
-        title="公式块"
+      />
+      <IconBtn
+        icon="formulaBlock"
+        title="公式块 $$...$$"
         onClick={() => run((h) => h.insert("$$\n\n$$"))}
-      >
-        ∑
-      </Btn>
+      />
       <Sep />
       <DiagramMenu
         onAiGenerate={onAiGenerate}

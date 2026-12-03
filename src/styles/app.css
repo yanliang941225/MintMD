@@ -1384,3 +1384,229 @@
   white-space: pre-wrap;
   color: var(--fg);
 }
+
+/* ===== Unified icon sizing ===== */
+.icon {
+  display: block;
+  flex-shrink: 0;
+}
+
+/* toolbar icon buttons: 17px glyph, 28px hit area */
+.editor-toolbar .tb-btn {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  gap: 4px;
+}
+
+.editor-toolbar .tb-btn .icon {
+  width: 17px;
+  height: 17px;
+}
+
+.tb-heading {
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  font-family: var(--font-ui);
+  line-height: 1;
+}
+
+.tb-label {
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1;
+}
+
+/* titlebar icon buttons: 16px glyph */
+.titlebar-actions .icon-btn {
+  width: 30px;
+  height: 30px;
+}
+
+.titlebar-actions .icon-btn .icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* small panel icon buttons: 15px */
+.panel-actions .icon-btn {
+  width: 26px;
+  height: 26px;
+}
+
+.panel-actions .icon-btn .icon {
+  width: 15px;
+  height: 15px;
+}
+
+/* tree chevrons / file glyphs */
+.tree-icon {
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-muted);
+}
+
+.tree-icon .icon {
+  width: 12px;
+  height: 12px;
+}
+
+/* AI CTA keeps icon + word label aligned */
+.ai-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ai-cta-btn .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.diagram-ai-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.diagram-ai-item .icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* image editor toolbar: icon + label */
+.ie-toolbar .tb-btn {
+  min-width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+}
+
+.ie-toolbar .tb-btn .icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* ===== Table picker ===== */
+.table-picker {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 60;
+  width: 264px;
+  padding: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+
+.table-picker-label {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--fg);
+  margin-bottom: 8px;
+  min-height: 18px;
+}
+
+.table-picker-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 10px;
+}
+
+.table-picker-row {
+  display: flex;
+  gap: 3px;
+}
+
+.table-picker-cell {
+  width: 20px;
+  height: 18px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--bg);
+  cursor: pointer;
+  padding: 0;
+}
+
+.table-picker-cell.is-on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.table-picker-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+
+.table-picker-form label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.table-picker-form input[type="number"] {
+  width: 46px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 12px;
+}
+
+.table-picker-check {
+  font-size: 11px;
+}
+
+.table-picker-go {
+  margin-left: auto;
+  padding: 5px 12px;
+  font-size: 12px;
+}
+
+/* ===== Table context actions ===== */
+.table-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+}
+
+.table-actions-title {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+  text-transform: uppercase;
+  padding: 0 6px 0 2px;
+}
+
+.table-actions .tb-btn {
+  height: 26px;
+  min-width: 26px;
+  padding: 0 5px;
+  gap: 3px;
+}
+
+.table-actions .tb-btn .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.table-actions .tb-label {
+  font-size: 11px;
+}

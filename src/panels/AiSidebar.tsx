@@ -12,6 +12,7 @@ import {
 } from "../ai/agent";
 import { chatToWire } from "../ai/providers";
 import type { ChatImage, ChatMessage, ToolCallRecord } from "../types";
+import { Icon } from "../ui/Icon";
 
 function uid() {
   return Math.random().toString(36).slice(2, 10);
@@ -243,13 +244,14 @@ export function AiSidebar() {
           <button
             type="button"
             className={`icon-btn${ai.agentMode ? " is-on" : ""}`}
-            title="Agent 模式（工具调用）"
+            title={ai.agentMode ? "Agent 模式：开（可改文档/执行命令）" : "Agent 模式：关（仅聊天）"}
+            aria-label="切换 Agent 模式"
             onClick={() => setAi({ agentMode: !ai.agentMode })}
           >
-            ⚙
+            <Icon name="target" size={15} />
           </button>
-          <button type="button" className="icon-btn" title="清空" onClick={clear}>
-            🗑
+          <button type="button" className="icon-btn" title="清空对话" aria-label="清空对话" onClick={clear}>
+            <Icon name="trash" size={15} />
           </button>
         </div>
       </div>
@@ -456,10 +458,11 @@ export function AiSidebar() {
           <button
             type="button"
             className="icon-btn"
-            title="附加图片"
+            title="附加图片（支持视觉的模型）"
+            aria-label="附加图片"
             onClick={() => fileRef.current?.click()}
           >
-            🖼
+            <Icon name="image" size={15} />
           </button>
           <input
             ref={fileRef}

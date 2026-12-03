@@ -3,6 +3,7 @@ import { useUi } from "../stores/ui";
 import { getLiveEditor } from "../editor/bridge";
 import { editorToMarkdown } from "../editor/MintEditor";
 import { preprocessMarkdown } from "../editor/markdown-io";
+import { Icon } from "../ui/Icon";
 
 export function FindReplace() {
   const open = useUi((s) => s.findOpen);
@@ -66,8 +67,8 @@ export function FindReplace() {
       <button type="button" className="ghost-btn" onClick={doReplaceAll}>
         全部替换
       </button>
-      <button type="button" className="icon-btn" onClick={() => setOpen(false)}>
-        ✕
+      <button type="button" className="icon-btn" title="关闭查找" aria-label="关闭" onClick={() => setOpen(false)}>
+        <Icon name="close" size={15} />
       </button>
     </div>
   );
