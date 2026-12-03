@@ -13,7 +13,12 @@ import {
   type AgentHostContext,
 } from "../ai/agent";
 import { chatToWire } from "../ai/providers";
-import type { ChatImage, ChatMessage, ToolCallRecord } from "../types";
+import type { ChatAttachment, ChatImage, ChatMessage, ToolCallRecord } from "../types";
+import {
+  attachmentsToPromptText,
+  filesToAttachments,
+  formatSize,
+} from "../ai/attachments";
 import { Icon } from "../ui/Icon";
 
 function uid() {
@@ -52,7 +57,8 @@ export function AiSidebar() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [pendingPerm, setPendingPerm] = useState<PermissionPrompt | null>(null);
-  const [attachments, setAttachments] = useState<ChatImage[]>([]);
+  const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
+  const [dragOver, setDragOver] = useState(false);
   const diagramCtx = useUi((s) => s.diagramAiContext);
   const setDiagramCtx = useUi((s) => s.setDiagramAiContext);
   const listRef = useRef<HTMLDivElement>(null);
@@ -141,11 +147,17 @@ export function AiSidebar() {
       showToast(t("toast.aiNeedKey"));
       return;
     }
+    const images: ChatImage[] = attachments
+      .filter((a) => a.kind === "image")
+      .map((a) => ({ dataUrl: a.dataUrl, mimeType: a.mimeType, name: a.name }));
+    const extra = attachmentsToPromptText(attachments.filter((a) => a.kind !== "image"));
+    const content = extra ? `${text}\n\n${extra}` : text;
     const userMsg: ChatMessage = {
       id: uid(),
       role: "user",
-      content: text,
-      images: attachments.length ? [...attachments] : undefined,
+      content,
+      images: images.length ? images : undefined,
+      attachments: attachments.length ? [...attachments] : undefined,
     };
     appendMessage(userMsg);
     setInput("");
@@ -165,7 +177,15 @@ export function AiSidebar() {
     // wire history (exclude empty streaming placeholder)
     const history: ChatMessage[] = (
       useChatSessions.getState().getActive()?.messages ?? []
-    ).filter((m) => m.id !== asstId);
+    )
+      .filter((m) => m.id !== asstId)
+      .map((m) => {
+        if (m.role !== "user" || !m.attachments?.length) return m;
+        const imgs = m.attachments
+          .filter((a) => a.kind === "image")
+          .map((a) => ({ dataUrl: a.dataUrl, mimeType: a.mimeType, name: a.name }));
+        return imgs.length ? { ...m, images: [...(m.images ?? []), ...imgs] } : m;
+      });
 
     let acc = "";
     const toolRecords: ToolCallRecord[] = [];
@@ -224,26 +244,28 @@ export function AiSidebar() {
     setPendingPerm(null);
   };
 
-  const onPickImage = (files: FileList | null) => {
+  const addFiles = (files: FileList | File[] | null) => {
     if (!files) return;
-    for (const f of Array.from(files)) {
-      if (!f.type.startsWith("image/")) continue;
-      const reader = new FileReader();
-      reader.onload = () =>
-        setAttachments((prev) => [
-          ...prev,
-          {
-            dataUrl: String(reader.result),
-            mimeType: f.type,
-            name: f.name,
-          },
-        ]);
-      reader.readAsDataURL(f);
-    }
+    void filesToAttachments(files).then((list) => {
+      setAttachments((prev) => [...prev, ...list]);
+    });
   };
 
   return (
-    <aside className="ai-sidebar">
+    <aside
+      className={`ai-sidebar${dragOver ? " is-dragover" : ""}`}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragOver(true);
+      }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragOver(false);
+        const dt = e.dataTransfer;
+        if (dt?.files?.length) addFiles(dt.files);
+      }}
+    >
       <div className="panel-header">
         <span className="panel-title">AI Agent</span>
         <div className="panel-actions">
@@ -461,11 +483,13 @@ export function AiSidebar() {
 
       {attachments.length > 0 && (
         <div className="ai-attachments">
-          {attachments.map((img, i) => (
-            <span key={i} className="ai-attach-chip">
-              {img.name}
+          {attachments.map((att, i) => (
+            <span key={att.id} className="ai-attach-chip" title={`${att.name} · ${formatSize(att.size)}`}>
+              <Icon name={att.kind === "image" ? "image" : att.kind === "text" ? "fileNew" : "export"} size={11} />
+              {att.name.length > 18 ? `${att.name.slice(0, 18)}…` : att.name}
               <button
                 type="button"
+                aria-label="移除附件"
                 onClick={() =>
                   setAttachments((prev) => prev.filter((_, j) => j !== i))
                 }
@@ -492,16 +516,14 @@ export function AiSidebar() {
             const items = e.clipboardData?.items ?? [];
             const files: File[] = [];
             for (const it of Array.from(items)) {
-              if (it.type.startsWith("image/")) {
+              if (it.kind === "file") {
                 const f = it.getAsFile();
                 if (f) files.push(f);
               }
             }
             if (files.length) {
               e.preventDefault();
-              const dt = new DataTransfer();
-              files.forEach((f) => dt.items.add(f));
-              onPickImage(dt.files);
+              addFiles(files);
             }
           }}
           onKeyDown={(e) => {
@@ -515,8 +537,8 @@ export function AiSidebar() {
           <button
             type="button"
             className="icon-btn"
-            title={t("ai.attachImage")}
-            aria-label={t("ai.attachImage")}
+            title={t("ai.attachFiles")}
+            aria-label={t("ai.attachFiles")}
             onClick={() => fileRef.current?.click()}
           >
             <Icon name="image" size={15} />
@@ -524,10 +546,9 @@ export function AiSidebar() {
           <input
             ref={fileRef}
             type="file"
-            accept="image/*"
             multiple
             hidden
-            onChange={(e) => onPickImage(e.target.files)}
+            onChange={(e) => addFiles(e.target.files)}
           />
           <button
             type="button"

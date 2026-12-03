@@ -858,20 +858,24 @@
 /* ===== Settings page (left nav) ===== */
 .settings-page {
   display: flex;
-  width: min(880px, calc(100vw - 40px));
-  height: min(640px, calc(100vh - 60px));
+  /* MUST override .modal's flex-direction:column — nav | content side by side */
+  flex-direction: row;
+  width: min(920px, calc(100vw - 40px));
+  height: min(680px, calc(100vh - 48px));
   max-height: none;
+  overflow: hidden;
 }
 
 .settings-nav {
-  width: 160px;
-  flex: 0 0 160px;
+  width: 176px;
+  flex: 0 0 176px;
   padding: 16px 10px;
   border-right: 1px solid var(--border);
   background: color-mix(in srgb, var(--fg) 3%, transparent);
   display: flex;
   flex-direction: column;
   gap: 2px;
+  overflow-y: auto;
 }
 
 .settings-nav-title {
@@ -911,6 +915,7 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
 }
 
 .settings-main-head {
@@ -927,7 +932,8 @@
 
 .settings-main-body {
   flex: 1;
-  overflow: auto;
+  overflow-y: auto;
+  min-height: 0;
   padding: 8px 22px 24px;
 }
 
@@ -1817,4 +1823,25 @@
 
 .ai-sidebar {
   position: relative;
+}
+
+/* AI sidebar drag & drop affordance */
+.ai-sidebar.is-dragover {
+  outline: 2px dashed var(--accent);
+  outline-offset: -6px;
+  background: color-mix(in srgb, var(--accent) 4%, var(--bg-elevated));
+}
+
+.ai-sidebar.is-dragover .ai-input {
+  border-color: var(--accent);
+}
+
+.ai-attach-chip {
+  max-width: 160px;
+}
+
+.ai-attach-chip .icon {
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
 }

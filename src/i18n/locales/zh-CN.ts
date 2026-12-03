@@ -166,6 +166,7 @@ export const zhCN = {
   "ai.agentModeOn": "Agent 模式：开（可改文档/执行命令）",
   "ai.agentModeOff": "Agent 模式：关（仅聊天）",
   "ai.attachImage": "附加图片（支持视觉的模型）",
+  "ai.attachFiles": "附加文件（图片/文本/任意文件，可拖入）",
   "ai.roleYou": "你",
   "ai.diagramCtx": "当前图形 · {lang}",
   "ai.diagramBeautify": "美化这个图，配色更清晰",

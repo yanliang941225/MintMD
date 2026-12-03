@@ -129,6 +129,19 @@ export interface ChatImage {
   name: string;
 }
 
+/** Any file attached to an agent message (image, text, or other). */
+export interface ChatAttachment {
+  id: string;
+  name: string;
+  mimeType: string;
+  size: number;
+  /** Previewable data URL (images), or a short data URL for tiny files. */
+  dataUrl: string;
+  kind: "image" | "text" | "other";
+  /** Decoded text for text-like files. */
+  textContent?: string;
+}
+
 export type ToolCallStatus =
   | "pending"
   | "awaiting-permission"
@@ -153,6 +166,8 @@ export interface ChatMessage {
   role: ChatRole;
   content: string;
   images?: ChatImage[];
+  /** Non-image attachments kept with the message. */
+  attachments?: ChatAttachment[];
   toolCalls?: ToolCallRecord[];
   streaming?: boolean;
   error?: string;
