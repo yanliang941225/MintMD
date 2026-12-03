@@ -53,29 +53,30 @@ export async function streamChat(
   parseCompletionBody(raw, handlers);
 }
 
-function parseCompletionBody(raw: string, handlers: StreamHandlers): void {
+export function parseCompletionBody(raw: string, handlers: StreamHandlers): void {
   const trimmed = raw.trim();
-  if (!trimmed.includes("data:")) {
-    // Plain JSON completion
-    try {
-      const parsed = JSON.parse(trimmed) as {
-        choices?: { message?: { content?: string } }[];
-      };
-      const text = parsed.choices?.[0]?.message?.content ?? "";
-      if (text) handlers.onDelta(text);
-      handlers.onDone(text);
-      return;
-    } catch {
-      handlers.onError(trimmed.slice(0, 300));
-      return;
-    }
+
+  // Try JSON first — a completion's *content* may itself contain "data:",
+  // so a substring heuristic would misroute it into the SSE branch.
+  try {
+    const parsed = JSON.parse(trimmed) as {
+      choices?: { message?: { content?: string } }[];
+    };
+    const text = parsed.choices?.[0]?.message?.content ?? "";
+    if (text) handlers.onDelta(text);
+    handlers.onDone(text);
+    return;
+  } catch {
+    /* not a single JSON document — try SSE */
   }
 
-  // SSE stream
+  // SSE stream: lines like `data: {...}` / `data: [DONE]`
   let full = "";
+  let sawData = false;
   for (const line of trimmed.split("\n")) {
     const l = line.trim();
     if (!l.startsWith("data:")) continue;
+    sawData = true;
     const data = l.slice(5).trim();
     if (data === "[DONE]") continue;
     try {
@@ -91,8 +92,12 @@ function parseCompletionBody(raw: string, handlers: StreamHandlers): void {
         handlers.onDelta(delta);
       }
     } catch {
-      /* ignore keep-alives */
+      /* ignore keep-alives / malformed chunks */
     }
+  }
+  if (!sawData && !full) {
+    handlers.onError(trimmed.slice(0, 300));
+    return;
   }
   handlers.onDone(full);
 }
