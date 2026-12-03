@@ -1211,3 +1211,25 @@
   display: flex;
   gap: 8px;
 }
+
+.status-toggle {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: 11px;
+  cursor: pointer;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.status-toggle:hover {
+  border-color: var(--border);
+  color: var(--fg);
+}
+
+.status-toggle.is-on {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}

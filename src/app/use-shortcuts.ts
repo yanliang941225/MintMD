@@ -122,14 +122,14 @@ export function useShortcuts(handlers: ShortcutHandlers, overrides: KeymapOverri
         // --- undo / redo ---
         if (spec.id === "edit.undo") {
           if (sourceMode && src) {
-            document.execCommand?.("undo");
+            src.undo();
             return;
           }
           return runOnEditor((ed) => ed.chain().focus().undo().run());
         }
         if (spec.id === "edit.redo") {
           if (sourceMode && src) {
-            document.execCommand?.("redo");
+            src.redo();
             return;
           }
           return runOnEditor((ed) => ed.chain().focus().redo().run());

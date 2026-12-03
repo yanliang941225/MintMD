@@ -539,6 +539,22 @@ export default function App() {
               {ui.wordCount} 词 · {ui.charCount} 字
             </span>
             <span>{MODE_LABEL[viewMode]}</span>
+            <button
+              type="button"
+              className={`status-toggle${settings.autoSave ? " is-on" : ""}`}
+              title={
+                settings.autoSave
+                  ? "自动保存已开启（点击关闭，改动会提示保存）"
+                  : "自动保存已关闭（点击开启）"
+              }
+              onClick={() =>
+                useSettings
+                  .getState()
+                  .setSetting("autoSave", !settings.autoSave)
+              }
+            >
+              {settings.autoSave ? "自动保存:开" : "自动保存:关"}
+            </button>
             {exporting && <span>导出中…</span>}
           </footer>
         </section>

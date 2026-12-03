@@ -432,8 +432,8 @@ export function ImageEditor({ source, onClose, onSave }: ImageEditorProps) {
           <button type="button" className="tb-btn" onClick={redo} disabled={future.current.length === 0}>
             ↻
           </button>
-          <button type="button" className="tb-btn" onClick={reset}>
-            重置
+          <button type="button" className="tb-btn" onClick={reset} title="撤销全部编辑，回到原图">
+            恢复原图
           </button>
         </div>
 
