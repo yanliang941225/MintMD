@@ -558,6 +558,7 @@ export const zhCN = {
   "palette.legend": "图例",
 
   /* ---------- class editor / ER ---------- */
+  "classEditor.editTitle": "编辑 UML 类",
   "classEditor.title": "新建 UML 类",
   "classEditor.name": "类名",
   "classEditor.attrs": "属性（每行一条）",

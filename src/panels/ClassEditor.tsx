@@ -10,16 +10,26 @@ export interface ClassSpec {
 
 /** Small dialog to author a UML class: name, attributes (one per line), methods. */
 export function ClassEditor({
+  initial,
   onConfirm,
   onClose,
 }: {
+  initial?: ClassSpec;
   onConfirm: (spec: ClassSpec) => void;
   onClose: () => void;
 }) {
   const { t } = useI18n();
-  const [name, setName] = useState("OrderService");
-  const [attrs, setAttrs] = useState("+ id: int\n+ name: string");
-  const [methods, setMethods] = useState("+ create(): void\n+ delete(): void");
+  const [name, setName] = useState(initial?.name ?? "OrderService");
+  const [attrs, setAttrs] = useState(
+    initial?.attributes?.length
+      ? initial.attributes.join("\n")
+      : "+ id: int\n+ name: string",
+  );
+  const [methods, setMethods] = useState(
+    initial?.methods?.length
+      ? initial.methods.join("\n")
+      : "+ create(): void\n+ delete(): void",
+  );
 
   const submit = () => {
     onConfirm({
@@ -38,7 +48,7 @@ export function ClassEditor({
       >
         <div className="modal-header">
           <h2>
-            <Icon name="edit" size={16} /> {t("classEditor.title")}
+            <Icon name="edit" size={16} /> {initial ? t("classEditor.editTitle") : t("classEditor.title")}
           </h2>
           <button
             type="button"

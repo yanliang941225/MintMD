@@ -562,6 +562,7 @@ export const enUS: Record<MessageKey, string> = {
   "palette.legend": "Legend",
 
   /* ---------- class editor / ER ---------- */
+  "classEditor.editTitle": "Edit UML Class",
   "classEditor.title": "New UML Class",
   "classEditor.name": "Class name",
   "classEditor.attrs": "Attributes (one per line)",

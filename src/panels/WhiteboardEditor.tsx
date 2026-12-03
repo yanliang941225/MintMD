@@ -88,6 +88,12 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
   const [fullscreen, setFullscreen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(true);
   const [classEditorOpen, setClassEditorOpen] = useState(false);
+  const [editingClass, setEditingClass] = useState<{
+    spec: { name: string; attributes: string[]; methods: string[] };
+    groupId: string | null;
+    x: number;
+    y: number;
+  } | null>(null);
   const modalRef = useRef<HTMLDivElement>(null);
   const excalidrawApi = useRef<{
     getSceneElements: () => unknown[];
@@ -128,6 +134,7 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
   const insertPaletteItem = (item: PaletteItem) => {
     if (item.needsEdit === "class") {
       // collect name / attributes / methods first
+      setEditingClass(null);
       setClassEditorOpen(true);
       return;
     }
@@ -136,8 +143,79 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
   };
 
   const insertCustomClass = (spec: ClassSpec) => {
+    if (editingClass) {
+      // in-place update: drop the old class group, rebuild at the same spot
+      const api = excalidrawApi.current;
+      if (api) {
+        const remaining = api
+          .getSceneElements()
+          .filter(
+            (e) =>
+              !(e as { isDeleted?: boolean }).isDeleted &&
+              !(editingClass.groupId &&
+                (e as { groupIds?: string[] }).groupIds?.includes(editingClass.groupId)),
+          );
+        api.updateScene({
+          elements: [
+            ...remaining,
+            ...classBoxCustom(editingClass.x, editingClass.y, spec.name, spec.attributes, spec.methods),
+          ],
+        });
+        setDirty(true);
+        setEditingClass(null);
+        return;
+      }
+    }
     const { x, y } = nextDropPosition();
     appendElements(classBoxCustom(x, y, spec.name, spec.attributes, spec.methods));
+    setEditingClass(null);
+  };
+
+  /** Double-click a class box → reopen the structured editor. */
+  const onStageDoubleClick = (e: React.MouseEvent) => {
+    const api = excalidrawApi.current;
+    const stage = e.currentTarget as HTMLElement;
+    if (!api) return;
+    const rect = stage.getBoundingClientRect();
+    const state = api.getAppState() as {
+      zoom?: { value: number };
+      scrollX?: number;
+      scrollY?: number;
+    };
+    const zoom = state.zoom?.value ?? 1;
+    // Excalidraw viewport → scene conversion
+    const sceneX = (e.clientX - rect.left) / zoom - (state.scrollX ?? 0);
+    const sceneY = (e.clientY - rect.top) / zoom - (state.scrollY ?? 0);
+
+    type SceneEl = {
+      isDeleted?: boolean;
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      groupIds?: string[];
+      customData?: { type?: string; spec?: ClassSpec };
+    };
+    const els = api.getSceneElements() as unknown as SceneEl[];
+    const hit = els.find((el) => {
+      if (el.isDeleted || el.customData?.type !== "uml-class") return false;
+      return (
+        sceneX >= el.x &&
+        sceneX <= el.x + el.width &&
+        sceneY >= el.y &&
+        sceneY <= el.y + el.height
+      );
+    });
+    if (hit?.customData?.spec) {
+      e.preventDefault();
+      setEditingClass({
+        spec: hit.customData.spec,
+        groupId: hit.groupIds?.[0] ?? null,
+        x: hit.x,
+        y: hit.y,
+      });
+      setClassEditorOpen(true);
+    }
   };
 
   // Esc closes (the native fullscreen Esc is handled by the browser first)
@@ -194,7 +272,7 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
 
         <div className={`whiteboard-stage${paletteOpen ? " has-palette" : ""}`}>
           {paletteOpen && <ShapePalette onInsert={insertPaletteItem} />}
-          <div className="whiteboard-canvas">
+          <div className="whiteboard-canvas" onDoubleClick={onStageDoubleClick}>
           <Excalidraw
             initialData={{
               elements: scene.elements as never,
@@ -202,6 +280,11 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
                 ...sanitizeAppState(scene.appState),
                 viewBackgroundColor:
                   (scene.appState?.viewBackgroundColor as string) || "#ffffff",
+                // professional look: no hand-drawn "sketch" style
+                currentItemRoughness: 0,
+                currentItemFontFamily: 2,
+                currentItemFillStyle: "solid",
+                currentItemStrokeWidth: 1,
                 collaborators: new Map(),
               } as never,
               files: (scene.files ?? {}) as never,
@@ -229,8 +312,12 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
 
         {classEditorOpen && (
           <ClassEditor
+            initial={editingClass?.spec}
             onConfirm={insertCustomClass}
-            onClose={() => setClassEditorOpen(false)}
+            onClose={() => {
+              setClassEditorOpen(false);
+              setEditingClass(null);
+            }}
           />
         )}
 

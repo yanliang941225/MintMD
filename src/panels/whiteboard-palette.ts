@@ -39,7 +39,7 @@ function base(
     fillStyle: "solid",
     strokeWidth: 2,
     strokeStyle: "solid",
-    roughness: 1,
+    roughness: 0,
     opacity: 100,
     groupIds: groupId ? [groupId] : [],
     roundness: null,
@@ -135,7 +135,7 @@ function text(
   const e = base("text", x, y, Math.max(24, content.length * size * 0.62), size * 1.35, g);
   e.text = content;
   e.fontSize = size;
-  e.fontFamily = 3;
+  e.fontFamily = 2; // 2 = clean sans (not the hand-drawn Virgil)
   e.textAlign = opts.align ?? "center";
   e.verticalAlign = "middle";
   e.containerId = opts.containerId ?? null;
@@ -291,6 +291,15 @@ export function erPartialParticipation(x = 80, y = 140): El[] {
 /* ==================== UML class diagram ==================== */
 
 export function classBox(x = 80, y = 80): El[] {
+  void classBoxSimple;
+  return classBoxCustom(x, y, "ClassName", ["+ id: int", "+ name: string"], [
+    "+ get(): void",
+    "+ set(): void",
+  ]);
+}
+
+/** Legacy simple class kept for palette previews. */
+function classBoxSimple(x = 80, y = 80): El[] {
   const g = uid();
   const w = 230;
   const nameH = 42;
@@ -702,6 +711,11 @@ export function classBoxCustom(
   const methodH = Math.max(44, methods.length * 22 + 12);
   const totalH = nameH + attrH + methodH;
   const els: El[] = [rect(x, y, w, totalH, g, "#ffffff")];
+  // Stamp the authoring spec so double-click can re-open the editor.
+  els[0].customData = {
+    type: "uml-class",
+    spec: { name, attributes, methods },
+  };
   const nameBox = rect(x, y, w, nameH, g, "#f0fdf4");
   const nameText = text(x, y + 10, name || "ClassName", g, { size: 17 });
   bindText(nameBox, nameText);
