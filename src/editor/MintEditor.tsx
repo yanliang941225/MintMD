@@ -150,50 +150,6 @@ export function MintEditor({ content, onChange, editable = true, onScrollRatio }
     dom.setAttribute("spellcheck", String(settings.spellcheck));
   }, [editor, editable, focusMode, typewriterMode, settings.spellcheck]);
 
-  // Render Mermaid diagrams inside code blocks after transactions
-  useEffect(() => {
-    if (!editor) return;
-    const renderMermaid = () => {
-      const root = editor.view.dom as HTMLElement;
-      root.querySelectorAll("pre").forEach((pre) => {
-        const code = pre.querySelector("code");
-        if (!code) return;
-        const cls = `${code.className} ${pre.getAttribute("data-language") ?? ""}`;
-        if (!cls.includes("language-mermaid") && !cls.includes("mermaid")) {
-          return;
-        }
-        const src = code.textContent || "";
-        let chart = pre.querySelector(".mermaid-render") as HTMLElement | null;
-        if (!chart) {
-          chart = document.createElement("div");
-          chart.className = "mermaid-render";
-          pre.appendChild(chart);
-        }
-        if (chart.dataset.src === src) return;
-        chart.dataset.src = src;
-        void (async () => {
-          try {
-            const mermaid = (await import("mermaid")).default;
-            mermaid.initialize({
-              startOnLoad: false,
-              theme: document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "neutral",
-              securityLevel: "loose",
-            });
-            const id = `mmd-${Math.random().toString(36).slice(2, 8)}`;
-            const { svg } = await mermaid.render(id, src);
-            chart!.innerHTML = svg;
-          } catch {
-            chart!.textContent = src;
-          }
-        })();
-      });
-    };
-    renderMermaid();
-    editor.on("update", renderMermaid);
-    return () => {
-      editor.off("update", renderMermaid);
-    };
-  }, [editor]);
 
   return <EditorContent editor={editor} className="editor-content" />;
 }

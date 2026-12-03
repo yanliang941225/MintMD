@@ -15,15 +15,15 @@ import { HighlightMark } from "./mint-highlight";
 import { MathBlock } from "./math-block";
 import { MathInline } from "./math-inline";
 import { ActiveBlock } from "./active-block";
+import { DiagramCodeBlock } from "./diagram-code-block";
 
 export function createExtensions() {
   return [
     StarterKit.configure({
       heading: { levels: [1, 2, 3, 4, 5, 6] },
-      codeBlock: {
-        HTMLAttributes: { class: "md-code-block" },
-      },
+      codeBlock: false,
     }),
+    DiagramCodeBlock,
     Link.configure({
       openOnClick: false,
       autolink: true,

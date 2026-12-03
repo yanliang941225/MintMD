@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { subscribeLiveEditor } from "./bridge";
 import type { SourceEditorHandle } from "./SourceEditor";
 import type { ViewMode } from "../types";
+import { diagramInsertItems } from "../diagrams";
 
 function Btn({
   onClick,
@@ -32,6 +33,56 @@ function Btn({
 }
 
 const Sep = () => <span className="tb-sep" />;
+
+function DiagramMenu({
+  onInsert,
+}: {
+  onInsert: (language: string, template: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [open]);
+
+  const items = diagramInsertItems();
+
+  return (
+    <div className="menu-dropdown" ref={ref} style={{ position: "relative" }}>
+      <button
+        type="button"
+        className={`tb-btn${open ? " is-active" : ""}`}
+        title="插入专业图形 / 图表"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => setOpen((v) => !v)}
+      >
+        图表 ▾
+      </button>
+      {open && (
+        <div className="menu-dropdown-content diagram-menu">
+          {items.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                onInsert(item.language, item.template);
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export interface EditorToolbarProps {
   /** Active view mode — decides which command set is shown. */
@@ -251,6 +302,20 @@ export function EditorToolbar({
         >
           ∑
         </Btn>
+        <Sep />
+        <DiagramMenu
+          onInsert={(language, template) => {
+            editor
+              .chain()
+              .focus()
+              .insertContent({
+                type: "codeBlock",
+                attrs: { language },
+                content: [{ type: "text", text: template }],
+              })
+              .run();
+          }}
+        />
       </div>
     );
   }
@@ -366,6 +431,12 @@ export function EditorToolbar({
       >
         ∑
       </Btn>
+      <Sep />
+      <DiagramMenu
+        onInsert={(language, template) => {
+          run((h) => h.insert("```" + language + "\n" + template + "```"));
+        }}
+      />
     </div>
   );
 }

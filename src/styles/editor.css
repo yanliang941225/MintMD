@@ -318,3 +318,133 @@
   background: var(--border);
   margin: 0 6px;
 }
+
+/* ---- Diagram code blocks ---- */
+.diagram-node {
+  position: relative;
+  margin: 1em 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  overflow: hidden;
+}
+
+.diagram-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--fg) 3%, transparent);
+  user-select: none;
+}
+
+.diagram-lang {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.diagram-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.diagram-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.diagram-btn:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+
+.diagram-body {
+  display: block;
+}
+
+.diagram-figure {
+  padding: 16px;
+  min-height: 80px;
+  overflow-x: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diagram-figure.is-loading {
+  opacity: 0.55;
+}
+
+.diagram-figure > * {
+  max-width: 100%;
+}
+
+.diagram-source {
+  display: block;
+  width: 100%;
+  min-height: 140px;
+  border: none;
+  outline: none;
+  resize: vertical;
+  padding: 14px 16px;
+  background: transparent;
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.diagram-error {
+  display: none;
+  margin: 0 12px 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  color: var(--danger);
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.diagram-figure svg {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.wavedrom-holder {
+  width: 100%;
+  overflow-x: auto;
+}
+
+/* Math block polish */
+.math-block {
+  position: relative;
+}
+
+.math-block-render {
+  min-height: 1.4em;
+  overflow-x: auto;
+}
+
+.math-block-render .katex-error {
+  color: var(--danger);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}

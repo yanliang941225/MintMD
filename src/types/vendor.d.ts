@@ -1,0 +1,46 @@
+declare module "plantuml-encoder" {
+  export function encode(text: string): string;
+  export function decode(encoded: string): string;
+  const _default: { encode: (text: string) => string; decode: (e: string) => string };
+  export default _default;
+}
+
+declare module "wavedrom" {
+  export function renderWaveForm(
+    id: number,
+    source: unknown,
+    skinName?: string,
+  ): { svg?: unknown };
+  export function renderWaveElement(
+    id: number,
+    source: unknown,
+    outputElement: HTMLElement,
+    waveSkin: unknown,
+    notFirstSignal?: boolean,
+    notFirstAssign?: boolean,
+  ): void;
+  const _default: {
+    renderWaveForm: (
+      id: number,
+      source: unknown,
+      skinName?: string,
+    ) => { svg?: unknown };
+    renderWaveElement: (
+      id: number,
+      source: unknown,
+      outputElement: HTMLElement,
+      waveSkin: unknown,
+    ) => void;
+  };
+  export default _default;
+}
+
+declare module "wavedrom/skins/default.js" {
+  const skin: { default: unknown };
+  export = skin;
+}
+
+declare module "wavedrom/skins/dark.js" {
+  const skin: { dark: unknown };
+  export = skin;
+}
