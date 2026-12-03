@@ -68,3 +68,36 @@ npm run tauri:build
 ## License
 
 MIT
+
+## 打包发布
+
+### 本地（当前平台）
+
+```bash
+./scripts/build.sh          # 测试 + 构建 + 打包
+# 或直接
+npm run tauri:build
+```
+
+产物在 `src-tauri/target/release/bundle/`：
+
+| 平台 | 产物 |
+|---|---|
+| macOS | `macos/MintMD.app`、`dmg/MintMD_*.dmg` |
+| Windows | `msi/*.msi`、`nsis/*.exe` |
+| Linux | `deb/*.deb`、`appimage/*.AppImage` |
+
+> Windows / Linux 产物需在对应系统（或 CI）上构建——Tauri 不支持从 macOS 可靠交叉编译到这两端。
+
+### 三端 CI（GitHub Actions）
+
+推送 `v*` 标签或在 Actions 页手动触发 `Build`，会在 macOS / Windows / Ubuntu 上并行出包并创建 Draft Release：
+
+```bash
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+### 应用图标
+
+主图标源文件：`assets/mintmd-icon-1024.png`（翡翠渐变 + 白色文档 M 标）。
+派生尺寸在 `src-tauri/icons/`（32/128/256/512、`.icns`、`.ico`），由 `scripts/` 外的一次性绘制脚本生成；替换图标时覆盖 `icon-1024.png` 后重新生成各尺寸并重跑 `tauri:build`。
