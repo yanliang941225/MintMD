@@ -116,6 +116,26 @@ function arrow(x1: number, y1: number, x2: number, y2: number, g: string, opts: 
 }
 
 /**
+ * Estimate rendered text width. CJK glyphs are full-width (~1em) while
+ * latin is ~0.6em — using a latin estimate clips Chinese labels in SVG
+ * export (the screenshot bug).
+ */
+export function estimateTextWidth(content: string, size: number): number {
+  let w = 0;
+  for (const ch of content) {
+    const code = ch.codePointAt(0) ?? 0;
+    const full =
+      (code >= 0x2e80 && code <= 0x9fff) ||
+      (code >= 0xf900 && code <= 0xfaff) ||
+      (code >= 0xff00 && code <= 0xff60) ||
+      (code >= 0x3000 && code <= 0x303f) ||
+      (code >= 0x2000 && code <= 0x206f && ch !== "\u2019"); // general punct incl. CJK quotes
+    w += full ? size * 1.02 : size * 0.62;
+  }
+  return Math.max(28, Math.ceil(w) + 14);
+}
+
+/**
  * Text element. When `containerId` is set the text is bound to its
  * container: centered, resized with it, and double-click edits in place.
  */
@@ -132,7 +152,7 @@ function text(
   } = {},
 ): El {
   const size = opts.size ?? 15;
-  const e = base("text", x, y, Math.max(24, content.length * size * 0.62), size * 1.35, g);
+  const e = base("text", x, y, estimateTextWidth(content, size), size * 1.45, g);
   e.text = content;
   e.fontSize = size;
   e.fontFamily = 2; // 2 = clean sans (not the hand-drawn Virgil)
@@ -153,10 +173,11 @@ function bindText(container: El, textEl: El) {
     { id: textEl.id, type: "text" },
   ];
   textEl.containerId = container.id;
-  // keep text coords inside the container; Excalidraw recenters on load
-  textEl.x = container.x + 8;
+  // text must never be narrower than its glyphs or SVG export clips it
+  const natural = textEl.width ?? 28;
+  textEl.width = Math.max(natural, Math.min(container.width - 8, natural + 24));
+  textEl.x = container.x + (container.width - textEl.width) / 2;
   textEl.y = container.y + container.height / 2 - (textEl.height ?? 20) / 2;
-  textEl.width = Math.max(20, container.width - 16);
   return [container, textEl];
 }
 
@@ -360,6 +381,7 @@ export function noteBox(x = 80, y = 80): El[] {
   const t = text(x + 10, y + 10, "注释说明…", g, { size: 15, align: "left" });
   t.width = w - 20;
   t.height = h - 20;
+  t.originalText = "注释说明…";
   bindText(box, t);
   return [box, t];
 }
@@ -599,6 +621,198 @@ export function legend(x = 80, y = 80): El[] {
   return els;
 }
 
+
+/* ==================== Sequence diagram (UML) ==================== */
+
+export function seqLifeline(x = 80, y = 60): El[] {
+  const g = uid();
+  const headW = 140;
+  const headH = 40;
+  const lineLen = 260;
+  const els: El[] = [rect(x, y, headW, headH, g, "#e0f2fe")];
+  const name = text(x, y, "对象 / 角色", g, { size: 14 });
+  bindText(els[0], name);
+  els.push(name);
+  // dashed lifeline
+  els.push(line(x + headW / 2, y + headH, x + headW / 2, y + headH + lineLen, g, true));
+  return els;
+}
+
+export function seqActivation(x = 80, y = 120): El[] {
+  const g = uid();
+  // activation bar: thin vertical rectangle on a lifeline
+  return [rect(x, y, 14, 110, g, "#ffffff", "small")];
+}
+
+export function seqSyncMessage(x = 80, y = 140): El[] {
+  const g = uid();
+  return [
+    arrow(x, y, x + 200, y, g, { start: null, end: "arrow" }),
+    text(x + 40, y - 28, "同步消息()", g, { size: 13 }),
+  ];
+}
+
+export function seqReturnMessage(x = 80, y = 140): El[] {
+  const g = uid();
+  return [
+    arrow(x, y, x + 200, y, g, {
+      start: null,
+      end: "arrow",
+      dashed: true,
+    }),
+    text(x + 50, y - 28, "返回消息", g, { size: 13 }),
+  ];
+}
+
+export function seqCreateMessage(x = 80, y = 140): El[] {
+  const g = uid();
+  return [
+    arrow(x, y, x + 200, y + 40, g, {
+      start: null,
+      end: "triangle_outline",
+    }),
+    text(x + 48, y + 6, "«create»", g, { size: 12 }),
+  ];
+}
+
+export function seqDestroyMessage(x = 80, y = 140): El[] {
+  const g = uid();
+  return [
+    arrow(x, y, x + 200, y, g, { start: null, end: "bar" }),
+    text(x + 52, y - 28, "«destroy»", g, { size: 12 }),
+  ];
+}
+
+export function seqFrame(x = 80, y = 60): El[] {
+  const g = uid();
+  const w = 320;
+  const h = 220;
+  return [
+    rect(x, y, w, h, g, "transparent", "sharp"),
+    rect(x, y, 130, 32, g, "#f5f5f4", "sharp"),
+    text(x + 8, y + 6, "loop / alt 框架", g, { size: 13, align: "left" }),
+  ];
+}
+
+/* ==================== Activity diagram (UML) ==================== */
+
+export function actStart(x = 80, y = 80): El[] {
+  const g = uid();
+  // filled circle = initial node
+  const c = ellipse(x, y, 36, 36, g, "#1e1e1e");
+  c.strokeColor = "#1e1e1e";
+  return [c];
+}
+
+export function actEnd(x = 80, y = 80): El[] {
+  const g = uid();
+  // final node: ring with solid center
+  const outer = ellipse(x, y, 44, 44, g);
+  const inner = ellipse(x + 12, y + 12, 20, 20, g, "#1e1e1e");
+  return [outer, inner];
+}
+
+export function actAction(x = 80, y = 80): El[] {
+  return labeledRect(x, y, 180, 62, uid(), "#e0f2fe", "动作 Action", "round");
+}
+
+export function actFork(x = 80, y = 80): El[] {
+  const g = uid();
+  // fork / join: thick horizontal bar
+  const bar = rect(x, y, 220, 8, g, "#1e1e1e", "small");
+  bar.strokeWidth = 1;
+  return [bar];
+}
+
+export function actSwimlane(x = 80, y = 60): El[] {
+  const g = uid();
+  const w = 220;
+  const h = 300;
+  return [
+    rect(x, y, w, h, g, "transparent", "sharp"),
+    rect(x, y, w, 40, g, "#f5f5f4", "sharp"),
+    text(x, y + 8, "泳道 / 部门", g, { size: 14 }),
+    line(x + w, y, x + w, y + h, g),
+  ];
+}
+
+export function actObjectNode(x = 80, y = 80): El[] {
+  return labeledRect(x, y, 170, 58, uid(), "#ffffff", "[对象: 类型]", "sharp");
+}
+
+export function actDecision(x = 80, y = 80): El[] {
+  return flowDecision(x, y);
+}
+
+/* ==================== Package diagram (UML) ==================== */
+
+export function umlPackage(x = 80, y = 80): El[] {
+  const g = uid();
+  const w = 240;
+  const h = 150;
+  const tabW = 110;
+  const tabH = 30;
+  const els: El[] = [
+    rect(x, y, w, h, g, "#ffffff"),
+    // folder tab on top
+    rect(x + 4, y - tabH + 4, tabW, tabH, g, "#ffffff"),
+    line(x + 4, y + 4, x + tabW + 4, y + 4, g),
+  ];
+  const name = text(x + w / 2 - 40, y + h / 2 - 10, "包名", g, { size: 16 });
+  els.push(name);
+  return els;
+}
+
+export function umlNestedPackage(x = 80, y = 80): El[] {
+  const g = uid();
+  const w = 260;
+  const h = 190;
+  const els: El[] = [
+    rect(x, y, w, h, g, "#ffffff"),
+    rect(x + 6, y - 26, 110, 26, g, "#ffffff"),
+  ];
+  els.push(text(x + w / 2 - 40, y + 16, "外层包", g, { size: 15 }));
+  els.push(rect(x + 24, y + 50, w - 48, h - 74, g, "#f5f5f4"));
+  els.push(text(x + w / 2 - 30, y + h / 2, "内层包", g, { size: 14 }));
+  return els;
+}
+
+export function packageImport(x = 80, y = 140): El[] {
+  const g = uid();
+  return [
+    arrow(x, y, x + 190, y, g, {
+      start: null,
+      end: "arrow",
+      dashed: true,
+    }),
+    text(x + 46, y - 28, "«import»", g, { size: 12 }),
+  ];
+}
+
+export function packageMerge(x = 80, y = 140): El[] {
+  const g = uid();
+  return [
+    arrow(x, y, x + 190, y, g, {
+      start: null,
+      end: "triangle_outline",
+      dashed: true,
+    }),
+    text(x + 42, y - 28, "«merge»", g, { size: 12 }),
+  ];
+}
+
+export function packageAccess(x = 80, y = 140): El[] {
+  const g = uid();
+  return [
+    arrow(x, y, x + 190, y, g, {
+      start: "circle_outline",
+      end: "arrow",
+      dashed: true,
+    }),
+    text(x + 44, y - 28, "«access»", g, { size: 12 }),
+  ];
+}
+
 /* ==================== palette registry ==================== */
 
 export interface PaletteItem {
@@ -673,6 +887,43 @@ export const PALETTE_GROUPS: PaletteGroup[] = [
       { id: "actor", labelKey: "palette.actor", preview: "⚇", build: actor },
       { id: "usecase", labelKey: "palette.useCase", preview: "◯", build: useCase },
       { id: "boundary", labelKey: "palette.systemBoundary", preview: "▭", build: systemBoundary },
+    ],
+  },
+  {
+    id: "sequence",
+    titleKey: "palette.sequence",
+    items: [
+      { id: "seqlife", labelKey: "palette.seqLifeline", preview: "▢┆", build: seqLifeline },
+      { id: "seqact", labelKey: "palette.seqActivation", preview: "▐", build: seqActivation },
+      { id: "seqsync", labelKey: "palette.seqSync", preview: "→", build: seqSyncMessage },
+      { id: "seqret", labelKey: "palette.seqReturn", preview: "⇢", build: seqReturnMessage },
+      { id: "seqcreate", labelKey: "palette.seqCreate", preview: "▷", build: seqCreateMessage },
+      { id: "seqdestroy", labelKey: "palette.seqDestroy", preview: "⊢", build: seqDestroyMessage },
+      { id: "seqframe", labelKey: "palette.seqFrame", preview: "▣", build: seqFrame },
+    ],
+  },
+  {
+    id: "activity",
+    titleKey: "palette.activity",
+    items: [
+      { id: "actstart", labelKey: "palette.actStart", preview: "●", build: actStart },
+      { id: "actend", labelKey: "palette.actEnd", preview: "◉", build: actEnd },
+      { id: "actaction", labelKey: "palette.actAction", preview: "▢", build: actAction },
+      { id: "actfork", labelKey: "palette.actFork", preview: "━", build: actFork },
+      { id: "actdecision", labelKey: "palette.actDecision", preview: "◇", build: actDecision },
+      { id: "actobject", labelKey: "palette.actObject", preview: "▤", build: actObjectNode },
+      { id: "actswimlane", labelKey: "palette.actSwimlane", preview: "▥", build: actSwimlane },
+    ],
+  },
+  {
+    id: "package",
+    titleKey: "palette.package",
+    items: [
+      { id: "pkg", labelKey: "palette.umlPackage", preview: "▢", build: umlPackage },
+      { id: "pkgnested", labelKey: "palette.nestedPackage", preview: "▣", build: umlNestedPackage },
+      { id: "pkgimport", labelKey: "palette.packageImport", preview: "⇢", build: packageImport },
+      { id: "pkgmerge", labelKey: "palette.packageMerge", preview: "▷", build: packageMerge },
+      { id: "pkgaccess", labelKey: "palette.packageAccess", preview: "◌→", build: packageAccess },
     ],
   },
   {
