@@ -82,8 +82,11 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   closeFile: async (id) => {
     const file = get().files.find((f) => f.id === id);
     if (!file) return;
-    if (file.dirty && file.path) {
-      await writeTextFile(file.path, file.content);
+    if (file.dirty) {
+      // Never silently discard unsaved work.
+      const label = file.path ?? file.name;
+      const ok = window.confirm(`「${label}」有未保存的修改，仍要关闭吗？`);
+      if (!ok) return;
     }
     set((s) => {
       const files = s.files.filter((f) => f.id !== id);

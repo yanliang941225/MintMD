@@ -23,6 +23,17 @@ export const MathBlock = Node.create<MathBlockOptions>({
     return { HTMLAttributes: {} };
   },
 
+  addStorage() {
+    return {
+      markdown: {
+        serialize(state: { write: (s: string) => void }, node: { attrs: { content?: string } }) {
+          const tex = (node.attrs.content ?? "").trim();
+          state.write(`\n$$\n${tex}\n$$\n`);
+        },
+      },
+    };
+  },
+
   addAttributes() {
     return {
       content: {

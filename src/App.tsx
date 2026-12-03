@@ -23,7 +23,7 @@ export default function App() {
   const ui = useUi();
   const [leftTab, setLeftTab] = useState<"files" | "outline">("files");
   const [exporting, setExporting] = useState(false);
-  const saveTimer = useRef<number>(0);
+  const saveTimers = useRef<Map<string, number>>(new Map());
 
   const active = ws.getActive();
 
@@ -52,22 +52,25 @@ export default function App() {
     }
   }, []);
 
-  const onContentChange = useCallback(
-    (id: string, md: string) => {
-      const { files } = useWorkspace.getState();
-      const current = files.find((f) => f.id === id);
-      if (current && current.content !== md) {
-        useWorkspace.getState().setContent(id, md);
-      }
-      if (useSettings.getState().settings.autoSave) {
-        window.clearTimeout(saveTimer.current);
-        saveTimer.current = window.setTimeout(() => {
+  const onContentChange = useCallback((id: string, md: string) => {
+    const { files } = useWorkspace.getState();
+    const current = files.find((f) => f.id === id);
+    if (current && current.content !== md) {
+      useWorkspace.getState().setContent(id, md);
+    }
+    if (useSettings.getState().settings.autoSave) {
+      const timers = saveTimers.current;
+      const prev = timers.get(id);
+      if (prev) window.clearTimeout(prev);
+      timers.set(
+        id,
+        window.setTimeout(() => {
+          timers.delete(id);
           void useWorkspace.getState().saveFile(id);
-        }, 500);
-      }
-    },
-    [],
-  );
+        }, 500),
+      );
+    }
+  }, []);
 
   // Keyboard shortcuts
   useEffect(() => {

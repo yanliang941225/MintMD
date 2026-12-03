@@ -68,8 +68,14 @@ export function SelectionAiToolbar() {
     }
     const prompt = SELECTION_PROMPTS[action]?.(selectedText);
     if (!prompt) return;
+
+    // Capture the range NOW — by completion time the user may have moved on.
+    const ed = getLiveEditor();
+    if (!ed) return;
+    const capturedFrom = ed.state.selection.from;
+    const capturedTo = ed.state.selection.to;
+
     setBusy(true);
-    let result = "";
     await streamChat(
       aiConfig,
       [
@@ -80,18 +86,18 @@ export function SelectionAiToolbar() {
         { role: "user", content: prompt },
       ],
       {
-        onDelta: (d) => {
-          result += d;
+        onDelta: () => {
+          /* accumulate in onDone */
         },
         onDone: (full) => {
-          const ed = getLiveEditor();
-          if (ed && full) {
-            const { from, to } = ed.state.selection;
-            if (from !== to) {
-              ed.chain().focus().deleteRange({ from, to }).insertContent(full).run();
-            } else {
-              ed.chain().focus().insertContent(full).run();
-            }
+          const live = getLiveEditor();
+          if (live && full) {
+            live
+              .chain()
+              .focus()
+              .deleteRange({ from: capturedFrom, to: capturedTo })
+              .insertContent(full)
+              .run();
             showToast("AI 已替换选区");
           }
           setBusy(false);

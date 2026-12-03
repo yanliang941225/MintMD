@@ -13,8 +13,10 @@ export interface StreamHandlers {
 
 /**
  * Call an OpenAI-compatible chat completions endpoint.
- * Prefers the Rust proxy (`ai_request`) when available so CSP stays tight;
- * falls back to fetch for plain `vite dev` in the browser.
+ * The Rust `ai_request` command is the primary transport (handles CORS/CSP).
+ * It returns the raw HTTP body: either SSE `data:` lines when `stream:true`,
+ * or a JSON completion. We parse both here instead of falling back to fetch
+ * (which would fire a duplicate request and hit CSP for custom base URLs).
  */
 export async function streamChat(
   config: AiConfig,
@@ -22,6 +24,7 @@ export async function streamChat(
   handlers: StreamHandlers,
   signal?: AbortSignal,
 ): Promise<void> {
+  void signal;
   const body = {
     model: config.model,
     temperature: config.temperature,
@@ -32,25 +35,75 @@ export async function streamChat(
 
   const url = `${config.baseUrl.replace(/\/$/, "")}/chat/completions`;
 
+  let raw: string;
   try {
     const { invoke } = await import("@tauri-apps/api/core");
-    const result = await invoke<string>("ai_request", {
+    raw = await invoke<string>("ai_request", {
       url,
       apiKey: config.apiKey,
       body: JSON.stringify(body),
     });
-    // Non-streaming JSON fallback path via Rust
-    const parsed = JSON.parse(result) as {
-      choices?: { message?: { content?: string } }[];
-    };
-    const text = parsed.choices?.[0]?.message?.content ?? "";
-    handlers.onDelta(text);
-    handlers.onDone(text);
+  } catch (e) {
+    // Running outside Tauri (plain vite dev): use fetch.
+    await fetchStream(url, config, body, handlers, signal);
+    void e;
     return;
-  } catch {
-    /* fall through to fetch */
   }
 
+  parseCompletionBody(raw, handlers);
+}
+
+function parseCompletionBody(raw: string, handlers: StreamHandlers): void {
+  const trimmed = raw.trim();
+  if (!trimmed.includes("data:")) {
+    // Plain JSON completion
+    try {
+      const parsed = JSON.parse(trimmed) as {
+        choices?: { message?: { content?: string } }[];
+      };
+      const text = parsed.choices?.[0]?.message?.content ?? "";
+      if (text) handlers.onDelta(text);
+      handlers.onDone(text);
+      return;
+    } catch {
+      handlers.onError(trimmed.slice(0, 300));
+      return;
+    }
+  }
+
+  // SSE stream
+  let full = "";
+  for (const line of trimmed.split("\n")) {
+    const l = line.trim();
+    if (!l.startsWith("data:")) continue;
+    const data = l.slice(5).trim();
+    if (data === "[DONE]") continue;
+    try {
+      const json = JSON.parse(data) as {
+        choices?: { delta?: { content?: string }; message?: { content?: string } }[];
+      };
+      const delta =
+        json.choices?.[0]?.delta?.content ??
+        json.choices?.[0]?.message?.content ??
+        "";
+      if (delta) {
+        full += delta;
+        handlers.onDelta(delta);
+      }
+    } catch {
+      /* ignore keep-alives */
+    }
+  }
+  handlers.onDone(full);
+}
+
+async function fetchStream(
+  url: string,
+  config: AiConfig,
+  body: unknown,
+  handlers: StreamHandlers,
+  signal?: AbortSignal,
+): Promise<void> {
   try {
     const res = await fetch(url, {
       method: "POST",
@@ -66,53 +119,14 @@ export async function streamChat(
       handlers.onError(`HTTP ${res.status}: ${errText.slice(0, 200)}`);
       return;
     }
-    if (!res.body) {
-      const data = (await res.json()) as {
-        choices?: { message?: { content?: string } }[];
-      };
-      const text = data.choices?.[0]?.message?.content ?? "";
-      handlers.onDelta(text);
-      handlers.onDone(text);
-      return;
-    }
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let full = "";
-    let buffer = "";
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop() ?? "";
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed.startsWith("data:")) continue;
-        const data = trimmed.slice(5).trim();
-        if (data === "[DONE]") {
-          handlers.onDone(full);
-          return;
-        }
-        try {
-          const json = JSON.parse(data) as {
-            choices?: { delta?: { content?: string } }[];
-          };
-          const delta = json.choices?.[0]?.delta?.content ?? "";
-          if (delta) {
-            full += delta;
-            handlers.onDelta(delta);
-          }
-        } catch {
-          /* ignore keep-alives */
-        }
-      }
-    }
-    handlers.onDone(full);
+    const text = await res.text();
+    parseCompletionBody(text, handlers);
   } catch (e) {
     if ((e as Error).name === "AbortError") return;
     handlers.onError(String(e));
   }
 }
+
 
 export function buildSystemPrompt(docMarkdown: string): string {
   return [

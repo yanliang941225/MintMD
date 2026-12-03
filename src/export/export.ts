@@ -167,16 +167,14 @@ function mdToHtml(md: string): string {
 
 function inline(s: string): string {
   let t = escapeHtml(s);
+  // Images MUST be replaced before links, or `![alt](src)` becomes a bogus <a>.
+  t = t.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img alt="$1" src="$2" />');
   t = t.replace(/`([^`]+)`/g, (_m, c: string) => `<code>${c}</code>`);
   t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   t = t.replace(/\*([^*]+)\*/g, "<em>$1</em>");
   t = t.replace(/~~([^~]+)~~/g, "<del>$1</del>");
   t = t.replace(/==([^=]+)==/g, "<mark>$1</mark>");
-  t = t.replace(
-    /\[([^\]]+)\]\(([^)]+)\)/g,
-    '<a href="$2">$1</a>',
-  );
-  t = t.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img alt="$1" src="$2" />');
+  t = t.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
   return t;
 }
 
@@ -249,9 +247,9 @@ export async function exportDocument(
       if (
         await tryTauriSave(
           "\uFEFF" + wordHtml,
-          `${baseName}.docx`,
+          `${baseName}.doc`,
           "application/msword",
-          [{ name: "Word", extensions: ["docx", "doc"] }],
+          [{ name: "Word", extensions: ["doc", "docx"] }],
         )
       ) {
         return;

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useUi } from "../stores/ui";
 import { getLiveEditor } from "../editor/bridge";
 import { editorToMarkdown } from "../editor/MintEditor";
+import { preprocessMarkdown } from "../editor/markdown-io";
 
 export function FindReplace() {
   const open = useUi((s) => s.findOpen);
@@ -38,7 +39,7 @@ export function FindReplace() {
     const re = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
     // Replace in markdown source for fidelity
     const md = editorToMarkdown(ed).replace(re, replace);
-    ed.commands.setContent(md, true);
+    ed.commands.setContent(preprocessMarkdown(md), true);
     showToast("已全部替换");
     void html;
   };

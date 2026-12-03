@@ -23,6 +23,16 @@ export const MathInline = Node.create<MathInlineOptions>({
     return { HTMLAttributes: {} };
   },
 
+  addStorage() {
+    return {
+      markdown: {
+        serialize(state: { write: (s: string) => void }, node: { attrs: { content?: string } }) {
+          state.write(`$${(node.attrs.content ?? "").trim()}$`);
+        },
+      },
+    };
+  },
+
   addAttributes() {
     return {
       content: {

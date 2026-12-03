@@ -14,6 +14,7 @@ function escapeHtml(s: string): string {
 
 function inline(s: string): string {
   let t = escapeHtml(s);
+  t = t.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img alt="$1" src="$2" />');
   t = t.replace(/`([^`]+)`/g, (_m, c: string) => `<code>${c}</code>`);
   t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   t = t.replace(/\*([^*]+)\*/g, "<em>$1</em>");
@@ -37,6 +38,13 @@ describe("export inline markdown", () => {
 
   it("renders links", () => {
     expect(inline("[x](https://e.com)")).toContain('<a href="https://e.com">x</a>');
+  });
+
+  it("renders images before links (regression: image regex must win)", () => {
+    const out = inline("![alt](img.png)");
+    expect(out).toContain('<img alt="alt" src="img.png" />');
+    expect(out).not.toContain("<a ");
+    expect(out).not.toContain("!");
   });
 });
 

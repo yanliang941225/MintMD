@@ -23,6 +23,18 @@ export const HighlightMark = Mark.create<HighlightOptions>({
   addOptions() {
     return { HTMLAttributes: {} };
   },
+
+  addStorage() {
+    return {
+      markdown: {
+        serialize: {
+          open: "==",
+          close: "==",
+        },
+      },
+    };
+  },
+
   parseHTML() {
     return [{ tag: "mark" }];
   },

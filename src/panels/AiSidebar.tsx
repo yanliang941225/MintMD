@@ -47,10 +47,13 @@ export function AiSidebar() {
     const doc = ed ? editorToMarkdown(ed) : "";
     const turns = [
       { role: "system" as const, content: buildSystemPrompt(doc) },
-      ...useAiChat.getState().messages.map((m) => ({
-        role: m.role === "assistant" ? ("assistant" as const) : ("user" as const),
-        content: m.content,
-      })),
+      ...useAiChat
+        .getState()
+        .messages.filter((m) => m.content.trim() && !m.error)
+        .map((m) => ({
+          role: m.role === "assistant" ? ("assistant" as const) : ("user" as const),
+          content: m.content,
+        })),
     ];
 
     await streamChat(aiConfig, turns, {

@@ -1,11 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Editor, EditorContent, useEditor } from "@tiptap/react";
 import { createExtensions } from "./extensions";
-import {
-  decodeMathAttrs,
-  postprocessMarkdown,
-  preprocessMarkdown,
-} from "./markdown-io";
+import { postprocessMarkdown, preprocessMarkdown } from "./markdown-io";
 import { setLiveEditor } from "./bridge";
 import { useSettings } from "../stores/settings";
 import { useUi } from "../stores/ui";
@@ -18,14 +14,7 @@ export function editorToMarkdown(editor: Editor): string {
 }
 
 export function loadMarkdownInto(editor: Editor, md: string) {
-  const prepared = preprocessMarkdown(md);
-  editor.commands.setContent(prepared, false);
-  // decode URI-encoded math attrs produced by preprocessMarkdown
-  const json = JSON.stringify(editor.state.doc.toJSON()) as string;
-  const decoded = decodeMathAttrs(json);
-  if (decoded !== json) {
-    editor.commands.setContent(JSON.parse(decoded), false);
-  }
+  editor.commands.setContent(preprocessMarkdown(md), false);
 }
 
 function countWords(text: string): { words: number; chars: number } {
