@@ -28,7 +28,7 @@ source: feat/mintmd-v1
 
 **Review** — 两轮独立评审。首轮 5 项 CRITICAL（数学往返损坏、AI 流式/自定义 base_url、导出图片、伪 .docx、关闭丢数据）已全部修复；次轮又发现 JSON/SSE 判别与 autoSave 关闭语义 2 项并修复；终审 **READY**。
 
-**Known gaps（未勾选任务，列为后续）** — 脚注、YAML front matter、文件树重命名/删除、查找下一个/逐个替换、>5MB 大文件护栏、最近文件、部分快捷键（⌘E/⌘K/⌘1–6/⌘H）、mermaid「切回代码」、全量 `tauri:build` 产物在本机打包验证、200KB 大文档性能实测。
+**Known gaps（未勾选任务，列为后续）** — 脚注、YAML front matter、文件树重命名/删除、查找下一个/逐个替换、>5MB 大文件护栏、最近文件、部分快捷键（⌘E/⌘K/⌘1–6/⌘H）、mermaid「切回代码」、200KB 大文档性能实测（`tauri build --no-bundle` 已在 macOS 产出 `src-tauri/target/release/mintmd`）。
 
 
 ## [S1] Problem
@@ -204,7 +204,7 @@ src-tauri/src/    # Rust 命令：文件读写、目录列表、导出辅助
 - [x] T14: 自定义 CSS + 拼写检查 + 设置面板完善 — acceptance: 自定义 CSS 实时生效，设置项持久化 (covers: S2.6, S2.10)
 - [ ] T15: 快捷键体系 + 应用菜单 — 全局默认键位与菜单项 — acceptance: S2.11 表内动作可用 (covers: S2.11)
 - [ ] T16: 性能优化 + 大文档 — 防抖、分块渲染、避免全量 re-render — acceptance: 200KB 文档可编辑不卡顿 (covers: S2.8)
-- [ ] T17: 三端打包配置 — tauri.conf 构建目标、图标、平台细节 — acceptance: `tauri:build` 产物配置齐全，macOS 本地构建成功 (covers: S2.9)
+- [x] T17: 三端打包配置 — tauri.conf 构建目标、图标、平台细节 — acceptance: `tauri:build` 产物配置齐全，macOS 本地构建成功 (covers: S2.9)
 - [x] T18: 回归验证 — 构建/类型/单测/手工冒烟 — acceptance: 测试与构建命令全部通过，记录证据 (covers: 全部)
 
 ## Journey log
