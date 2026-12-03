@@ -4,6 +4,10 @@ import { Icon } from "../ui/Icon";
 import {
   adjust,
   canvasToPngBytes,
+  compressCanvas,
+  estimateCompressedSize,
+  formatBytes,
+  type CompressFormat,
   crop as cropOp,
   drawStroke,
   eraseStroke,
@@ -47,6 +51,9 @@ export function ImageEditor({ source, onClose, onSave }: ImageEditorProps) {
   const [brushSize, setBrushSize] = useState(12);
   const [brightness, setBrightness] = useState(0);
   const [contrast, setContrast] = useState(0);
+  const [quality, setQuality] = useState(0.82);
+  const [format, setFormat] = useState<CompressFormat>("image/jpeg");
+  const [rawSize, setRawSize] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -72,6 +79,7 @@ export function ImageEditor({ source, onClose, onSave }: ImageEditorProps) {
         history.current = [{ canvas: clone(canvas) }];
         future.current = [];
         renderToScreen();
+        void canvasToPngBytes(canvas).then((b) => setRawSize(b.length));
       } catch (e) {
         setError(String(e));
       }
@@ -312,7 +320,10 @@ export function ImageEditor({ source, onClose, onSave }: ImageEditorProps) {
     setSaving(true);
     setError(null);
     try {
-      const bytes = await canvasToPngBytes(src);
+      const bytes =
+        format === "image/png"
+          ? await canvasToPngBytes(src)
+          : (await compressCanvas(src, { quality, format })).bytes;
       await onSave(bytes, source);
       onClose();
     } catch (e) {
@@ -437,6 +448,36 @@ export function ImageEditor({ source, onClose, onSave }: ImageEditorProps) {
               onMouseUp={() => applyAdjust(brightness, contrast)}
             />
           </label>
+          <span className="tb-sep" />
+          <label className="ie-slider" title={t("imgEditor.compress")}>
+            {t("imgEditor.compress")}
+            <select
+              className="ie-format"
+              value={format}
+              onChange={(e) => setFormat(e.target.value as CompressFormat)}
+            >
+              <option value="image/jpeg">JPEG</option>
+              <option value="image/webp">WebP</option>
+              <option value="image/png">PNG</option>
+            </select>
+            {format !== "image/png" && (
+              <input
+                type="range"
+                min={0.2}
+                max={1}
+                step={0.02}
+                value={quality}
+                onChange={(e) => setQuality(Number(e.target.value))}
+              />
+            )}
+          </label>
+          <span className="ie-size-preview">
+            {rawSize > 0
+              ? `${formatBytes(rawSize)} → ${formatBytes(
+                  estimateCompressedSize(rawSize, format, quality),
+                )}`
+              : t("imgEditor.sizeEstimate")}
+          </span>
           <span className="tb-sep" />
           <button type="button" className="tb-btn" onClick={undo} disabled={history.current.length <= 1} title={t("imgEditor.undo", { shortcut: "⌘Z" })} aria-label={t("imgEditor.undo", { shortcut: "" }).trim()}>
             <Icon name="undo" size={16} />

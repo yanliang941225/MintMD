@@ -199,6 +199,8 @@ export const enUS: Record<MessageKey, string> = {
   "selAI.busy": "AI working…",
 
   /* ---------- image editor ---------- */
+  "imgEditor.compress": "Compress",
+  "imgEditor.sizeEstimate": "Measuring…",
   "imgEditor.title": "Edit image",
   "imgEditor.chipTitle": "Edit image (crop / draw / rotate)",
   "imgEditor.crop": "Crop",

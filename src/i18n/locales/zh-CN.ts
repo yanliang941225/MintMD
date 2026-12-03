@@ -200,6 +200,8 @@ export const zhCN = {
   "selAI.busy": "AI 处理中…",
 
   /* ---------- image editor ---------- */
+  "imgEditor.compress": "压缩",
+  "imgEditor.sizeEstimate": "读取尺寸…",
   "imgEditor.title": "编辑图片",
   "imgEditor.chipTitle": "编辑图片（裁剪 / 涂鸦 / 旋转）",
   "imgEditor.crop": "裁剪",

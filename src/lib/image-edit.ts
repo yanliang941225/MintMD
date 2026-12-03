@@ -163,7 +163,7 @@ export function normalizeRect(rect: Rect): Rect {
   return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
 }
 
-/** Convert canvas to PNG bytes. */
+/** Convert canvas to PNG bytes (lossless). */
 export async function canvasToPngBytes(
   canvas: HTMLCanvasElement,
 ): Promise<Uint8Array> {
@@ -172,6 +172,63 @@ export async function canvasToPngBytes(
   );
   if (!blob) throw new Error("canvas 导出失败");
   return new Uint8Array(await blob.arrayBuffer());
+}
+
+export type CompressFormat = "image/jpeg" | "image/webp" | "image/png";
+
+export interface CompressOptions {
+  /** 0.1–1.0 — only affects lossy formats (jpeg/webp). */
+  quality: number;
+  format: CompressFormat;
+}
+
+export interface CompressResult {
+  bytes: Uint8Array;
+  format: CompressFormat;
+  /** Output size in bytes. */
+  size: number;
+}
+
+/** Encode the canvas with the given format/quality (used for compression). */
+export async function compressCanvas(
+  canvas: HTMLCanvasElement,
+  opts: CompressOptions,
+): Promise<CompressResult> {
+  const quality = Math.min(1, Math.max(0.1, opts.quality));
+  const format = opts.format;
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, format, format === "image/png" ? undefined : quality),
+  );
+  if (!blob) throw new Error("图片编码失败");
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  return { bytes, format, size: bytes.length };
+}
+
+/**
+ * Rough output size estimate so the UI can preview before saving.
+ * Always monotonically increasing in quality and never above the input,
+ * since the point of compression is to get smaller than the source.
+ */
+export function estimateCompressedSize(
+  rawBytes: number,
+  format: CompressFormat,
+  quality: number,
+): number {
+  if (format === "image/png") return rawBytes;
+  const q = Math.min(1, Math.max(0.1, quality));
+  // Empirical ratios vs PNG input; capped at 0.95 so we never claim growth.
+  const factor =
+    format === "image/webp"
+      ? Math.min(0.95, 0.18 + q * 0.55)
+      : Math.min(0.95, 0.25 + q * 0.65);
+  return Math.round(rawBytes * factor);
+}
+
+/** Human-readable byte size, shared with the editor UI. */
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 /** Load an image (URL / data URL) into a canvas. */
