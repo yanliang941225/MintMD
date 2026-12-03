@@ -19,6 +19,17 @@ export async function writeTextFile(
   await invoke("write_text_file", { path, contents });
 }
 
+/** Write binary data (e.g. pasted image bytes) to a file, creating parents. */
+export async function writeBinaryFile(
+  path: string,
+  contents: Uint8Array,
+): Promise<void> {
+  await invoke("write_binary_file", {
+    path,
+    contents: Array.from(contents),
+  });
+}
+
 export interface FileEntry {
   name: string;
   path: string;

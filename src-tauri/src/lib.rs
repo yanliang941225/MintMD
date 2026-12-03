@@ -36,6 +36,21 @@ fn write_text_file(path: String, contents: String) -> Result<SaveResult, String>
     })
 }
 
+/// Write binary data (image bytes pasted into the editor) to a file.
+#[tauri::command]
+fn write_binary_file(path: String, contents: Vec<u8>) -> Result<SaveResult, String> {
+    if let Some(parent) = Path::new(&path).parent() {
+        if !parent.as_os_str().is_empty() {
+            fs::create_dir_all(parent).map_err(|e| format!("mkdir failed: {e}"))?;
+        }
+    }
+    fs::write(&path, &contents).map_err(|e| format!("write failed: {e}"))?;
+    Ok(SaveResult {
+        ok: true,
+        path,
+    })
+}
+
 /// List a directory (non-recursive), sorted: directories first, then name.
 #[tauri::command]
 fn list_directory(path: String) -> Result<Vec<FileEntry>, String> {
@@ -120,6 +135,7 @@ pub fn run() {
             ping,
             read_text_file,
             write_text_file,
+            write_binary_file,
             list_directory,
             create_directory,
             path_exists,

@@ -181,10 +181,26 @@ export function EditorToolbar() {
         🔗
       </Btn>
       <Btn
-        title="插入图片"
+        title="插入图片（本地文件自动保存到文档资源目录）"
         onClick={() => {
-          const url = window.prompt("图片地址");
-          if (url) editor.chain().focus().setImage({ src: url }).run();
+          void (async () => {
+            const { pickAndStoreImage } = await import("../lib/image-store");
+            const stored = await pickAndStoreImage();
+            if (stored) {
+              editor
+                .chain()
+                .focus()
+                .insertContent({
+                  type: "image",
+                  attrs: { src: stored.displayUrl, ref: stored.ref, alt: "image" },
+                })
+                .run();
+              return;
+            }
+            // Fallback: remote URL
+            const url = window.prompt("或输入图片地址");
+            if (url) editor.chain().focus().setImage({ src: url }).run();
+          })();
         }}
       >
         🖼

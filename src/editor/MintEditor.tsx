@@ -3,7 +3,11 @@ import { Editor, EditorContent, useEditor } from "@tiptap/react";
 import { createExtensions } from "./extensions";
 import { postprocessMarkdown, preprocessMarkdown } from "./markdown-io";
 import { setLiveEditor } from "./bridge";
+import { LocalImageAssets, resolveImageSrcs } from "./image-assets";
+import { ensureActiveDocPath } from "../lib/doc-actions";
+import { isTauri } from "../lib/tauri";
 import { useSettings } from "../stores/settings";
+import { useWorkspace } from "../stores/workspace";
 import { useUi } from "../stores/ui";
 
 export function editorToMarkdown(editor: Editor): string {
@@ -15,6 +19,11 @@ export function editorToMarkdown(editor: Editor): string {
 
 export function loadMarkdownInto(editor: Editor, md: string) {
   editor.commands.setContent(preprocessMarkdown(md), false);
+  // Rewrite portable image refs → webview-renderable src
+  void resolveImageSrcs(
+    editor.view,
+    useWorkspace.getState().getActive()?.path ?? null,
+  );
 }
 
 function countWords(text: string): { words: number; chars: number } {
@@ -53,7 +62,22 @@ export function MintEditor({ content, onChange }: MintEditorProps) {
   const lastExternal = useRef(content);
 
   const editor = useEditor({
-    extensions: createExtensions(),
+    extensions: [
+      ...createExtensions(),
+      LocalImageAssets.configure({
+        getDocPath: () => useWorkspace.getState().getActive()?.path ?? null,
+        ensureDocPath: () => ensureActiveDocPath(),
+        onImageStored: (ref, filePath) => {
+          const short = filePath.split(/[/\\]/).pop() ?? "image";
+          useUi
+            .getState()
+            .showToast(isTauri() ? `图片已保存 → ${ref}` : `已插入图片 · ${short}`);
+        },
+        onImageError: (message) => {
+          useUi.getState().showToast(`图片保存失败：${message}`);
+        },
+      }),
+    ],
     content: preprocessMarkdown(content),
     editorProps: {
       attributes: {
