@@ -3,7 +3,8 @@ import { useI18n } from "../i18n";
 import { useSettings } from "../stores/settings";
 import { useWorkspace } from "../stores/workspace";
 import { useUi } from "../stores/ui";
-import { useAiChat } from "../stores/ui";
+import { useChatSessions } from "../stores/chat-sessions";
+import { SessionDrawer } from "./SessionDrawer";
 import { getLiveEditor } from "../editor/bridge";
 import { editorToMarkdown } from "../editor/MintEditor";
 import {
@@ -19,6 +20,9 @@ function uid() {
   return Math.random().toString(36).slice(2, 10);
 }
 
+/** Stable empty array so zustand selectors never return a fresh reference. */
+const EMPTY_MESSAGES: ChatMessage[] = [];
+
 export interface PermissionPrompt {
   kind: string;
   label: string;
@@ -30,7 +34,19 @@ export function AiSidebar() {
   const { t } = useI18n();
   const open = useUi((s) => s.aiOpen);
   const showToast = useUi((s) => s.showToast);
-  const { messages, addMessage, updateMessage, clear } = useAiChat();
+  const messages = useChatSessions(
+    (s) => s.sessions.find((x) => x.id === s.activeId)?.messages ?? EMPTY_MESSAGES,
+  );
+  const activeId = useChatSessions((s) => s.activeId);
+  const activeSession = useChatSessions((s) =>
+    s.sessions.find((x) => x.id === s.activeId) ?? null,
+  );
+  void activeId;
+  const appendMessage = useChatSessions((s) => s.appendMessage);
+  const updateMessage = useChatSessions((s) => s.updateMessage);
+  const createSession = useChatSessions((s) => s.createSession);
+  const clearCurrent = useChatSessions((s) => s.clearCurrent);
+  const [showSessions, setShowSessions] = useState(false);
   const ai = useSettings((s) => s.ai);
   const setAi = useSettings((s) => s.setAi);
   const [input, setInput] = useState("");
@@ -131,13 +147,13 @@ export function AiSidebar() {
       content: text,
       images: attachments.length ? [...attachments] : undefined,
     };
-    addMessage(userMsg);
+    appendMessage(userMsg);
     setInput("");
     setAttachments([]);
     setBusy(true);
 
     const asstId = uid();
-    addMessage({
+    appendMessage({
       id: asstId,
       role: "assistant",
       content: "",
@@ -147,9 +163,9 @@ export function AiSidebar() {
     });
 
     // wire history (exclude empty streaming placeholder)
-    const history: ChatMessage[] = useAiChat
-      .getState()
-      .messages.filter((m) => m.id !== asstId);
+    const history: ChatMessage[] = (
+      useChatSessions.getState().getActive()?.messages ?? []
+    ).filter((m) => m.id !== asstId);
 
     let acc = "";
     const toolRecords: ToolCallRecord[] = [];
@@ -252,13 +268,50 @@ export function AiSidebar() {
           >
             <Icon name="target" size={15} />
           </button>
-          <button type="button" className="icon-btn" title={t("ai.clear")} aria-label={t("ai.clear")} onClick={clear}>
+          <button
+            type="button"
+            className="icon-btn"
+            title={t("sessions.new")}
+            aria-label={t("sessions.new")}
+            onClick={() => {
+              createSession();
+              setShowSessions(false);
+            }}
+          >
+            <Icon name="plus" size={15} />
+          </button>
+          <button
+            type="button"
+            className={`icon-btn${showSessions ? " is-on" : ""}`}
+            title={t("sessions.title")}
+            aria-label={t("sessions.title")}
+            onClick={() => setShowSessions((v) => !v)}
+          >
+            <Icon name="more" size={15} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            title={t("sessions.clearCurrent")}
+            aria-label={t("sessions.clearCurrent")}
+            onClick={clearCurrent}
+          >
             <Icon name="trash" size={15} />
           </button>
         </div>
       </div>
 
-      <div className="ai-messages" ref={listRef}>
+      {showSessions ? (
+        <SessionDrawer onClose={() => setShowSessions(false)} />
+      ) : (
+        <>
+          {activeSession && activeSession.title !== "新会话" && (
+            <div className="ai-session-chip" title={activeSession.title}>
+              <Icon name="edit" size={11} />
+              <span>{activeSession.title}</span>
+            </div>
+          )}
+          <div className="ai-messages" ref={listRef}>
         {messages.length === 0 && (
           <div className="ai-empty">
             <p className="ai-empty-title">{t("ai.emptyTitle")}</p>
@@ -331,7 +384,9 @@ export function AiSidebar() {
             </div>
           </div>
         ))}
-      </div>
+          </div>
+        </>
+      )}
 
       {pendingPerm && (
         <div className="perm-prompt">

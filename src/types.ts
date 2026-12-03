@@ -159,6 +159,20 @@ export interface ChatMessage {
   modelId?: string;
 }
 
+/** A saved multi-turn agent conversation. */
+export interface ChatSession {
+  id: string;
+  /** Auto-derived from the first user message (editable). */
+  title: string;
+  createdAt: number;
+  updatedAt: number;
+  messages: ChatMessage[];
+  /** Model profile used most recently. */
+  modelId?: string;
+  /** True when pinned to the top of the list. */
+  pinned?: boolean;
+}
+
 export interface AiSettings {
   profiles: ModelProfile[];
   activeProfileId: string;

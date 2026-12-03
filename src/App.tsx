@@ -16,6 +16,7 @@ import { SelectionAiToolbar } from "./panels/SelectionAiToolbar";
 import { useSettings } from "./stores/settings";
 import { useWorkspace } from "./stores/workspace";
 import { useUi } from "./stores/ui";
+import { useChatSessions } from "./stores/chat-sessions";
 import { isTauri } from "./lib/tauri";
 import { exportDocument } from "./export/export";
 import { pickAndStoreImage, saveImageBytes } from "./lib/image-store";
@@ -83,6 +84,11 @@ function AppInner() {
         .setViewMode(useSettings.getState().settings.viewMode);
     });
   }, [initSettings]);
+
+  // Load saved chat sessions
+  useEffect(() => {
+    void useChatSessions.getState().init();
+  }, []);
 
   // Image edit requests from clicking "edit" on an image node
   useEffect(() => {

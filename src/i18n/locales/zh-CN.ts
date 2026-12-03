@@ -457,6 +457,22 @@ export const zhCN = {
   "imgHost.smmsTokenHelp": "https://sm.ms/home/apitoken 获取",
   "imgHost.apiUrlHelp": "兰空默认 /api/v1/upload；Chevereto 为 /api/1/upload",
 
+  /* ---------- chat sessions ---------- */
+  "sessions.title": "会话",
+  "sessions.new": "新会话",
+  "sessions.search": "搜索会话或内容…",
+  "sessions.empty": "还没有历史会话",
+  "sessions.selectAll": "全选",
+  "sessions.clearSelection": "取消选择",
+  "sessions.deleteSelected": "删除选中（{count}）",
+  "sessions.deleteOne": "删除此会话",
+  "sessions.clearCurrent": "清空当前会话",
+  "sessions.selectItem": "选择会话",
+  "sessions.rename": "重命名会话",
+  "sessions.today": "今天",
+  "sessions.yesterday": "昨天",
+  "sessions.earlier": "更早",
+
   /* misc */
   "common.ok": "好",
   "common.cancel": "取消",

@@ -461,6 +461,22 @@ export const enUS: Record<MessageKey, string> = {
   "imgHost.smmsTokenHelp": "Get it at https://sm.ms/home/apitoken",
   "imgHost.apiUrlHelp": "Lsky defaults to /api/v1/upload; Chevereto uses /api/1/upload",
 
+  /* ---------- chat sessions ---------- */
+  "sessions.title": "Chats",
+  "sessions.new": "New chat",
+  "sessions.search": "Search chats or content…",
+  "sessions.empty": "No saved chats yet",
+  "sessions.selectAll": "Select all",
+  "sessions.clearSelection": "Clear selection",
+  "sessions.deleteSelected": "Delete selected ({count})",
+  "sessions.deleteOne": "Delete this chat",
+  "sessions.clearCurrent": "Clear current chat",
+  "sessions.selectItem": "Select chat",
+  "sessions.rename": "Rename chat",
+  "sessions.today": "Today",
+  "sessions.yesterday": "Yesterday",
+  "sessions.earlier": "Earlier",
+
   /* misc */
   "common.ok": "OK",
   "common.cancel": "Cancel",
