@@ -29,6 +29,8 @@ import {
   type ImageEditorSource,
 } from "./panels/ImageEditor";
 import { WebClipper } from "./panels/WebClipper";
+import { WhiteboardEditor } from "./panels/WhiteboardEditor";
+import { onWhiteboardEdit } from "./editor/whiteboard-bus";
 import { Icon } from "./ui/Icon";
 import {
   I18nProvider,
@@ -63,6 +65,10 @@ function AppInner() {
   const sourceRef = useRef<SourceEditorHandle>(null);
   const [imageEdit, setImageEdit] = useState<ImageEditorSource | null>(null);
   const [clipOpen, setClipOpen] = useState(false);
+  const [boardEdit, setBoardEdit] = useState<{
+    source: string;
+    pos: number;
+  } | null>(null);
   const imageEditPos = useRef<number>(-1);
   const previewScrollRef = useRef<HTMLDivElement>(null);
   const syncingScroll = useRef(false);
@@ -84,6 +90,13 @@ function AppInner() {
         .setViewMode(useSettings.getState().settings.viewMode);
     });
   }, [initSettings]);
+
+  // Whiteboard (Excalidraw) edit requests from diagram blocks
+  useEffect(() => {
+    return onWhiteboardEdit((req) => {
+      setBoardEdit({ source: req.source, pos: req.pos });
+    });
+  }, []);
 
   // Load saved chat sessions
   useEffect(() => {
@@ -604,6 +617,28 @@ function AppInner() {
       </div>
 
       <SelectionAiToolbar />
+      <WhiteboardEditor
+        value={boardEdit?.source ?? ""}
+        onClose={() => setBoardEdit(null)}
+        onSave={(sceneJson) => {
+          const ed = getLiveEditor();
+          const pos = boardEdit?.pos ?? -1;
+          if (ed && pos >= 0) {
+            const node = ed.state.doc.nodeAt(pos);
+            if (node) {
+              ed
+                .chain()
+                .focus()
+                .command(({ tr }) => {
+                  tr.insertText(sceneJson, pos + 1, pos + node.nodeSize - 1);
+                  return true;
+                })
+                .run();
+            }
+          }
+          ui.showToast(k("toast.boardSaved"));
+        }}
+      />
       <WebClipper
         open={clipOpen}
         onClose={() => setClipOpen(false)}

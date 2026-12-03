@@ -5,6 +5,7 @@ import { markmapRenderer } from "./renderers/markmap";
 import { graphvizRenderer } from "./renderers/graphviz";
 import { wavedromRenderers } from "./renderers/wavedrom";
 import { plantumlRenderer } from "./renderers/plantuml";
+import { excalidrawRenderer } from "./renderers/excalidraw";
 
 let registered = false;
 
@@ -18,6 +19,7 @@ export function installBuiltinDiagrams(): void {
   registerDiagram(graphvizRenderer);
   for (const r of wavedromRenderers) registerDiagram(r);
   registerDiagram(plantumlRenderer);
+  registerDiagram(excalidrawRenderer);
 }
 
 export { getDiagramRenderer, isDiagramLanguage, diagramInsertItems } from "./registry";

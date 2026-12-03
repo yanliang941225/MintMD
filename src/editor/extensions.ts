@@ -15,6 +15,7 @@ import { HighlightMark } from "./mint-highlight";
 import { MathBlock } from "./math-block";
 import { MathInline } from "./math-inline";
 import { ActiveBlock } from "./active-block";
+import { SlashCommands } from "./slash-extension";
 import { DiagramCodeBlock } from "./diagram-code-block";
 import { t } from "../i18n";
 
@@ -54,6 +55,7 @@ export function createExtensions() {
     MathInline,
     MathBlock,
     ActiveBlock,
+    SlashCommands,
     Markdown.configure({
       html: true,
       linkify: true,

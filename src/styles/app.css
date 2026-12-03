@@ -1845,3 +1845,33 @@
   height: 11px;
   flex-shrink: 0;
 }
+
+/* ===== Whiteboard (Excalidraw) modal ===== */
+.whiteboard-modal {
+  width: min(1100px, calc(100vw - 32px));
+  height: min(760px, calc(100vh - 40px));
+  max-height: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.whiteboard-modal .modal-header h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.whiteboard-stage {
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.whiteboard-stage > div {
+  height: 100%;
+}
+
+.whiteboard-stage .excalidraw {
+  height: 100%;
+}

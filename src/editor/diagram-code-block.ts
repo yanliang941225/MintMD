@@ -8,6 +8,7 @@ import {
 } from "../diagrams";
 import { t } from "../i18n";
 import { useUi } from "../stores/ui";
+import { emitWhiteboardEdit } from "./whiteboard-bus";
 
 export interface DiagramCodeBlockOptions {
   HTMLAttributes: Record<string, unknown>;
@@ -197,9 +198,21 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
               source: codeArea.value,
             });
           });
-          btn(t("diagram.editSource"), t("diagram.editSourceHint"), () => {
-            showEdit();
-          });
+          const isBoard = /^(excalidraw|draw|whiteboard)$/i.test(lang);
+          if (isBoard) {
+            btn(t("whiteboard.edit"), t("whiteboard.editHint"), () => {
+              const pos = getPos();
+              emitWhiteboardEdit({
+                language: lang,
+                source: codeArea.value,
+                pos: typeof pos === "number" ? pos : -1,
+              });
+            });
+          } else {
+            btn(t("diagram.editSource"), t("diagram.editSourceHint"), () => {
+              showEdit();
+            });
+          }
           btn(t("diagram.copy"), t("diagram.copyHint"), () => {
             void navigator.clipboard.writeText(codeArea.value);
           });
