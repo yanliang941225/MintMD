@@ -344,6 +344,17 @@
   padding: 8px 14px;
   border-radius: 8px;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  line-height: 1;
+}
+
+.primary-btn .icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
 }
 
 .primary-btn:hover {
@@ -364,6 +375,19 @@
   padding: 6px 10px;
   border-radius: 7px;
   cursor: pointer;
+  /* icons inside buttons must sit on the text baseline */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.ghost-btn .icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
 }
 
 .ghost-btn:hover {
