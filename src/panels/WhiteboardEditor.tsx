@@ -3,7 +3,9 @@ import { Excalidraw } from "@excalidraw/excalidraw";
 // Excalidraw ships unstyled DOM — without this CSS the canvas renders broken
 import "@excalidraw/excalidraw/index.css";
 import { Icon } from "../ui/Icon";
-import { useI18n } from "../i18n";
+import { useI18n, getLocale } from "../i18n";
+import { ShapePalette } from "./ShapePalette";
+import { nextDropPosition, type PaletteItem } from "./whiteboard-palette";
 
 /** Minimal shape of an Excalidraw scene we persist inside the diagram block. */
 export interface WhiteboardScene {
@@ -79,7 +81,13 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
   const scene = useMemo(() => parseScene(value), [value]);
   const [dirty, setDirty] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(true);
   const modalRef = useRef<HTMLDivElement>(null);
+  const excalidrawApi = useRef<{
+    getSceneElements: () => unknown[];
+    getAppState: () => Record<string, unknown>;
+    updateScene: (s: { elements: unknown[] }) => void;
+  } | null>(null);
   const latest = useRef<WhiteboardScene>(scene);
 
   const toggleFullscreen = useCallback(() => {
@@ -98,6 +106,17 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
       );
     }
   }, []);
+
+  /** Drop a palette symbol onto the canvas at a cascading position. */
+  const insertPaletteItem = (item: PaletteItem) => {
+    const api = excalidrawApi.current;
+    if (!api) return;
+    const { x, y } = nextDropPosition();
+    const els = item.build(x, y);
+    const current = api.getSceneElements().filter((e) => !(e as { isDeleted?: boolean }).isDeleted);
+    api.updateScene({ elements: [...current, ...els] });
+    setDirty(true);
+  };
 
   // Esc closes (the native fullscreen Esc is handled by the browser first)
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -121,6 +140,16 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
           <div className="whiteboard-head-actions">
             <button
               type="button"
+              className={`ghost-btn${paletteOpen ? " is-on" : ""}`}
+              title={t("palette.title")}
+              aria-label={t("palette.title")}
+              onClick={() => setPaletteOpen((v) => !v)}
+            >
+              <Icon name="chart" size={14} />
+              {t("palette.title")}
+            </button>
+            <button
+              type="button"
               className={`ghost-btn${fullscreen ? " is-on" : ""}`}
               title={t("whiteboard.fullscreen")}
               aria-label={t("whiteboard.fullscreen")}
@@ -141,7 +170,9 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
           </div>
         </div>
 
-        <div className="whiteboard-stage">
+        <div className={`whiteboard-stage${paletteOpen ? " has-palette" : ""}`}>
+          {paletteOpen && <ShapePalette onInsert={insertPaletteItem} />}
+          <div className="whiteboard-canvas">
           <Excalidraw
             initialData={{
               elements: scene.elements as never,
@@ -152,6 +183,10 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
                 collaborators: new Map(),
               } as never,
               files: (scene.files ?? {}) as never,
+            }}
+            langCode={getLocale() === "zh-CN" ? "zh-CN" : "en"}
+            excalidrawAPI={(api) => {
+              excalidrawApi.current = api as unknown as typeof excalidrawApi.current;
             }}
             onChange={(elements, appState, files) => {
               latest.current = {
@@ -167,6 +202,7 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
               canvasActions: { toggleTheme: true },
             }}
           />
+          </div>
         </div>
 
         <div className="ie-footer">
