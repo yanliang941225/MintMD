@@ -127,8 +127,10 @@ export function displayBinding(binding: Binding | null): string {
   return parts
     .map((p) => {
       if (!IS_MAC) {
+        // Windows/Linux use text modifier names, not mac glyphs
         if (p === "Mod") return "Ctrl";
-        if (p === "Alt") return "Alt";
+        if (p === "Meta") return "Win";
+        return p;
       }
       return KEY_DISPLAY[p] ?? p;
     })

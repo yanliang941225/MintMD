@@ -71,6 +71,22 @@ MIT
 
 ## 打包发布
 
+### 一键多端（推荐）
+
+```bash
+./scripts/build-all.sh
+```
+
+产物统一落在 `release/`：
+
+| 平台 | 产物 | 方式 |
+|---|---|---|
+| macOS | `MintMD.app`、`MintMD_*.dmg` | 本机直编 |
+| Linux | `MintMD_*.deb`、`MintMD_*.AppImage` | Docker 容器（首次会构建镜像，之后复用） |
+| Windows | `MintMD_*.msi`、`MintMD_*.exe` | 需 GitHub Actions 或 Windows 机器 |
+
+常用参数：`--macos` / `--linux` / `--windows` / `--no-linux` 等，见脚本头部注释。
+
 ### 本地（当前平台）
 
 ```bash
