@@ -1875,3 +1875,29 @@
 .whiteboard-stage .excalidraw {
   height: 100%;
 }
+
+/* Whiteboard fullscreen */
+.whiteboard-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.whiteboard-modal.is-fullscreen {
+  width: 100vw;
+  height: 100vh;
+  max-height: none;
+  border-radius: 0;
+}
+
+.whiteboard-modal:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  max-height: none;
+  border-radius: 0;
+}
+
+.whiteboard-head-actions .ghost-btn.is-on {
+  border-color: var(--accent);
+  color: var(--accent);
+}

@@ -68,6 +68,7 @@ function AppInner() {
   const [boardEdit, setBoardEdit] = useState<{
     source: string;
     pos: number;
+    mode: "insert" | "replace";
   } | null>(null);
   const imageEditPos = useRef<number>(-1);
   const previewScrollRef = useRef<HTMLDivElement>(null);
@@ -94,7 +95,7 @@ function AppInner() {
   // Whiteboard (Excalidraw) edit requests from diagram blocks
   useEffect(() => {
     return onWhiteboardEdit((req) => {
-      setBoardEdit({ source: req.source, pos: req.pos });
+      setBoardEdit({ source: req.source, pos: req.pos, mode: req.mode });
     });
   }, []);
 
@@ -617,21 +618,58 @@ function AppInner() {
       </div>
 
       <SelectionAiToolbar />
+      {boardEdit && (
       <WhiteboardEditor
-        value={boardEdit?.source ?? ""}
+        value={boardEdit.source}
         onClose={() => setBoardEdit(null)}
         onSave={(sceneJson) => {
           const ed = getLiveEditor();
-          const pos = boardEdit?.pos ?? -1;
-          if (ed && pos >= 0) {
-            const node = ed.state.doc.nodeAt(pos);
-            if (node) {
+          const mode = boardEdit?.mode ?? "insert";
+          const block = JSON.stringify(JSON.parse(sceneJson));
+
+          if (ed && mode === "insert") {
+            // brand-new board from the slash menu — insert at the cursor
+            ed
+              .chain()
+              .focus()
+              .insertContent({
+                type: "codeBlock",
+                attrs: { language: "excalidraw" },
+                content: [{ type: "text", text: block }],
+              })
+              .run();
+          } else if (ed) {
+            // update the board the user clicked; fall back to the last one
+            let targetPos = boardEdit?.pos ?? -1;
+            if (targetPos < 0) {
+              ed.state.doc.descendants((node, pos) => {
+                if (node.type.name !== "codeBlock") return true;
+                const l = (node.attrs.language as string) || "";
+                if (/^(excalidraw|draw|whiteboard)$/i.test(l)) {
+                  targetPos = pos;
+                }
+                return true;
+              });
+            }
+            const node = targetPos >= 0 ? ed.state.doc.nodeAt(targetPos) : null;
+            if (node && node.type.name === "codeBlock") {
               ed
                 .chain()
                 .focus()
                 .command(({ tr }) => {
-                  tr.insertText(sceneJson, pos + 1, pos + node.nodeSize - 1);
+                  tr.insertText(block, targetPos + 1, targetPos + node.nodeSize - 1);
                   return true;
+                })
+                .run();
+            } else {
+              // nothing to update — append instead
+              ed
+                .chain()
+                .focus()
+                .insertContent({
+                  type: "codeBlock",
+                  attrs: { language: "excalidraw" },
+                  content: [{ type: "text", text: block }],
                 })
                 .run();
             }
@@ -639,6 +677,7 @@ function AppInner() {
           ui.showToast(k("toast.boardSaved"));
         }}
       />
+      )}
       <WebClipper
         open={clipOpen}
         onClose={() => setClipOpen(false)}

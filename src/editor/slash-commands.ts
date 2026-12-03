@@ -254,22 +254,14 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     keywords: ["draw", "whiteboard", "excalidraw", "sketch", "画板", "画图", "手绘", "拖拽"],
     groupKey: "group.insert",
     run: (editor, range) => {
-      clearRange(editor, range)
-        .insertContent({
-          type: "codeBlock",
-          attrs: { language: "excalidraw" },
-          content: [
-            {
-              type: "text",
-              text: '{"type":"excalidraw","version":2,"elements":[],"appState":{"viewBackgroundColor":"#ffffff"},"files":{}}',
-            },
-          ],
-        })
-        .run();
-      // open the visual editor right away
-      window.setTimeout(() => {
-        emitWhiteboardEdit({ language: "excalidraw", source: "", pos: -1 });
-      }, 60);
+      // clear the "/query" text; the board block is created on save
+      clearRange(editor, range).run();
+      emitWhiteboardEdit({
+        language: "excalidraw",
+        source: "",
+        pos: -1,
+        mode: "insert",
+      });
     },
   },
   {

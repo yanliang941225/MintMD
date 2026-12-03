@@ -1,5 +1,7 @@
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Excalidraw } from "@excalidraw/excalidraw";
+// Excalidraw ships unstyled DOM — without this CSS the canvas renders broken
+import "@excalidraw/excalidraw/index.css";
 import { Icon } from "../ui/Icon";
 import { useI18n } from "../i18n";
 
@@ -19,12 +21,45 @@ export function parseScene(source: string): WhiteboardScene {
       type: "excalidraw",
       version: 2,
       elements: Array.isArray(parsed.elements) ? parsed.elements : [],
-      appState: parsed.appState ?? {},
+      appState: sanitizeAppState(parsed.appState),
       files: parsed.files ?? {},
     };
   } catch {
     return { type: "excalidraw", version: 2, elements: [], appState: {}, files: {} };
   }
+}
+
+/**
+ * Excalidraw keeps runtime-only keys (collaborators is a Map, not JSON) in
+ * appState. Feeding a serialized copy back crashes InteractiveCanvas —
+ * keep only the presentation bits that survive JSON.
+ */
+function sanitizeAppState(raw?: Record<string, unknown>): Record<string, unknown> {
+  const safe: Record<string, unknown> = {};
+  if (!raw || typeof raw !== "object") return safe;
+  const allow = new Set([
+    "viewBackgroundColor",
+    "gridSize",
+    "gridStep",
+    "gridModeEnabled",
+    "zenModeEnabled",
+    "theme",
+    "zoom",
+    "scrollX",
+    "scrollY",
+    "strokeWidth",
+    "strokeStyle",
+    "fillStyle",
+    "roughness",
+    "opacity",
+    "fontSize",
+    "textAlign",
+    "currentItemFontFamily",
+  ]);
+  for (const key of allow) {
+    if (key in raw) safe[key] = raw[key];
+  }
+  return safe;
 }
 
 export function serializeScene(scene: WhiteboardScene): string {
@@ -43,27 +78,67 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
   const { t } = useI18n();
   const scene = useMemo(() => parseScene(value), [value]);
   const [dirty, setDirty] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const modalRef = useRef<HTMLDivElement>(null);
   const latest = useRef<WhiteboardScene>(scene);
 
+  const toggleFullscreen = useCallback(() => {
+    const el = modalRef.current;
+    if (!el) {
+      setFullscreen((v) => !v);
+      return;
+    }
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => undefined);
+      setFullscreen(false);
+    } else {
+      void el.requestFullscreen?.().then(
+        () => setFullscreen(true),
+        () => setFullscreen((v) => !v), // fallback: CSS-only fullscreen
+      );
+    }
+  }, []);
+
+  // Esc closes (the native fullscreen Esc is handled by the browser first)
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape" && !document.fullscreenElement) {
+      e.stopPropagation();
+      onClose();
+    }
+  };
+
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" onClick={onClose} onKeyDown={onKeyDown}>
       <div
-        className="modal whiteboard-modal"
+        ref={modalRef}
+        className={`modal whiteboard-modal${fullscreen ? " is-fullscreen" : ""}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header">
           <h2>
             <Icon name="draw" size={18} /> {t("whiteboard.title")}
           </h2>
-          <button
-            type="button"
-            className="icon-btn"
-            title={t("common.close")}
-            aria-label={t("common.close")}
-            onClick={onClose}
-          >
-            <Icon name="close" size={16} />
-          </button>
+          <div className="whiteboard-head-actions">
+            <button
+              type="button"
+              className={`ghost-btn${fullscreen ? " is-on" : ""}`}
+              title={t("whiteboard.fullscreen")}
+              aria-label={t("whiteboard.fullscreen")}
+              onClick={toggleFullscreen}
+            >
+              <Icon name="target" size={14} />
+              {fullscreen ? t("whiteboard.exitFullscreen") : t("whiteboard.fullscreen")}
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              title={t("common.close")}
+              aria-label={t("common.close")}
+              onClick={onClose}
+            >
+              <Icon name="close" size={16} />
+            </button>
+          </div>
         </div>
 
         <div className="whiteboard-stage">
@@ -71,9 +146,11 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
             initialData={{
               elements: scene.elements as never,
               appState: {
-                ...(scene.appState ?? {}),
-                viewBackgroundColor: "#ffffff",
-              },
+                ...sanitizeAppState(scene.appState),
+                viewBackgroundColor:
+                  (scene.appState?.viewBackgroundColor as string) || "#ffffff",
+                collaborators: new Map(),
+              } as never,
               files: (scene.files ?? {}) as never,
             }}
             onChange={(elements, appState, files) => {
@@ -127,7 +204,7 @@ export async function sceneToSvg(scene: WhiteboardScene): Promise<string> {
     appState: {
       exportBackground: true,
       viewBackgroundColor: "#ffffff",
-      ...(scene.appState ?? {}),
+      ...sanitizeAppState(scene.appState),
     } as never,
   });
   svg.setAttribute("width", "100%");

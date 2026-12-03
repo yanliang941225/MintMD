@@ -514,6 +514,9 @@ export const zhCN = {
   "slash.noResults": "没有匹配的元素",
 
   /* ---------- whiteboard ---------- */
+  "whiteboard.clickEdit": "点击重新编辑画板",
+  "whiteboard.fullscreen": "全屏",
+  "whiteboard.exitFullscreen": "退出全屏",
   "whiteboard.title": "画板",
   "whiteboard.edit": "编辑画板",
   "whiteboard.editHint": "打开可视化画板（拖拽画图形、连线、写字）",

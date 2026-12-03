@@ -206,6 +206,7 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
                 language: lang,
                 source: codeArea.value,
                 pos: typeof pos === "number" ? pos : -1,
+                mode: "replace",
               });
             });
           } else {
@@ -288,6 +289,22 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
         attributes: true,
         attributeFilter: ["data-theme"],
       });
+
+      // Clicking the rendered board re-opens the visual editor
+      const isBoard = /^(excalidraw|draw|whiteboard)$/i.test(lang);
+      if (isBoard) {
+        figure.style.cursor = "pointer";
+        figure.title = t("whiteboard.clickEdit");
+        figure.addEventListener("click", () => {
+          const pos = getPos();
+          emitWhiteboardEdit({
+            language: lang,
+            source: codeArea.value,
+            pos: typeof pos === "number" ? pos : -1,
+            mode: "replace",
+          });
+        });
+      }
 
       // Initial layout
       codeArea.value = node.textContent;

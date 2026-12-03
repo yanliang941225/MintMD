@@ -518,6 +518,9 @@ export const enUS: Record<MessageKey, string> = {
   "slash.noResults": "No matching elements",
 
   /* ---------- whiteboard ---------- */
+  "whiteboard.clickEdit": "Click to edit the board",
+  "whiteboard.fullscreen": "Fullscreen",
+  "whiteboard.exitFullscreen": "Exit fullscreen",
   "whiteboard.title": "Whiteboard",
   "whiteboard.edit": "Edit board",
   "whiteboard.editHint": "Open the visual board (drag shapes, connect, write)",
