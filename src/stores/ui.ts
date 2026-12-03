@@ -1,11 +1,11 @@
 import { create } from "zustand";
-import { AiMessage, OutlineItem } from "../types";
+import { AiMessage, OutlineItem, ViewMode } from "../types";
 
 interface UiState {
   leftPanel: "files" | "outline" | "hidden";
   aiOpen: boolean;
   settingsOpen: boolean;
-  sourceMode: boolean;
+  viewMode: ViewMode;
   findOpen: boolean;
   findQuery: string;
   replaceQuery: string;
@@ -17,7 +17,7 @@ interface UiState {
   setLeftPanel: (p: UiState["leftPanel"]) => void;
   toggleAi: () => void;
   setSettingsOpen: (open: boolean) => void;
-  setSourceMode: (on: boolean) => void;
+  setViewMode: (mode: ViewMode) => void;
   setFindOpen: (open: boolean) => void;
   setFindQuery: (q: string) => void;
   setReplaceQuery: (q: string) => void;
@@ -30,7 +30,7 @@ export const useUi = create<UiState>((set) => ({
   leftPanel: "files",
   aiOpen: false,
   settingsOpen: false,
-  sourceMode: false,
+  viewMode: "write",
   findOpen: false,
   findQuery: "",
   replaceQuery: "",
@@ -42,7 +42,7 @@ export const useUi = create<UiState>((set) => ({
   setLeftPanel: (p) => set({ leftPanel: p }),
   toggleAi: () => set((s) => ({ aiOpen: !s.aiOpen })),
   setSettingsOpen: (open) => set({ settingsOpen: open }),
-  setSourceMode: (on) => set({ sourceMode: on }),
+  setViewMode: (mode) => set({ viewMode: mode }),
   setFindOpen: (open) => set({ findOpen: open }),
   setFindQuery: (q) => set({ findQuery: q }),
   setReplaceQuery: (q) => set({ replaceQuery: q }),

@@ -651,3 +651,115 @@
   box-shadow: var(--shadow);
   z-index: 300;
 }
+
+/* View mode segmented control */
+.view-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  margin-right: 6px;
+  -webkit-app-region: no-drag;
+}
+
+.view-mode-switch.is-compact {
+  transform: scale(0.92);
+  transform-origin: right center;
+}
+
+.view-mode-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 7px;
+  cursor: pointer;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.view-mode-btn:hover {
+  color: var(--fg);
+}
+
+.view-mode-btn.is-active {
+  background: var(--bg-elevated);
+  color: var(--fg);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+}
+
+.icon-btn.is-on {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+/* Split view */
+.split-pane {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.split-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.split-source {
+  flex: 1;
+  border-right: none;
+}
+
+.split-preview {
+  flex: 1;
+  background: var(--bg);
+}
+
+.split-divider {
+  width: 1px;
+  background: var(--border);
+  cursor: col-resize;
+  flex: 0 0 1px;
+}
+
+.split-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+  padding: 6px 14px 4px;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border);
+  user-select: none;
+}
+
+.split-col .editor-surface {
+  display: flex;
+  flex-direction: column;
+}
+
+.split-col .source-editor {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: none;
+  padding: 20px 28px 120px;
+}
+
+.preview-surface .mint-prose {
+  padding: 20px 28px 120px;
+  max-width: none;
+}
+
+.preview-surface .mint-prose p.is-editor-empty:first-child::before {
+  content: none;
+}

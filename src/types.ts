@@ -1,5 +1,8 @@
 export type ThemeMode = "system" | "light" | "dark";
 
+/** Editor surface mode: WYSIWYG / markdown source / source+preview split. */
+export type ViewMode = "write" | "source" | "split";
+
 export interface AppSettings {
   theme: ThemeMode;
   fontSize: number;
@@ -12,6 +15,10 @@ export interface AppSettings {
   customCss: string;
   sidebarWidth: number;
   aiSidebarWidth: number;
+  /** Toolbar stays visible by default across all view modes. */
+  toolbarVisible: boolean;
+  /** Last used view mode, restored on launch. */
+  viewMode: ViewMode;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -27,6 +34,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   customCss: "",
   sidebarWidth: 240,
   aiSidebarWidth: 320,
+  toolbarVisible: true,
+  viewMode: "write",
 };
 
 export interface AiConfig {

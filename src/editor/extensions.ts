@@ -14,6 +14,7 @@ import { Markdown } from "tiptap-markdown";
 import { HighlightMark } from "./mint-highlight";
 import { MathBlock } from "./math-block";
 import { MathInline } from "./math-inline";
+import { ActiveBlock } from "./active-block";
 
 export function createExtensions() {
   return [
@@ -51,6 +52,7 @@ export function createExtensions() {
     HighlightMark,
     MathInline,
     MathBlock,
+    ActiveBlock,
     Markdown.configure({
       html: true,
       linkify: true,

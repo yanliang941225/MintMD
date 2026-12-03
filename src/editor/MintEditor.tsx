@@ -50,10 +50,14 @@ function extractOutline(editor: Editor) {
 
 export interface MintEditorProps {
   content: string;
-  onChange: (markdown: string) => void;
+  onChange?: (markdown: string) => void;
+  /** Read-only preview (分栏右侧). */
+  editable?: boolean;
+  /** Report scroll ratio 0..1 for split-view sync. */
+  onScrollRatio?: (ratio: number) => void;
 }
 
-export function MintEditor({ content, onChange }: MintEditorProps) {
+export function MintEditor({ content, onChange, editable = true, onScrollRatio }: MintEditorProps) {
   const settings = useSettings((s) => s.settings);
   const setCounts = useUi((s) => s.setCounts);
   const setOutline = useUi((s) => s.setOutline);
@@ -88,25 +92,46 @@ export function MintEditor({ content, onChange }: MintEditorProps) {
     onUpdate: ({ editor: ed }) => {
       const md = editorToMarkdown(ed);
       lastExternal.current = md;
-      onChange(md);
-      const { words, chars } = countWords(ed.getText());
-      setCounts(words, chars);
+      onChange?.(md);
+      if (editable) {
+        const { words, chars } = countWords(ed.getText());
+        setCounts(words, chars);
+      }
       setOutline(extractOutline(ed));
     },
     onCreate: ({ editor: ed }) => {
-      const { words, chars } = countWords(ed.getText());
-      setCounts(words, chars);
+      if (editable) {
+        const { words, chars } = countWords(ed.getText());
+        setCounts(words, chars);
+      }
       setOutline(extractOutline(ed));
     },
   });
 
   useEffect(() => {
-    if (editor) {
+    if (editor && editable) {
       setLiveEditor(editor);
       return () => setLiveEditor(null);
     }
     return undefined;
-  }, [editor]);
+  }, [editor, editable]);
+
+  useEffect(() => {
+    if (!editor) return;
+    editor.setEditable(editable);
+  }, [editor, editable]);
+
+  useEffect(() => {
+    if (!editor || !onScrollRatio) return;
+    const dom = editor.view.dom.closest(".editor-surface") ?? editor.view.dom;
+    const el = dom as HTMLElement;
+    const handler = () => {
+      const max = el.scrollHeight - el.clientHeight;
+      onScrollRatio(max > 0 ? el.scrollTop / max : 0);
+    };
+    el.addEventListener("scroll", handler, { passive: true });
+    return () => el.removeEventListener("scroll", handler);
+  }, [editor, onScrollRatio]);
 
   useEffect(() => {
     if (!editor) return;
@@ -119,10 +144,11 @@ export function MintEditor({ content, onChange }: MintEditorProps) {
   useEffect(() => {
     if (!editor) return;
     const dom = editor.view.dom;
-    dom.classList.toggle("is-focus", focusMode);
-    dom.classList.toggle("is-typewriter", typewriterMode);
+    // Read-only preview never dims / scrolls — those are editing affordances.
+    dom.classList.toggle("is-focus", editable && focusMode);
+    dom.classList.toggle("is-typewriter", editable && typewriterMode);
     dom.setAttribute("spellcheck", String(settings.spellcheck));
-  }, [editor, focusMode, typewriterMode, settings.spellcheck]);
+  }, [editor, editable, focusMode, typewriterMode, settings.spellcheck]);
 
   // Render Mermaid diagrams inside code blocks after transactions
   useEffect(() => {

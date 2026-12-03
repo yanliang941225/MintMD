@@ -212,25 +212,21 @@
   max-width: 100%;
 }
 
-/* Focus / typewriter modes */
-.mint-prose.is-focus > * {
-  opacity: 0.32;
+/* Focus mode: dim everything except the block with the caret.
+   Only active while the editor actually has focus (never in read-only preview). */
+.mint-prose.is-focus:focus-within > * {
+  opacity: 0.34;
   transition: opacity 160ms ease;
 }
 
-.mint-prose.is-focus > *.ProseMirror-selectedblock,
-.mint-prose.is-focus > *:focus-within,
-.mint-prose.is-focus > *.has-focus {
+.mint-prose.is-focus:focus-within > .is-active-block {
   opacity: 1;
 }
 
-/* Light approximation: highlight the active block via CSS :has when available */
-.mint-prose.is-focus {
-  --focus-opacity: 0.32;
-}
-
-.mint-prose.is-typewriter .ProseMirror {
-  /* node view wrapper handled in JS-free way via padding */
+/* Typewriter mode: keep the caret near the vertical center */
+.mint-prose.is-typewriter {
+  padding-top: 38vh;
+  padding-bottom: 38vh;
 }
 
 /* Placeholder */
