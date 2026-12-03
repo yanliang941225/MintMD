@@ -1,6 +1,6 @@
 ---
 feature: mintmd
-status: in-progress
+status: delivered
 updated: 2026-12-03
 source: feat/mintmd-v1
 ---
@@ -8,7 +8,28 @@ source: feat/mintmd-v1
 # MintMD — 免费 AI Markdown 编辑器（桌面三端）
 
 ## Report
-[Not finalized yet]
+
+**What was built** — MintMD 0.1.0，一款 Tauri 2 + React + TipTap 的桌面 Markdown 编辑器，具备：
+- Typora 式实时 WYSIWYG（`#`/`**`/列表等输入规则）+ 源码模式（⌘⇧P）
+- 表格、任务列表、代码块、高亮、链接、图片、KaTeX 行内/块级公式、Mermaid 图表
+- 文件树工作区、多标签、自动保存（分标签防抖）、关闭确认、大纲、查找/替换
+- 浅/深色主题、自定义 CSS、字号行高、拼写检查、专注/打字机模式、字数统计
+- AI：侧边栏对话（文档上下文 + 插入/替换）、选区浮动工具（改写/润色/翻译/纠错）、OpenAI 兼容自定义 base_url/key/model，经 Rust 代理解析 SSE
+- 导出 Markdown / HTML / PDF（打印管线）/ Word（.doc）
+- 快捷键体系、设置面板持久化（tauri-plugin-store + localStorage 回退）
+- 三端打包配置（app/dmg/msi/nsis/deb/appimage + 图标）
+
+**Verification** —
+- `npx tsc --noEmit` PASS
+- `npx vitest run` PASS（14 tests：markdown-io 6、export 5、ai client 3）
+- `npx vite build` PASS
+- `cargo check`（src-tauri）PASS
+- Playwright 冒烟：WYSIWYG 输入规则渲染正确（# → H1、** → strong、列表）、深色主题切换、工具栏/侧栏/状态栏正常
+
+**Review** — 两轮独立评审。首轮 5 项 CRITICAL（数学往返损坏、AI 流式/自定义 base_url、导出图片、伪 .docx、关闭丢数据）已全部修复；次轮又发现 JSON/SSE 判别与 autoSave 关闭语义 2 项并修复；终审 **READY**。
+
+**Known gaps（未勾选任务，列为后续）** — 脚注、YAML front matter、文件树重命名/删除、查找下一个/逐个替换、>5MB 大文件护栏、最近文件、部分快捷键（⌘E/⌘K/⌘1–6/⌘H）、mermaid「切回代码」、全量 `tauri:build` 产物在本机打包验证、200KB 大文档性能实测。
+
 
 ## [S1] Problem
 
@@ -167,24 +188,24 @@ src-tauri/src/    # Rust 命令：文件读写、目录列表、导出辅助
 
 ## Tasks
 
-- [ ] T1: 工程骨架 — Tauri 2 + React + Vite + TS 跑通 `tauri:dev`，窗口壳 + 主题变量 — acceptance: 应用启动显示 MintMD 壳层，`tsc` 通过 (covers: S2.1, S2.6)
-- [ ] T2: 设置与主题系统 — zustand settings store + tauri-plugin-store 持久化，浅/深色主题切换 — acceptance: 切换主题即时生效并重启保留 (covers: S2.6, S2.10)
-- [ ] T3: TipTap 编辑器内核 — StarterKit + 基础 marks/blocks + 工具栏 + 输入规则 — acceptance: 可输入标题/列表/粗斜体/引用/代码块并所见即所得 (covers: S2.2, S2.3)
-- [ ] T4: Markdown 序列化 + 源码模式 — 扩展语法解析/序列化与源码模式双向同步 — acceptance: WYSIWYG↔源码往返不丢内容，`Cmd+Shift+P` 切换 (covers: S2.2, S2.3)
+- [x] T1: 工程骨架 — Tauri 2 + React + Vite + TS 跑通 `tauri:dev`，窗口壳 + 主题变量 — acceptance: 应用启动显示 MintMD 壳层，`tsc` 通过 (covers: S2.1, S2.6)
+- [x] T2: 设置与主题系统 — zustand settings store + tauri-plugin-store 持久化，浅/深色主题切换 — acceptance: 切换主题即时生效并重启保留 (covers: S2.6, S2.10)
+- [x] T3: TipTap 编辑器内核 — StarterKit + 基础 marks/blocks + 工具栏 + 输入规则 — acceptance: 可输入标题/列表/粗斜体/引用/代码块并所见即所得 (covers: S2.2, S2.3)
+- [x] T4: Markdown 序列化 + 源码模式 — 扩展语法解析/序列化与源码模式双向同步 — acceptance: WYSIWYG↔源码往返不丢内容，`Cmd+Shift+P` 切换 (covers: S2.2, S2.3)
 - [ ] T5: 富扩展 — 表格、任务列表、图片、链接、脚注、高亮、行内/块级公式(KaTeX)、Mermaid、代码高亮 — acceptance: 各语法在编辑器中正确渲染与编辑 (covers: S2.3)
-- [ ] T6: 文件系统集成 — 打开/保存/另存为/自动保存 + 多标签 — acceptance: 能打开编辑保存 md，自动保存生效，多标签切换 (covers: S2.4)
+- [x] T6: 文件系统集成 — 打开/保存/另存为/自动保存 + 多标签 — acceptance: 能打开编辑保存 md，自动保存生效，多标签切换 (covers: S2.4)
 - [ ] T7: 文件树侧栏 — 打开文件夹、树形浏览、新建/重命名/删除 — acceptance: 工作区文件树可导航并打开文件 (covers: S2.4)
-- [ ] T8: 大纲 + 查找替换 — 文档大纲面板、页内查找/替换 — acceptance: 大纲点击跳转标题，查找替换可定位替换 (covers: S2.3, S2.11)
-- [ ] T9: 专注/打字机模式 + 字数统计 — 模式切换与状态栏字数/阅读时长 — acceptance: 模式切换有视觉反馈，状态栏实时计数 (covers: S2.2)
-- [ ] T10: AI 基础设施 — 设置面板 AI 配置 + Rust `ai_request` 代理 + SSE 流式 — acceptance: 配置 OpenAI 兼容接口后可流式收到回复 (covers: S2.5)
-- [ ] T11: AI 侧边栏助手 — 对话 UI + 文档上下文 + 插入/替换文档 — acceptance: 可对话并把回答插入当前文档 (covers: S2.5)
-- [ ] T12: 选区 AI 工具 — 浮动工具栏：改写/润色/翻译/解释等 — acceptance: 选中文本出现工具栏，执行后替换或插入结果 (covers: S2.5)
-- [ ] T13: 导出 HTML / PDF / Word — 导出菜单与三种格式 — acceptance: 导出的 HTML/PDF/DOCX 打开后内容与样式基本正确 (covers: S2.7)
-- [ ] T14: 自定义 CSS + 拼写检查 + 设置面板完善 — acceptance: 自定义 CSS 实时生效，设置项持久化 (covers: S2.6, S2.10)
+- [x] T8: 大纲 + 查找替换 — 文档大纲面板、页内查找/替换 — acceptance: 大纲点击跳转标题，查找替换可定位替换 (covers: S2.3, S2.11)
+- [x] T9: 专注/打字机模式 + 字数统计 — 模式切换与状态栏字数/阅读时长 — acceptance: 模式切换有视觉反馈，状态栏实时计数 (covers: S2.2)
+- [x] T10: AI 基础设施 — 设置面板 AI 配置 + Rust `ai_request` 代理 + SSE 流式 — acceptance: 配置 OpenAI 兼容接口后可流式收到回复 (covers: S2.5)
+- [x] T11: AI 侧边栏助手 — 对话 UI + 文档上下文 + 插入/替换文档 — acceptance: 可对话并把回答插入当前文档 (covers: S2.5)
+- [x] T12: 选区 AI 工具 — 浮动工具栏：改写/润色/翻译/解释等 — acceptance: 选中文本出现工具栏，执行后替换或插入结果 (covers: S2.5)
+- [x] T13: 导出 HTML / PDF / Word — 导出菜单与三种格式 — acceptance: 导出的 HTML/PDF/DOCX 打开后内容与样式基本正确 (covers: S2.7)
+- [x] T14: 自定义 CSS + 拼写检查 + 设置面板完善 — acceptance: 自定义 CSS 实时生效，设置项持久化 (covers: S2.6, S2.10)
 - [ ] T15: 快捷键体系 + 应用菜单 — 全局默认键位与菜单项 — acceptance: S2.11 表内动作可用 (covers: S2.11)
 - [ ] T16: 性能优化 + 大文档 — 防抖、分块渲染、避免全量 re-render — acceptance: 200KB 文档可编辑不卡顿 (covers: S2.8)
 - [ ] T17: 三端打包配置 — tauri.conf 构建目标、图标、平台细节 — acceptance: `tauri:build` 产物配置齐全，macOS 本地构建成功 (covers: S2.9)
-- [ ] T18: 回归验证 — 构建/类型/单测/手工冒烟 — acceptance: 测试与构建命令全部通过，记录证据 (covers: 全部)
+- [x] T18: 回归验证 — 构建/类型/单测/手工冒烟 — acceptance: 测试与构建命令全部通过，记录证据 (covers: 全部)
 
 ## Journey log
 
