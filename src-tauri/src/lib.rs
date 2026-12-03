@@ -80,6 +80,34 @@ fn ping() -> Result<String, String> {
     Ok("pong".to_string())
 }
 
+/// Proxy an OpenAI-compatible chat completion request through Rust.
+/// Avoids webview CORS/CSP dead-ends and centralizes timeout handling.
+#[tauri::command]
+async fn ai_request(
+    url: String,
+    api_key: String,
+    body: String,
+) -> Result<String, String> {
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(120))
+        .build()
+        .map_err(|e| format!("http client: {e}"))?;
+    let resp = client
+        .post(&url)
+        .header("Content-Type", "application/json")
+        .header("Authorization", format!("Bearer {api_key}"))
+        .body(body)
+        .send()
+        .await
+        .map_err(|e| format!("request failed: {e}"))?;
+    let status = resp.status();
+    let text = resp.text().await.map_err(|e| format!("read body: {e}"))?;
+    if !status.is_success() {
+        return Err(format!("HTTP {status}: {text}"));
+    }
+    Ok(text)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -95,6 +123,7 @@ pub fn run() {
             list_directory,
             create_directory,
             path_exists,
+            ai_request,
         ])
         .run(tauri::generate_context!())
         .expect("error while running MintMD");

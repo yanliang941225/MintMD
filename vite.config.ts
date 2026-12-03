@@ -30,7 +30,7 @@ export default defineConfig(async () => ({
     rollupOptions: {
       output: {
         manualChunks: {
-          editor: ["@tiptap/react", "@tiptap/core", "@tiptap/starter-kit", "@tiptap/pm"],
+          editor: ["@tiptap/react", "@tiptap/core", "@tiptap/starter-kit"],
           katex: ["katex"],
           mermaid: ["mermaid"],
         },
