@@ -1,26 +1,25 @@
 import { useEffect, useRef, useState } from "react";
-import { SELECTION_PROMPTS, streamChat } from "../ai/client";
+import { completeOnce } from "../ai/client";
 import { useSettings } from "../stores/settings";
 import { useUi } from "../stores/ui";
 import { getLiveEditor } from "../editor/bridge";
 import { SelectionAiAction } from "../types";
 
-const LABELS: { id: SelectionAiAction; label: string }[] = [
-  { id: "rewrite", label: "改写" },
-  { id: "polish", label: "润色" },
-  { id: "expand", label: "扩写" },
-  { id: "condense", label: "缩写" },
-  { id: "translate-en", label: "译英" },
-  { id: "translate-zh", label: "译中" },
-  { id: "explain", label: "解释" },
-  { id: "grammar", label: "纠错" },
+const LABELS: { id: SelectionAiAction; label: string; prompt: (s: string) => string }[] = [
+  { id: "rewrite", label: "改写", prompt: (s) => `请改写以下文本，保持原意，使表达更流畅自然：\n\n${s}` },
+  { id: "polish", label: "润色", prompt: (s) => `请润色以下文本，提升文采与节奏，但不要改变事实：\n\n${s}` },
+  { id: "expand", label: "扩写", prompt: (s) => `请扩写以下文本，补充细节与论据，保持风格一致：\n\n${s}` },
+  { id: "condense", label: "缩写", prompt: (s) => `请压缩以下文本，保留核心信息，删除冗余：\n\n${s}` },
+  { id: "translate-en", label: "译英", prompt: (s) => `请将以下文本翻译为英文，保持 Markdown 格式：\n\n${s}` },
+  { id: "translate-zh", label: "译中", prompt: (s) => `请将以下文本翻译为中文，保持 Markdown 格式：\n\n${s}` },
+  { id: "explain", label: "解释", prompt: (s) => `请用通俗的语言解释以下文本的含义：\n\n${s}` },
+  { id: "grammar", label: "纠错", prompt: (s) => `请修正以下文本的语法和错别字，只输出修正后的文本：\n\n${s}` },
 ];
 
 export function SelectionAiToolbar() {
   const [rect, setRect] = useState<{ top: number; left: number } | null>(null);
   const [selectedText, setSelectedText] = useState("");
   const [busy, setBusy] = useState(false);
-  const aiConfig = useSettings((s) => s.ai);
   const showToast = useUi((s) => s.showToast);
   const hideTimer = useRef<number>(0);
 
@@ -62,53 +61,45 @@ export function SelectionAiToolbar() {
   if (!rect || !selectedText) return null;
 
   const run = async (action: SelectionAiAction) => {
-    if (!aiConfig.apiKey) {
-      showToast("请先在设置中配置 API Key");
+    const profile = useSettings.getState().ai.profiles.find(
+      (p) => p.id === useSettings.getState().ai.activeProfileId,
+    );
+    if (!profile?.apiKey) {
+      showToast("请先在 设置 → AI 模型 配置 API Key");
       return;
     }
-    const prompt = SELECTION_PROMPTS[action]?.(selectedText);
-    if (!prompt) return;
+    const spec = LABELS.find((l) => l.id === action);
+    if (!spec) return;
 
-    // Capture the range NOW — by completion time the user may have moved on.
     const ed = getLiveEditor();
     if (!ed) return;
     const capturedFrom = ed.state.selection.from;
     const capturedTo = ed.state.selection.to;
 
     setBusy(true);
-    await streamChat(
-      aiConfig,
-      [
-        {
-          role: "system",
-          content: "你是写作助手。只输出结果文本，不要额外说明。",
-        },
-        { role: "user", content: prompt },
-      ],
-      {
-        onDelta: () => {
-          /* accumulate in onDone */
-        },
-        onDone: (full) => {
-          const live = getLiveEditor();
-          if (live && full) {
-            live
-              .chain()
-              .focus()
-              .deleteRange({ from: capturedFrom, to: capturedTo })
-              .insertContent(full)
-              .run();
-            showToast("AI 已替换选区");
-          }
-          setBusy(false);
-          setRect(null);
-        },
-        onError: (err) => {
-          showToast(err);
-          setBusy(false);
-        },
-      },
-    );
+    try {
+      const full = await completeOnce(
+        profile,
+        "你是写作助手。只输出结果文本，不要额外说明。",
+        spec.prompt(selectedText),
+        () => undefined,
+      );
+      const live = getLiveEditor();
+      if (live && full) {
+        live
+          .chain()
+          .focus()
+          .deleteRange({ from: capturedFrom, to: capturedTo })
+          .insertContent(full)
+          .run();
+        showToast("AI 已替换选区");
+      }
+    } catch (e) {
+      showToast(String(e));
+    } finally {
+      setBusy(false);
+      setRect(null);
+    }
   };
 
   return (

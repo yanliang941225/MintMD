@@ -1,8 +1,8 @@
 import { create } from "zustand";
 import {
-  AiConfig,
+  AiSettings,
   AppSettings,
-  DEFAULT_AI_CONFIG,
+  DEFAULT_AI_SETTINGS,
   DEFAULT_SETTINGS,
   ThemeMode,
 } from "../types";
@@ -14,11 +14,11 @@ const AI_KEY = "ai";
 interface SettingsState {
   ready: boolean;
   settings: AppSettings;
-  ai: AiConfig;
+  ai: AiSettings;
   init: () => Promise<void>;
   setSetting: <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => void;
   setTheme: (theme: ThemeMode) => void;
-  setAiConfig: (patch: Partial<AiConfig>) => void;
+  setAi: (patch: Partial<AiSettings>) => void;
   resolvedTheme: "light" | "dark";
 }
 
@@ -38,16 +38,26 @@ function applyTheme(theme: "light" | "dark") {
 export const useSettings = create<SettingsState>((set, get) => ({
   ready: false,
   settings: DEFAULT_SETTINGS,
-  ai: DEFAULT_AI_CONFIG,
+  ai: DEFAULT_AI_SETTINGS,
   resolvedTheme: "light",
 
   init: async () => {
     const [saved, savedAi] = await Promise.all([
       loadJson<Partial<AppSettings>>(SETTINGS_KEY),
-      loadJson<Partial<AiConfig>>(AI_KEY),
+      loadJson<Partial<AiSettings>>(AI_KEY),
     ]);
     const settings = { ...DEFAULT_SETTINGS, ...saved };
-    const ai = { ...DEFAULT_AI_CONFIG, ...savedAi };
+    const ai: AiSettings = {
+      ...DEFAULT_AI_SETTINGS,
+      ...savedAi,
+      profiles: savedAi?.profiles?.length
+        ? savedAi.profiles
+        : DEFAULT_AI_SETTINGS.profiles,
+      permissions: {
+        ...DEFAULT_AI_SETTINGS.permissions,
+        ...(savedAi?.permissions ?? {}),
+      },
+    };
     const resolvedTheme = resolveTheme(settings.theme);
     applyTheme(resolvedTheme);
     document.documentElement.style.setProperty(
@@ -106,7 +116,7 @@ export const useSettings = create<SettingsState>((set, get) => ({
 
   setTheme: (theme) => get().setSetting("theme", theme),
 
-  setAiConfig: (patch) => {
+  setAi: (patch) => {
     const ai = { ...get().ai, ...patch };
     set({ ai });
     void saveJson(AI_KEY, ai);

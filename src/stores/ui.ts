@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { AiMessage, OutlineItem, ViewMode } from "../types";
+import { ChatMessage, OutlineItem, ViewMode } from "../types";
 
 interface UiState {
   leftPanel: "files" | "outline" | "hidden";
@@ -55,10 +55,10 @@ export const useUi = create<UiState>((set) => ({
 }));
 
 interface AiState {
-  messages: AiMessage[];
+  messages: ChatMessage[];
   streaming: boolean;
-  addMessage: (m: AiMessage) => void;
-  updateMessage: (id: string, patch: Partial<AiMessage>) => void;
+  addMessage: (m: ChatMessage) => void;
+  updateMessage: (id: string, patch: Partial<ChatMessage>) => void;
   setStreaming: (v: boolean) => void;
   clear: () => void;
 }

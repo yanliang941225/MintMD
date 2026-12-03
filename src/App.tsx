@@ -11,7 +11,7 @@ import { FileTree } from "./panels/FileTree";
 import { Outline } from "./panels/Outline";
 import { FindReplace } from "./panels/FindReplace";
 import { AiSidebar } from "./panels/AiSidebar";
-import { SettingsPanel } from "./panels/Settings";
+import { SettingsPage } from "./panels/SettingsPage";
 import { SelectionAiToolbar } from "./panels/SelectionAiToolbar";
 import { useSettings } from "./stores/settings";
 import { useWorkspace } from "./stores/workspace";
@@ -20,6 +20,7 @@ import { isTauri } from "./lib/tauri";
 import { exportDocument } from "./export/export";
 import { pickAndStoreImage } from "./lib/image-store";
 import type { ViewMode } from "./types";
+import { useShortcuts } from "./app/use-shortcuts";
 
 const MODE_LABEL: Record<ViewMode, string> = {
   write: "写作",
@@ -45,11 +46,17 @@ export default function App() {
   const viewMode = settings.viewMode;
   const toolbarVisible = settings.toolbarVisible;
 
-  const setViewMode = (mode: ViewMode) =>
+  const setViewMode = (mode: ViewMode) => {
     useSettings.getState().setSetting("viewMode", mode);
+    useUi.getState().setViewMode(mode);
+  };
 
   useEffect(() => {
-    void initSettings();
+    void initSettings().then(() => {
+      useUi
+        .getState()
+        .setViewMode(useSettings.getState().settings.viewMode);
+    });
   }, [initSettings]);
 
   // Custom CSS
@@ -144,61 +151,43 @@ export default function App() {
     ui.showToast(`图片已保存 → ${stored.ref}`);
   }, [viewMode, ui]);
 
-  // Keyboard shortcuts
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const mod = e.metaKey || e.ctrlKey;
-      if (!mod) return;
-      const key = e.key.toLowerCase();
-
-      if (key === "s" && e.shiftKey) {
-        e.preventDefault();
-        void handleSaveAs();
-      } else if (key === "s") {
-        e.preventDefault();
-        void handleSave();
-      } else if (key === "o" && !e.shiftKey) {
-        e.preventDefault();
-        void handleOpen();
-      } else if (key === "n") {
-        e.preventDefault();
-        ws.openNew();
-      } else if (key === "f" && !e.shiftKey) {
-        e.preventDefault();
-        ui.setFindOpen(true);
-      } else if (key === "e" && e.shiftKey) {
-        e.preventDefault();
-        setViewMode("write");
-      } else if (key === "p" && e.shiftKey) {
-        e.preventDefault();
-        // source ⇄ write (familiar toggle); use ⌘⇧\ for split
-        setViewMode(viewMode === "source" ? "write" : "source");
-      } else if (key === "\\") {
-        if (e.shiftKey) {
-          e.preventDefault();
-          setViewMode(viewMode === "split" ? "write" : "split");
-        } else {
-          e.preventDefault();
-          ui.setLeftPanel(ui.leftPanel === "hidden" ? "files" : "hidden");
-        }
-      } else if (key === "t" && e.shiftKey) {
-        e.preventDefault();
+  // Keyboard shortcuts — data-driven registry (editable in Settings)
+  useShortcuts(
+    {
+      newDoc: () => ws.openNew(),
+      openDoc: () => void handleOpen(),
+      save: () => void handleSave(),
+      saveAs: () => void handleSaveAs(),
+      find: () => ui.setFindOpen(true),
+      replace: () => ui.setFindOpen(true),
+      setViewMode,
+      toggleFocus: () =>
         useSettings
           .getState()
-          .setSetting("toolbarVisible", !useSettings.getState().settings.toolbarVisible);
-      } else if (key === "j") {
-        e.preventDefault();
-        ui.toggleAi();
-      } else if (key === "b" && e.shiftKey) {
-        e.preventDefault();
-        const s = useSettings.getState().settings;
-        useSettings.getState().setSetting("focusMode", !s.focusMode);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewMode]);
+          .setSetting("focusMode", !useSettings.getState().settings.focusMode),
+      toggleTypewriter: () =>
+        useSettings
+          .getState()
+          .setSetting(
+            "typewriterMode",
+            !useSettings.getState().settings.typewriterMode,
+          ),
+      toggleToolbar: () =>
+        useSettings
+          .getState()
+          .setSetting(
+            "toolbarVisible",
+            !useSettings.getState().settings.toolbarVisible,
+          ),
+      toggleSidebar: () =>
+        ui.setLeftPanel(ui.leftPanel === "hidden" ? "files" : "hidden"),
+      toggleAi: () => ui.toggleAi(),
+      insertImage: () => void handleInsertImage(),
+      getSource: () => sourceRef.current,
+      isSourceMode: () => useUi.getState().viewMode !== "write",
+    },
+    settings.keymapOverrides ?? {},
+  );
 
   const handleSave = async () => {
     const file = ws.getActive();
@@ -540,7 +529,7 @@ export default function App() {
       </div>
 
       <SelectionAiToolbar />
-      <SettingsPanel />
+      <SettingsPage />
       {ui.toast && <div className="toast">{ui.toast}</div>}
     </div>
   );

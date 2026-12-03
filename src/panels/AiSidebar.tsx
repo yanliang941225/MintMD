@@ -1,114 +1,237 @@
-import { useEffect, useRef, useState } from "react";
-import { useAiChat, useUi } from "../stores/ui";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSettings } from "../stores/settings";
-import { buildSystemPrompt, streamChat } from "../ai/client";
+import { useWorkspace } from "../stores/workspace";
+import { useUi } from "../stores/ui";
+import { useAiChat } from "../stores/ui";
 import { getLiveEditor } from "../editor/bridge";
 import { editorToMarkdown } from "../editor/MintEditor";
+import {
+  buildSystemPrompt,
+  runAgentTurn,
+  type AgentHostContext,
+} from "../ai/agent";
+import { chatToWire } from "../ai/providers";
+import type { ChatImage, ChatMessage, ToolCallRecord } from "../types";
 
 function uid() {
   return Math.random().toString(36).slice(2, 10);
 }
 
+export interface PermissionPrompt {
+  kind: string;
+  label: string;
+  args: Record<string, unknown>;
+  resolve: (allow: boolean, remember: boolean) => void;
+}
+
 export function AiSidebar() {
   const open = useUi((s) => s.aiOpen);
-  const setToast = useUi((s) => s.showToast);
-  const { messages, streaming, addMessage, updateMessage, setStreaming, clear } =
-    useAiChat();
-  const aiConfig = useSettings((s) => s.ai);
+  const showToast = useUi((s) => s.showToast);
+  const { messages, addMessage, updateMessage, clear } = useAiChat();
+  const ai = useSettings((s) => s.ai);
+  const setAi = useSettings((s) => s.setAi);
   const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [pendingPerm, setPendingPerm] = useState<PermissionPrompt | null>(null);
+  const [attachments, setAttachments] = useState<ChatImage[]>([]);
   const listRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const profile = useMemo(
+    () => ai.profiles.find((p) => p.id === ai.activeProfileId) ?? ai.profiles[0],
+    [ai.profiles, ai.activeProfileId],
+  );
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
-  }, [messages]);
+  }, [messages, pendingPerm]);
 
   if (!open) return null;
 
-  const send = async (preset?: string) => {
-    const text = (preset ?? input).trim();
-    if (!text || streaming) return;
-    if (!aiConfig.apiKey) {
-      setToast("请先在设置中配置 API Key");
+  const host: AgentHostContext = {
+    documentMarkdown: () => {
+      const ed = getLiveEditor();
+      return ed ? editorToMarkdown(ed) : "";
+    },
+    documentPath: () => useWorkspace.getState().getActive()?.path ?? null,
+    workspacePath: () => useWorkspace.getState().workspacePath,
+    applyDocumentEdit: (operation, content) => {
+      const ed = getLiveEditor();
+      const ws = useWorkspace.getState();
+      const active = ws.getActive();
+      if (ed) {
+        if (operation === "replace") {
+          ed.commands.setContent(content, true);
+        } else if (operation === "insert") {
+          ed.chain().focus().insertContent(content).run();
+        } else {
+          ed.chain().focus().insertContentAt(ed.state.doc.content.size, content).run();
+        }
+      } else if (active) {
+        const next =
+          operation === "replace"
+            ? content
+            : operation === "insert"
+              ? `${content}\n\n${active.content}`
+              : `${active.content}\n\n${content}`;
+        ws.setContent(active.id, next);
+      }
+    },
+    resolvePath: (p) => {
+      const ws = useWorkspace.getState().workspacePath;
+      if (!ws || p.startsWith("/")) return p;
+      return `${ws.replace(/\/$/, "")}/${p}`;
+    },
+  };
+
+  const send = async () => {
+    const text = input.trim();
+    if ((!text && attachments.length === 0) || busy) return;
+    if (!profile?.apiKey) {
+      showToast("请先在 设置 → AI 模型 配置 API Key");
       return;
     }
+    const userMsg: ChatMessage = {
+      id: uid(),
+      role: "user",
+      content: text,
+      images: attachments.length ? [...attachments] : undefined,
+    };
+    addMessage(userMsg);
     setInput("");
-    const userId = uid();
-    addMessage({ id: userId, role: "user", content: text });
+    setAttachments([]);
+    setBusy(true);
+
     const asstId = uid();
     addMessage({
       id: asstId,
       role: "assistant",
       content: "",
       streaming: true,
+      modelId: profile.id,
+      toolCalls: [],
     });
-    setStreaming(true);
 
-    const ed = getLiveEditor();
-    const doc = ed ? editorToMarkdown(ed) : "";
-    const turns = [
-      { role: "system" as const, content: buildSystemPrompt(doc) },
-      ...useAiChat
-        .getState()
-        .messages.filter((m) => m.content.trim() && !m.error)
-        .map((m) => ({
-          role: m.role === "assistant" ? ("assistant" as const) : ("user" as const),
-          content: m.content,
-        })),
-    ];
+    // wire history (exclude empty streaming placeholder)
+    const history: ChatMessage[] = useAiChat
+      .getState()
+      .messages.filter((m) => m.id !== asstId);
 
-    await streamChat(aiConfig, turns, {
-      onDelta: (d) => {
-        const cur = useAiChat
-          .getState()
-          .messages.find((m) => m.id === asstId);
-        updateMessage(asstId, {
-          content: (cur?.content ?? "") + d,
-          streaming: true,
-        });
-      },
-      onDone: (full) => {
-        updateMessage(asstId, { content: full, streaming: false });
-        setStreaming(false);
-      },
-      onError: (err) => {
-        updateMessage(asstId, {
-          content: "",
-          streaming: false,
-          error: err,
-        });
-        setStreaming(false);
+    let acc = "";
+    const toolRecords: ToolCallRecord[] = [];
+
+    await runAgentTurn({
+      profile,
+      wire: chatToWire(history),
+      systemPrompt: buildSystemPrompt(host, ""),
+      permissions: ai.permissions,
+      host,
+      useTools: ai.agentMode,
+      callbacks: {
+        onText: (d: string) => {
+          acc += d;
+          updateMessage(asstId, { content: acc, streaming: true });
+        },
+        onToolUpdate: (record: ToolCallRecord) => {
+          const idx = toolRecords.findIndex((t) => t.id === record.id);
+          if (idx >= 0) toolRecords[idx] = record;
+          else toolRecords.push(record);
+          updateMessage(asstId, {
+            content: acc,
+            toolCalls: [...toolRecords],
+          });
+        },
+        requestPermission: (kind, label, args) =>
+          new Promise<{ allow: boolean; remember: boolean }>((resolve) => {
+            setPendingPerm({
+              kind,
+              label,
+              args,
+              resolve: (allow, remember) => resolve({ allow, remember }),
+            });
+          }),
+        onError: (e) => {
+          updateMessage(asstId, { error: e, streaming: false });
+          setBusy(false);
+        },
       },
     });
+
+    updateMessage(asstId, {
+      content: acc,
+      streaming: false,
+      toolCalls: [...toolRecords],
+    });
+    setBusy(false);
+    setPendingPerm(null);
   };
 
-  const insertAtCursor = (text: string) => {
-    const ed = getLiveEditor();
-    if (!ed) return;
-    ed.chain().focus().insertContent(text).run();
-    setToast("已插入到文档");
+  const onPickImage = (files: FileList | null) => {
+    if (!files) return;
+    for (const f of Array.from(files)) {
+      if (!f.type.startsWith("image/")) continue;
+      const reader = new FileReader();
+      reader.onload = () =>
+        setAttachments((prev) => [
+          ...prev,
+          {
+            dataUrl: String(reader.result),
+            mimeType: f.type,
+            name: f.name,
+          },
+        ]);
+      reader.readAsDataURL(f);
+    }
   };
 
   return (
     <aside className="ai-sidebar">
       <div className="panel-header">
-        <span className="panel-title">AI 助手</span>
+        <span className="panel-title">AI Agent</span>
         <div className="panel-actions">
-          <button type="button" className="icon-btn" title="清空对话" onClick={clear}>
+          <select
+            className="ai-model-select"
+            value={ai.activeProfileId}
+            onChange={(e) => setAi({ activeProfileId: e.target.value })}
+            title="切换模型"
+          >
+            {ai.profiles.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className={`icon-btn${ai.agentMode ? " is-on" : ""}`}
+            title="Agent 模式（工具调用）"
+            onClick={() => setAi({ agentMode: !ai.agentMode })}
+          >
+            ⚙
+          </button>
+          <button type="button" className="icon-btn" title="清空" onClick={clear}>
             🗑
           </button>
         </div>
       </div>
+
       <div className="ai-messages" ref={listRef}>
         {messages.length === 0 && (
           <div className="ai-empty">
-            <p>和 AI 一起写文档</p>
+            <p>Agent 可以直接改文档、读写文件、执行命令</p>
             <div className="ai-suggests">
-              {["总结当前文档", "写一个周报大纲", "润色这段文字"].map((s) => (
+              {[
+                "总结当前文档",
+                "把第二节扩写成正式文风",
+                "列出工作区里的 Markdown 文件",
+              ].map((s) => (
                 <button
                   key={s}
                   type="button"
                   className="ghost-btn"
-                  onClick={() => void send(s)}
+                  onClick={() => {
+                    setInput(s);
+                  }}
                 >
                   {s}
                 </button>
@@ -119,55 +242,136 @@ export function AiSidebar() {
         {messages.map((m) => (
           <div key={m.id} className={`ai-msg ai-msg-${m.role}`}>
             <div className="ai-msg-role">
-              {m.role === "user" ? "你" : "MintMD AI"}
+              {m.role === "user" ? "你" : profile?.name ?? "AI"}
             </div>
             <div className="ai-msg-body">
-              {m.error ? (
-                <span className="ai-error">{m.error}</span>
-              ) : (
-                <>
-                  <pre className="ai-msg-text">{m.content}</pre>
-                  {m.role === "assistant" && m.content && !m.streaming && (
-                    <div className="ai-msg-actions">
-                      <button
-                        type="button"
-                        className="ghost-btn"
-                        onClick={() => insertAtCursor(`\n\n${m.content}\n\n`)}
-                      >
-                        插入到文档
-                      </button>
-                      <button
-                        type="button"
-                        className="ghost-btn"
-                        onClick={() => {
-                          const ed = getLiveEditor();
-                          if (!ed) return;
-                          const { from, to } = ed.state.selection;
-                          if (from === to) {
-                            setToast("请先选中要替换的文本");
-                            return;
-                          }
-                          ed.chain().focus().deleteRange({ from, to }).insertContent(m.content).run();
-                          setToast("已替换选区");
-                        }}
-                      >
-                        替换选区
-                      </button>
-                    </div>
+              {m.images?.map((img) => (
+                <img
+                  key={img.dataUrl.slice(0, 32)}
+                  className="ai-thumb"
+                  src={img.dataUrl}
+                  alt={img.name}
+                />
+              ))}
+              {m.content && <pre className="ai-msg-text">{m.content}</pre>}
+              {m.toolCalls?.map((t) => (
+                <div
+                  key={t.id}
+                  className={`tool-card is-${t.status}`}
+                  title={t.error || t.result || ""}
+                >
+                  <span className="tool-card-name">{t.name}</span>
+                  <span className="tool-card-status">
+                    {t.status === "awaiting-permission"
+                      ? "等待授权"
+                      : t.status === "running"
+                        ? "执行中…"
+                        : t.status === "done"
+                          ? "完成"
+                          : t.status === "error"
+                            ? "失败"
+                            : t.status === "denied"
+                              ? "已拒绝"
+                              : "…"}
+                  </span>
+                  <code className="tool-card-args">
+                    {JSON.stringify(t.args).slice(0, 80)}
+                  </code>
+                  {t.result && (
+                    <pre className="tool-card-result">{t.result.slice(0, 220)}</pre>
                   )}
-                </>
-              )}
+                </div>
+              ))}
+              {m.error && <span className="ai-error">{m.error}</span>}
             </div>
           </div>
         ))}
       </div>
+
+      {pendingPerm && (
+        <div className="perm-prompt">
+          <div className="perm-title">授权请求</div>
+          <div className="perm-label">{pendingPerm.label}</div>
+          <div className="perm-actions">
+            <button
+              type="button"
+              className="primary-btn"
+              onClick={() => {
+                pendingPerm.resolve(true, false);
+                setPendingPerm(null);
+              }}
+            >
+              允许一次
+            </button>
+            <button
+              type="button"
+              className="ghost-btn"
+              onClick={() => {
+                pendingPerm.resolve(true, true);
+                setPendingPerm(null);
+              }}
+            >
+              总是允许
+            </button>
+            <button
+              type="button"
+              className="ghost-btn"
+              onClick={() => {
+                pendingPerm.resolve(false, false);
+                setPendingPerm(null);
+              }}
+            >
+              拒绝
+            </button>
+          </div>
+        </div>
+      )}
+
+      {attachments.length > 0 && (
+        <div className="ai-attachments">
+          {attachments.map((img, i) => (
+            <span key={i} className="ai-attach-chip">
+              {img.name}
+              <button
+                type="button"
+                onClick={() =>
+                  setAttachments((prev) => prev.filter((_, j) => j !== i))
+                }
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+
       <div className="ai-input-row">
         <textarea
           className="ai-input"
           rows={3}
-          placeholder="向 AI 提问…（Enter 发送，Shift+Enter 换行）"
+          placeholder={
+            ai.agentMode
+              ? "让 Agent 帮你写、改、查…（Enter 发送）"
+              : "和 AI 对话…（Enter 发送）"
+          }
           value={input}
           onChange={(e) => setInput(e.target.value)}
+          onPaste={(e) => {
+            const items = e.clipboardData?.items ?? [];
+            const files: File[] = [];
+            for (const it of Array.from(items)) {
+              if (it.type.startsWith("image/")) {
+                const f = it.getAsFile();
+                if (f) files.push(f);
+              }
+            }
+            if (files.length) {
+              e.preventDefault();
+              const dt = new DataTransfer();
+              files.forEach((f) => dt.items.add(f));
+              onPickImage(dt.files);
+            }
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
@@ -175,14 +379,32 @@ export function AiSidebar() {
             }
           }}
         />
-        <button
-          type="button"
-          className="primary-btn"
-          disabled={streaming || !input.trim()}
-          onClick={() => void send()}
-        >
-          发送
-        </button>
+        <div className="ai-input-actions">
+          <button
+            type="button"
+            className="icon-btn"
+            title="附加图片"
+            onClick={() => fileRef.current?.click()}
+          >
+            🖼
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            onChange={(e) => onPickImage(e.target.files)}
+          />
+          <button
+            type="button"
+            className="primary-btn"
+            disabled={busy || (!input.trim() && !attachments.length)}
+            onClick={() => void send()}
+          >
+            {busy ? "…" : "发送"}
+          </button>
+        </div>
       </div>
     </aside>
   );

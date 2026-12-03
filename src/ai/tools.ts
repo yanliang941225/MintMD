@@ -1,0 +1,107 @@
+import type { ToolSchema } from "./providers";
+import type { ToolKind } from "./permissions";
+
+export interface ToolDefinition {
+  schema: ToolSchema;
+  kind: ToolKind;
+  /** Human label used in permission prompts and tool cards. */
+  label: string;
+}
+
+export const TOOL_DEFINITIONS: ToolDefinition[] = [
+  {
+    kind: "editDocument",
+    label: "修改当前文档",
+    schema: {
+      name: "edit_document",
+      description:
+        "编辑当前打开的 Markdown 文档。operation: insert(在光标/文末插入) | replace(替换选区或全文) | append(追加到文末)。",
+      parameters: {
+        type: "object",
+        properties: {
+          operation: {
+            type: "string",
+            enum: ["insert", "replace", "append"],
+            description: "编辑方式",
+          },
+          content: {
+            type: "string",
+            description: "要写入的 Markdown 文本",
+          },
+        },
+        required: ["operation", "content"],
+      },
+    },
+  },
+  {
+    kind: "readFiles",
+    label: "读取文件",
+    schema: {
+      name: "read_file",
+      description: "读取工作区中的文本文件内容。",
+      parameters: {
+        type: "object",
+        properties: {
+          path: { type: "string", description: "文件绝对路径或工作区相对路径" },
+        },
+        required: ["path"],
+      },
+    },
+  },
+  {
+    kind: "readFiles",
+    label: "列出文件",
+    schema: {
+      name: "list_files",
+      description: "列出目录内容。",
+      parameters: {
+        type: "object",
+        properties: {
+          dir: { type: "string", description: "目录路径" },
+        },
+        required: ["dir"],
+      },
+    },
+  },
+  {
+    kind: "writeFiles",
+    label: "写入文件",
+    schema: {
+      name: "write_file",
+      description: "创建或覆盖工作区中的文本文件。",
+      parameters: {
+        type: "object",
+        properties: {
+          path: { type: "string", description: "目标文件路径" },
+          content: { type: "string", description: "文件内容" },
+        },
+        required: ["path", "content"],
+      },
+    },
+  },
+  {
+    kind: "runCommand",
+    label: "执行命令",
+    schema: {
+      name: "run_command",
+      description:
+        "在用户机器上执行 shell 命令（受权限控制）。仅在必要时使用，并说明目的。",
+      parameters: {
+        type: "object",
+        properties: {
+          command: { type: "string", description: "要执行的命令" },
+          purpose: { type: "string", description: "为什么需要执行此命令" },
+        },
+        required: ["command"],
+      },
+    },
+  },
+];
+
+export function toolSchemasForAgent(): ToolSchema[] {
+  return TOOL_DEFINITIONS.map((t) => t.schema);
+}
+
+export function findTool(name: string): ToolDefinition | undefined {
+  return TOOL_DEFINITIONS.find((t) => t.schema.name === name);
+}

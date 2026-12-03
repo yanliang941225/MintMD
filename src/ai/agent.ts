@@ -1,0 +1,236 @@
+import type {
+  ChatImage,
+  ModelProfile,
+  PermissionConfig,
+  ToolCallRecord,
+} from "../types";
+import {
+  chatWithProfile,
+  type ToolRequest,
+  type WireMessage,
+} from "./providers";
+import { findTool, toolSchemasForAgent } from "./tools";
+import {
+  checkPermission,
+  describeToolCall,
+  grantSession,
+  type ToolKind,
+} from "./permissions";
+
+export interface AgentHostContext {
+  /** Current markdown of the active document ("" when none). */
+  documentMarkdown: () => string;
+  documentPath: () => string | null;
+  workspacePath: () => string | null;
+  /** Apply an edit to the live document. */
+  applyDocumentEdit: (
+    operation: "insert" | "replace" | "append",
+    content: string,
+  ) => void;
+  /** Resolve a possibly-relative path against the workspace. */
+  resolvePath: (p: string) => string;
+}
+
+export interface AgentCallbacks {
+  onText: (delta: string) => void;
+  onToolUpdate: (record: ToolCallRecord) => void;
+  /** Return true to allow, false to deny. */
+  requestPermission: (
+    kind: ToolKind,
+    label: string,
+    args: Record<string, unknown>,
+  ) => Promise<{ allow: boolean; remember: boolean }>;
+  onError: (msg: string) => void;
+}
+
+const MAX_TURNS = 8;
+
+export async function runAgentTurn(opts: {
+  profile: ModelProfile;
+  wire: WireMessage[];
+  systemPrompt: string;
+  permissions: PermissionConfig;
+  host: AgentHostContext;
+  callbacks: AgentCallbacks;
+  useTools: boolean;
+}): Promise<void> {
+  const { profile, systemPrompt, permissions, host, callbacks, useTools } = opts;
+  const wire: WireMessage[] = [
+    { role: "system", content: systemPrompt },
+    ...opts.wire,
+  ];
+  const tools = useTools ? toolSchemasForAgent() : [];
+
+  for (let turn = 0; turn < MAX_TURNS; turn++) {
+    let text = "";
+    let toolCalls: ToolRequest[] = [];
+    await chatWithProfile(profile, wire, tools, {
+      onTextDelta: (d) => {
+        text += d;
+        callbacks.onText(d);
+      },
+      onDone: (r) => {
+        text = r.content || text;
+        toolCalls = r.toolCalls;
+      },
+      onError: (e) => callbacks.onError(e),
+    });
+
+    if (toolCalls.length === 0) return; // done
+
+    wire.push({
+      role: "assistant",
+      content: text,
+      toolCalls: toolCalls.map((t) => ({ id: t.id, name: t.name, args: t.args })),
+    });
+
+    for (const call of toolCalls) {
+      const record: ToolCallRecord = {
+        id: call.id,
+        name: call.name,
+        args: call.args,
+        status: "pending",
+      };
+      callbacks.onToolUpdate(record);
+
+      const def = findTool(call.name);
+      if (!def) {
+        record.status = "error";
+        record.error = `未知工具 ${call.name}`;
+        callbacks.onToolUpdate(record);
+        wire.push({
+          role: "tool",
+          content: `错误：未知工具 ${call.name}`,
+          toolCallId: call.id,
+        });
+        continue;
+      }
+
+      // --- permission gate ---
+      const decision = checkPermission(def.kind, call.args, permissions);
+      let allowed = decision.allowed;
+      if (decision.needsPrompt) {
+        record.status = "awaiting-permission";
+        callbacks.onToolUpdate(record);
+        const answer = await callbacks.requestPermission(
+          def.kind,
+          describeToolCall(def.kind, call.args),
+          call.args,
+        );
+        allowed = answer.allow;
+        if (answer.allow && answer.remember) {
+          grantSession(def.kind);
+        }
+      }
+      if (!allowed) {
+        record.status = "denied";
+        record.error = "用户拒绝";
+        callbacks.onToolUpdate(record);
+        wire.push({
+          role: "tool",
+          content: "用户拒绝了此操作",
+          toolCallId: call.id,
+        });
+        continue;
+      }
+
+      // --- execute ---
+      record.status = "running";
+      callbacks.onToolUpdate(record);
+      try {
+        const result = await executeTool(call, host);
+        record.status = "done";
+        record.result = result;
+        callbacks.onToolUpdate(record);
+        wire.push({ role: "tool", content: result, toolCallId: call.id });
+      } catch (e) {
+        record.status = "error";
+        record.error = String(e);
+        callbacks.onToolUpdate(record);
+        wire.push({
+          role: "tool",
+          content: `工具执行失败：${String(e)}`,
+          toolCallId: call.id,
+        });
+      }
+    }
+  }
+}
+
+async function executeTool(
+  call: ToolRequest,
+  host: AgentHostContext,
+): Promise<string> {
+  switch (call.name) {
+    case "edit_document": {
+      const op = String(call.args.operation ?? "append") as
+        | "insert"
+        | "replace"
+        | "append";
+      const content = String(call.args.content ?? "");
+      host.applyDocumentEdit(op, content);
+      return `已${op === "replace" ? "替换" : "写入"}文档 ${content.length} 字`;
+    }
+    case "read_file": {
+      const { readTextFile } = await import("../lib/tauri");
+      const path = host.resolvePath(String(call.args.path ?? ""));
+      const text = await readTextFile(path);
+      return text.length > 8000 ? text.slice(0, 8000) + "\n…(截断)" : text;
+    }
+    case "list_files": {
+      const { listDirectory } = await import("../lib/tauri");
+      const dir = host.resolvePath(String(call.args.dir ?? "."));
+      const entries = await listDirectory(dir);
+      return entries
+        .map((e) => `${e.is_dir ? "[目录]" : "      "} ${e.name}`)
+        .join("\n")
+        .slice(0, 4000);
+    }
+    case "write_file": {
+      const { writeTextFile } = await import("../lib/tauri");
+      const path = host.resolvePath(String(call.args.path ?? ""));
+      await writeTextFile(path, String(call.args.content ?? ""));
+      return `已写入 ${path}`;
+    }
+    case "run_command": {
+      const { invoke } = await import("@tauri-apps/api/core");
+      const res = await invoke<{
+        code: number | null;
+        stdout: string;
+        stderr: string;
+      }>("run_shell_command", {
+        command: String(call.args.command ?? ""),
+        cwd: host.workspacePath(),
+        timeoutSec: 30,
+      });
+      const out = [res.stdout, res.stderr].filter(Boolean).join("\n").trim();
+      return (out || "(无输出)").slice(0, 4000) + `\n[exit ${res.code ?? 0}]`;
+    }
+    default:
+      throw new Error(`未实现的工具 ${call.name}`);
+  }
+}
+
+export function buildSystemPrompt(
+  host: AgentHostContext,
+  extra: string,
+): string {
+  const doc = host.documentMarkdown();
+  const docPath = host.documentPath() ?? "(未保存)";
+  const ws = host.workspacePath() ?? "(未打开工作区)";
+  return [
+    "你是 MintMD 内置的写作与文件 Agent。你可以读写 Markdown、浏览工作区、执行命令来帮助用户完成写作与文档工作。",
+    "行为准则：",
+    "- 优先修改当前文档而不是新建文件；修改前简述意图。",
+    "- 涉及删除文件、执行不可逆命令时，先向用户确认。",
+    "- 回答使用用户的语言（默认中文），输出 Markdown。",
+    extra,
+    `当前文档：${docPath}`,
+    `工作区：${ws}`,
+    doc ? `文档内容：\n---\n${doc.slice(0, 12000)}\n---` : "（当前文档为空）",
+  ].join("\n\n");
+}
+
+export function imagesToWire(images: ChatImage[]): ChatImage[] {
+  return images;
+}

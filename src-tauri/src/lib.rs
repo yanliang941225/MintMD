@@ -95,6 +95,93 @@ fn ping() -> Result<String, String> {
     Ok("pong".to_string())
 }
 
+#[derive(serde::Serialize)]
+struct HttpResult {
+    status: u16,
+    body: String,
+}
+
+/// Generic HTTP POST used by the AI layer (avoids webview CORS/CSP limits).
+#[tauri::command]
+async fn http_request(
+    url: String,
+    method: String,
+    headers: std::collections::HashMap<String, String>,
+    body: String,
+    timeout_sec: Option<u64>,
+) -> Result<HttpResult, String> {
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(timeout_sec.unwrap_or(60)))
+        .build()
+        .map_err(|e| format!("http client: {e}"))?;
+    let builder = match method.to_uppercase().as_str() {
+        "GET" => client.get(&url),
+        "PUT" => client.put(&url),
+        "DELETE" => client.delete(&url),
+        _ => client.post(&url),
+    };
+    let mut builder = builder;
+    for (k, v) in headers.iter() {
+        builder = builder.header(k, v);
+    }
+    if !body.is_empty() {
+        builder = builder.body(body);
+    }
+    let resp = builder.send().await.map_err(|e| format!("request failed: {e}"))?;
+    let status = resp.status().as_u16();
+    let text = resp.text().await.map_err(|e| format!("read body: {e}"))?;
+    Ok(HttpResult {
+        status,
+        body: text,
+    })
+}
+
+#[derive(serde::Serialize)]
+struct ShellResult {
+    code: Option<i32>,
+    stdout: String,
+    stderr: String,
+}
+
+/// Run a shell command (agent tool). Hard-capped so it cannot hang forever.
+#[tauri::command]
+async fn run_shell_command(
+    command: String,
+    cwd: Option<String>,
+    timeout_sec: Option<u64>,
+) -> Result<ShellResult, String> {
+    use std::process::Stdio;
+    use tokio::process::Command;
+
+    let mut cmd = if cfg!(target_os = "windows") {
+        let mut c = Command::new("cmd");
+        c.arg("/C").arg(&command);
+        c
+    } else {
+        let mut c = Command::new("sh");
+        c.arg("-c").arg(&command);
+        c
+    };
+    if let Some(dir) = cwd {
+        cmd.current_dir(dir);
+    }
+    cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+
+    let out = tokio::time::timeout(
+        std::time::Duration::from_secs(timeout_sec.unwrap_or(30)),
+        cmd.output(),
+    )
+    .await
+    .map_err(|_| "命令超时".to_string())?
+    .map_err(|e| format!("spawn failed: {e}"))?;
+
+    Ok(ShellResult {
+        code: out.status.code(),
+        stdout: String::from_utf8_lossy(&out.stdout).to_string(),
+        stderr: String::from_utf8_lossy(&out.stderr).to_string(),
+    })
+}
+
 /// Proxy an OpenAI-compatible chat completion request through Rust.
 /// Avoids webview CORS/CSP dead-ends and centralizes timeout handling.
 #[tauri::command]
@@ -140,6 +227,8 @@ pub fn run() {
             create_directory,
             path_exists,
             ai_request,
+            http_request,
+            run_shell_command,
         ])
         .run(tauri::generate_context!())
         .expect("error while running MintMD");
