@@ -406,11 +406,11 @@ export default function App() {
           </button>
           <button
             type="button"
-            className="icon-btn"
+            className="ai-cta-btn"
             title="AI 助手 (⌘J)"
             onClick={() => ui.toggleAi()}
           >
-            ✦
+            ✦ AI
           </button>
           <button type="button" className="icon-btn" title="主题" onClick={toggleTheme}>
             {resolvedTheme === "dark" ? "☾" : "☀"}
@@ -463,6 +463,10 @@ export default function App() {
               viewMode={viewMode}
               source={sourceRef}
               onInsertImage={() => void handleInsertImage()}
+              onAiGenerate={() => {
+                ui.toggleAi();
+                ui.showToast("告诉 AI 你想要什么图，它会直接插入文档");
+              }}
             />
           )}
           <FindReplace />

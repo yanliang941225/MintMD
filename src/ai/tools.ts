@@ -11,6 +11,33 @@ export interface ToolDefinition {
 export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     kind: "editDocument",
+    label: "修改图形",
+    schema: {
+      name: "edit_diagram",
+      description:
+        "在当前文档中插入或替换一个专业图形/图表（mermaid / echarts-* / dot / markmap / wavedrom / plantuml）。mode=insert 插入新图块；mode=replace 替换当前 AI 上下文中的图。",
+      parameters: {
+        type: "object",
+        properties: {
+          language: {
+            type: "string",
+            description:
+              "图形语言：mermaid | echarts-bar | echarts-line | echarts-pie | echarts | dot | markmap | wavedrom | plantuml",
+          },
+          source: { type: "string", description: "图形源码" },
+          mode: {
+            type: "string",
+            enum: ["insert", "replace"],
+            description: "insert 插入新图；replace 替换当前图",
+          },
+          note: { type: "string", description: "给用户的一句话说明" },
+        },
+        required: ["language", "source", "mode"],
+      },
+    },
+  },
+  {
+    kind: "editDocument",
     label: "修改当前文档",
     schema: {
       name: "edit_document",

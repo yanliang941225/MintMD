@@ -34,6 +34,8 @@ export function AiSidebar() {
   const [busy, setBusy] = useState(false);
   const [pendingPerm, setPendingPerm] = useState<PermissionPrompt | null>(null);
   const [attachments, setAttachments] = useState<ChatImage[]>([]);
+  const diagramCtx = useUi((s) => s.diagramAiContext);
+  const setDiagramCtx = useUi((s) => s.setDiagramAiContext);
   const listRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -82,6 +84,35 @@ export function AiSidebar() {
       if (!ws || p.startsWith("/")) return p;
       return `${ws.replace(/\/$/, "")}/${p}`;
     },
+    replaceDiagram: (language, source) => {
+      const ed = getLiveEditor();
+      if (!ed) return false;
+      const ctx = useUi.getState().diagramAiContext;
+      let replaced = false;
+      ed.state.doc.descendants((node, pos) => {
+        if (replaced) return false;
+        if (node.type.name !== "codeBlock") return true;
+        const lang = (node.attrs.language as string) || "";
+        const text = node.textContent;
+        const langMatch =
+          lang === language || lang.startsWith(language.split("-")[0]);
+        const sourceMatch = ctx ? text.trim() === ctx.source.trim() : false;
+        if (langMatch && (sourceMatch || !ctx)) {
+          ed
+            .chain()
+            .focus()
+            .command(({ tr }) => {
+              tr.insertText(source.trim(), pos + 1, pos + node.nodeSize - 1);
+              return true;
+            })
+            .run();
+          replaced = true;
+          return false;
+        }
+        return true;
+      });
+      return replaced;
+    },
   };
 
   const send = async () => {
@@ -120,10 +151,18 @@ export function AiSidebar() {
     let acc = "";
     const toolRecords: ToolCallRecord[] = [];
 
+    const diagramHint = diagramCtx
+      ? [
+          "用户正在修改一个已存在的图形，请使用 edit_diagram 工具（mode=replace）输出修改后的图。",
+          `当前图形语言：${diagramCtx.language}`,
+          `当前图形源码：\n${diagramCtx.source}`,
+        ].join("\n")
+      : "";
+
     await runAgentTurn({
       profile,
       wire: chatToWire(history),
-      systemPrompt: buildSystemPrompt(host, ""),
+      systemPrompt: buildSystemPrompt(host, diagramHint),
       permissions: ai.permissions,
       host,
       useTools: ai.agentMode,
@@ -218,20 +257,22 @@ export function AiSidebar() {
       <div className="ai-messages" ref={listRef}>
         {messages.length === 0 && (
           <div className="ai-empty">
-            <p>Agent 可以直接改文档、读写文件、执行命令</p>
+            <p className="ai-empty-title">AI 已就绪</p>
+            <p className="ai-empty-sub">
+              直接说话就能改文档、画专业图形、执行命令
+            </p>
             <div className="ai-suggests">
               {[
-                "总结当前文档",
-                "把第二节扩写成正式文风",
-                "列出工作区里的 Markdown 文件",
+                "把当前文档缩成三条要点",
+                "画一个用户登录的时序图",
+                "用柱状图展示季度销量",
+                "把第二节改写得更正式",
               ].map((s) => (
                 <button
                   key={s}
                   type="button"
                   className="ghost-btn"
-                  onClick={() => {
-                    setInput(s);
-                  }}
+                  onClick={() => setInput(s)}
                 >
                   {s}
                 </button>
@@ -323,6 +364,38 @@ export function AiSidebar() {
             >
               拒绝
             </button>
+          </div>
+        </div>
+      )}
+
+      {diagramCtx && (
+        <div className="ai-diagram-ctx">
+          <div className="ai-diagram-ctx-head">
+            <span>当前图形 · {diagramCtx.language}</span>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => setDiagramCtx(null)}
+            >
+              ×
+            </button>
+          </div>
+          <pre className="ai-diagram-ctx-src">{diagramCtx.source.slice(0, 220)}</pre>
+          <div className="ai-suggests">
+            {[
+              "美化这个图，配色更清晰",
+              "再加两个节点和连线",
+              "换成时序图",
+            ].map((s) => (
+              <button
+                key={s}
+                type="button"
+                className="ghost-btn"
+                onClick={() => setInput(s)}
+              >
+                {s}
+              </button>
+            ))}
           </div>
         </div>
       )}

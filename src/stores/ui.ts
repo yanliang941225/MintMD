@@ -4,6 +4,8 @@ import { ChatMessage, OutlineItem, ViewMode } from "../types";
 interface UiState {
   leftPanel: "files" | "outline" | "hidden";
   aiOpen: boolean;
+  /** Diagram the user is currently asking AI about. */
+  diagramAiContext: { language: string; source: string } | null;
   settingsOpen: boolean;
   viewMode: ViewMode;
   findOpen: boolean;
@@ -16,6 +18,7 @@ interface UiState {
 
   setLeftPanel: (p: UiState["leftPanel"]) => void;
   toggleAi: () => void;
+  setDiagramAiContext: (c: { language: string; source: string } | null) => void;
   setSettingsOpen: (open: boolean) => void;
   setViewMode: (mode: ViewMode) => void;
   setFindOpen: (open: boolean) => void;
@@ -28,7 +31,8 @@ interface UiState {
 
 export const useUi = create<UiState>((set) => ({
   leftPanel: "files",
-  aiOpen: false,
+  aiOpen: true,
+  diagramAiContext: null,
   settingsOpen: false,
   viewMode: "write",
   findOpen: false,
@@ -41,6 +45,7 @@ export const useUi = create<UiState>((set) => ({
 
   setLeftPanel: (p) => set({ leftPanel: p }),
   toggleAi: () => set((s) => ({ aiOpen: !s.aiOpen })),
+  setDiagramAiContext: (c) => set({ diagramAiContext: c, aiOpen: true }),
   setSettingsOpen: (open) => set({ settingsOpen: open }),
   setViewMode: (mode) => set({ viewMode: mode }),
   setFindOpen: (open) => set({ findOpen: open }),

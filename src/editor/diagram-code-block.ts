@@ -6,6 +6,7 @@ import {
   installBuiltinDiagrams,
   type DiagramTheme,
 } from "../diagrams";
+import { useUi } from "../stores/ui";
 
 export interface DiagramCodeBlockOptions {
   HTMLAttributes: Record<string, unknown>;
@@ -189,6 +190,12 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
       const showFigureActions = () => {
         clearActions();
         if (isDiagram) {
+          btn("AI 修改", "让 AI 修改此图（改样式、加节点、换类型）", () => {
+            useUi.getState().setDiagramAiContext({
+              language: lang,
+              source: codeArea.value,
+            });
+          });
           btn("编辑源码", "编辑图的源码", () => {
             showEdit();
           });

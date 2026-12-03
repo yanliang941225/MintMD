@@ -1233,3 +1233,86 @@
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
+
+/* ===== AI prominence ===== */
+.ai-cta-btn {
+  appearance: none;
+  border: none;
+  background: var(--accent);
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  margin: 0 4px;
+  letter-spacing: 0.01em;
+  box-shadow: 0 1px 4px rgb(16 185 129 / 0.35);
+}
+
+.ai-cta-btn:hover {
+  filter: brightness(1.06);
+}
+
+.diagram-ai-item {
+  appearance: none;
+  border: none;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent) !important;
+  background: var(--accent-soft);
+  cursor: pointer;
+  margin-bottom: 4px;
+}
+
+.diagram-ai-item:hover {
+  filter: brightness(0.97);
+}
+
+.ai-empty-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--fg);
+  margin: 0 0 4px;
+}
+
+.ai-empty-sub {
+  color: var(--fg-muted);
+  font-size: 12px;
+  margin: 0 0 12px;
+}
+
+.ai-diagram-ctx {
+  border-top: 1px solid var(--border);
+  padding: 10px 12px;
+  background: var(--accent-soft);
+}
+
+.ai-diagram-ctx-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.ai-diagram-ctx-src {
+  margin: 0 0 8px;
+  padding: 8px;
+  max-height: 90px;
+  overflow: auto;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--fg-muted);
+  white-space: pre-wrap;
+}

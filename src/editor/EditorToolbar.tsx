@@ -36,8 +36,10 @@ const Sep = () => <span className="tb-sep" />;
 
 function DiagramMenu({
   onInsert,
+  onAiGenerate,
 }: {
   onInsert: (language: string, template: string) => void;
+  onAiGenerate: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -66,6 +68,16 @@ function DiagramMenu({
       </button>
       {open && (
         <div className="menu-dropdown-content diagram-menu">
+          <button
+            type="button"
+            className="diagram-ai-item"
+            onClick={() => {
+              setOpen(false);
+              onAiGenerate();
+            }}
+          >
+            ✦ AI 生成图形…
+          </button>
           {items.map((item) => (
             <button
               key={item.id}
@@ -90,12 +102,15 @@ export interface EditorToolbarProps {
   /** Source-mode command handle (source & split). */
   source: React.RefObject<SourceEditorHandle | null>;
   onInsertImage: () => void;
+  /** Open the AI sidebar with a diagram-generation prompt. */
+  onAiGenerate: () => void;
 }
 
 export function EditorToolbar({
   viewMode,
   source,
   onInsertImage,
+  onAiGenerate,
 }: EditorToolbarProps) {
   const [editor, setEditor] = useState<Editor | null>(null);
   const [, bump] = useState(0);
@@ -304,6 +319,7 @@ export function EditorToolbar({
         </Btn>
         <Sep />
         <DiagramMenu
+          onAiGenerate={onAiGenerate}
           onInsert={(language, template) => {
             editor
               .chain()
@@ -433,6 +449,7 @@ export function EditorToolbar({
       </Btn>
       <Sep />
       <DiagramMenu
+        onAiGenerate={onAiGenerate}
         onInsert={(language, template) => {
           run((h) => h.insert("```" + language + "\n" + template + "```"));
         }}

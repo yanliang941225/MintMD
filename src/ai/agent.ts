@@ -27,6 +27,8 @@ export interface AgentHostContext {
     operation: "insert" | "replace" | "append",
     content: string,
   ) => void;
+  /** Replace the diagram block the user opened AI for (by language+source match). */
+  replaceDiagram: (language: string, source: string) => boolean;
   /** Resolve a possibly-relative path against the workspace. */
   resolvePath: (p: string) => string;
 }
@@ -162,6 +164,19 @@ async function executeTool(
   host: AgentHostContext,
 ): Promise<string> {
   switch (call.name) {
+    case "edit_diagram": {
+      const language = String(call.args.language ?? "mermaid");
+      const source = String(call.args.source ?? "");
+      const mode = String(call.args.mode ?? "insert");
+      const block = "\n```" + language + "\n" + source.trim() + "\n```\n";
+      if (mode === "replace") {
+        const ok = host.replaceDiagram(language, source.trim());
+        if (ok) return `已替换为 ${language} 图形（${source.split("\n").length} 行）`;
+        // fall back to insert when the target diagram is gone
+      }
+      host.applyDocumentEdit("append", block);
+      return `已插入 ${language} 图形（${source.split("\n").length} 行）`;
+    }
     case "edit_document": {
       const op = String(call.args.operation ?? "append") as
         | "insert"
