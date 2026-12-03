@@ -11,6 +11,8 @@ import { ShortcutsSettings } from "./ShortcutsSettings";
 import { protocolLabel, testProfile } from "../ai/providers";
 import { clearSessionGrants } from "../ai/permissions";
 import { maskKey } from "../lib/secrets";
+import { HOST_PROVIDERS, getHostProvider } from "../hosts/registry";
+import { saveHostSecrets } from "../stores/settings";
 import { Icon } from "../ui/Icon";
 
 type CategoryId =
@@ -20,6 +22,7 @@ type CategoryId =
   | "shortcuts"
   | "models"
   | "permissions"
+  | "images"
   | "about";
 
 const CATEGORIES: { id: CategoryId; label: string }[] = [
@@ -29,6 +32,7 @@ const CATEGORIES: { id: CategoryId; label: string }[] = [
   { id: "shortcuts", label: "快捷键" },
   { id: "models", label: "AI 模型" },
   { id: "permissions", label: "AI 权限" },
+  { id: "images", label: "图片存储" },
   { id: "about", label: "关于" },
 ];
 
@@ -380,6 +384,165 @@ function PermissionsSection() {
   );
 }
 
+/* ========================= Image hosts ========================= */
+
+function ImageHostSection() {
+  const ai = useSettings((s) => s.ai);
+  const setAi = useSettings((s) => s.setAi);
+  const showToast = useUi((s) => s.showToast);
+  const [secretDraft, setSecretDraft] = useState<Record<string, string>>({});
+  const host = ai.imageHost;
+  const activeId = host.active;
+  const provider = getHostProvider(activeId);
+  const cfg = host.configs[activeId] ?? {};
+
+  const setConfig = (patch: Record<string, string | number | boolean>) => {
+    setAi({
+      imageHost: {
+        ...host,
+        configs: { ...host.configs, [activeId]: { ...cfg, ...patch } },
+      },
+    });
+  };
+
+  return (
+    <>
+      <p className="about-text">
+        粘贴 / 拖拽 / 工具栏插入的图片会按下方选择的通道保存。本地目录最稳，图床便于分享。
+      </p>
+
+      <Field label="存储通道">
+        <select
+          value={activeId}
+          onChange={(e) =>
+            setAi({ imageHost: { ...host, active: e.target.value } })
+          }
+        >
+          {HOST_PROVIDERS.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+        <small className="field-hint">{provider?.description}</small>
+      </Field>
+
+      {provider && provider.fields.length > 0 && (
+        <div className="model-card">
+          <div className="model-card-grid">
+            {provider.fields.map((f) => {
+              const isSecret = !!f.secret;
+              const value = isSecret
+                ? ""
+                : (cfg[f.key] ?? (f.type === "checkbox" ? false : ""));
+              return (
+                <Field key={f.key} label={f.label} checkbox={f.type === "checkbox"}>
+                  {f.type === "checkbox" ? (
+                    <input
+                      type="checkbox"
+                      checked={Boolean(cfg[f.key])}
+                      onChange={(e) => setConfig({ [f.key]: e.target.checked })}
+                    />
+                  ) : isSecret ? (
+                    <div className="key-row">
+                      <input
+                        type="password"
+                        placeholder={f.placeholder || "保存后仅显示尾号"}
+                        value={secretDraft[f.key] ?? ""}
+                        autoComplete="off"
+                        onChange={(e) =>
+                          setSecretDraft({ ...secretDraft, [f.key]: e.target.value })
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="ghost-btn"
+                        onClick={() => {
+                          void (async () => {
+                            const v = (secretDraft[f.key] ?? "").trim();
+                            if (!v) return;
+                            await saveHostSecrets(activeId, { [f.key]: v });
+                            setSecretDraft({ ...secretDraft, [f.key]: "" });
+                            showToast("已存入系统钥匙串");
+                          })();
+                        }}
+                      >
+                        保存
+                      </button>
+                      <button
+                        type="button"
+                        className="ghost-btn"
+                        onClick={() => {
+                          void (async () => {
+                            await saveHostSecrets(activeId, { [f.key]: "" });
+                            showToast("已清除");
+                          })();
+                        }}
+                      >
+                        清除
+                      </button>
+                    </div>
+                  ) : (
+                    <input
+                      type={f.type === "number" ? "number" : f.type === "password" ? "password" : "text"}
+                      value={String(value)}
+                      placeholder={f.placeholder}
+                      onChange={(e) =>
+                        setConfig({
+                          [f.key]:
+                            f.type === "number"
+                              ? Number(e.target.value)
+                              : e.target.value,
+                        })
+                      }
+                    />
+                  )}
+                  {f.help ? <small className="field-hint">{f.help}</small> : null}
+                </Field>
+              );
+            })}
+          </div>
+
+          {activeId !== "local" && (
+            <button
+              type="button"
+              className="ghost-btn"
+              onClick={() => {
+                void (async () => {
+                  try {
+                    const { getHostProvider: gp } = await import("../hosts/registry");
+                    const { loadHostSecrets: ls } = await import("../stores/settings");
+                    const prov = gp(activeId);
+                    if (!prov) return;
+                    const secrets = await ls(activeId);
+                    const bytes = new Uint8Array([
+                      137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82,
+                    ]);
+                    await prov.upload(
+                      {
+                        bytes,
+                        filename: "mintmd-test.png",
+                        mimeType: "image/png",
+                      },
+                      cfg,
+                      secrets,
+                    );
+                    showToast("测试上传成功（16 字节占位图）");
+                  } catch (e) {
+                    showToast(`测试上传失败：${e}`);
+                  }
+                })();
+              }}
+            >
+              测试上传
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
 /* ============================ Shell ============================ */
 
 export function SettingsPage() {
@@ -486,6 +649,8 @@ export function SettingsPage() {
         return <ModelsSection />;
       case "permissions":
         return <PermissionsSection />;
+      case "images":
+        return <ImageHostSection />;
       case "about":
         return (
           <p className="about-text">

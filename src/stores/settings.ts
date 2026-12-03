@@ -67,7 +67,30 @@ export const useSettings = create<SettingsState>((set, get) => ({
         ...DEFAULT_AI_SETTINGS.permissions,
         ...(savedAi?.permissions ?? {}),
       },
+      imageHost: {
+        ...DEFAULT_AI_SETTINGS.imageHost,
+        ...(savedAi?.imageHost ?? {}),
+        configs: {
+          ...DEFAULT_AI_SETTINGS.imageHost.configs,
+          ...(savedAi?.imageHost?.configs ?? {}),
+        },
+      },
     };
+
+    // Hydrate image-host secrets (OSS secret keys, tokens) from the keychain.
+    for (const [hostId, cfg] of Object.entries(ai.imageHost.configs)) {
+      try {
+        const secret = await secretGet(`host:${hostId}`);
+        if (secret) {
+          // secret is a JSON map of secret field values
+          const parsed = JSON.parse(secret) as Record<string, string>;
+          (ai.imageHost.configs as Record<string, Record<string, unknown>>)[hostId] =
+            { ...(cfg ?? {}), ...parsed };
+        }
+      } catch {
+        /* ignore */
+      }
+    }
 
     // Hydrate API keys from the OS keychain; migrate any legacy plaintext.
     for (const profile of ai.profiles) {
@@ -190,6 +213,8 @@ export const useSettings = create<SettingsState>((set, get) => ({
 
 
 /** Strip secret material so it is safe to write to the JSON config. */
+const HOST_SECRET_KEYS = new Set(["secretAccessKey", "token"]);
+
 function scrubAiForDisk(ai: AiSettings): AiSettings {
   return {
     ...ai,
@@ -199,5 +224,51 @@ function scrubAiForDisk(ai: AiSettings): AiSettings {
       copy.apiKey = "";
       return copy;
     }),
+    imageHost: {
+      ...ai.imageHost,
+      configs: Object.fromEntries(
+        Object.entries(ai.imageHost.configs).map(([id, cfg]) => [
+          id,
+          Object.fromEntries(
+            Object.entries(cfg ?? {}).filter(([k]) => !HOST_SECRET_KEYS.has(k)),
+          ),
+        ]),
+      ),
+    },
   };
+}
+
+/** Save host secret fields into the keychain (JSON-safe map). */
+export async function saveHostSecrets(
+  hostId: string,
+  secrets: Record<string, string>,
+): Promise<void> {
+  const existing = await secretGet(`host:${hostId}`);
+  let map: Record<string, string> = {};
+  try {
+    map = existing ? (JSON.parse(existing) as Record<string, string>) : {};
+  } catch {
+    map = {};
+  }
+  for (const [k, v] of Object.entries(secrets)) {
+    if (v) map[k] = v;
+    else delete map[k];
+  }
+  if (Object.keys(map).length === 0) {
+    await secretDelete(`host:${hostId}`);
+  } else {
+    await secretSet(`host:${hostId}`, JSON.stringify(map));
+  }
+}
+
+/** Read host secret fields from the keychain. */
+export async function loadHostSecrets(
+  hostId: string,
+): Promise<Record<string, string>> {
+  try {
+    const raw = await secretGet(`host:${hostId}`);
+    return raw ? (JSON.parse(raw) as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
 }

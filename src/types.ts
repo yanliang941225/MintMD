@@ -165,6 +165,16 @@ export interface AiSettings {
   permissions: PermissionConfig;
   /** Agent mode on (tool use) vs plain chat. */
   agentMode: boolean;
+  /** Where pasted/dropped images are stored. */
+  imageHost: ImageHostSettings;
+}
+
+/** Where images are stored: local assets folder or a remote host / OSS. */
+export interface ImageHostSettings {
+  /** "local" | "s3" | "smms" | "lsky" */
+  active: string;
+  /** Non-secret per-provider config. Secrets live in the keychain. */
+  configs: Record<string, Record<string, string | number | boolean>>;
 }
 
 export const DEFAULT_AI_SETTINGS: AiSettings = {
@@ -172,6 +182,22 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
   activeProfileId: "openai-default",
   permissions: DEFAULT_PERMISSIONS,
   agentMode: true,
+  imageHost: {
+    active: "local",
+    configs: {
+      s3: {
+        endpoint: "",
+        region: "",
+        bucket: "",
+        accessKeyId: "",
+        publicUrl: "",
+        keyPrefix: "mintmd",
+        pathStyle: false,
+      },
+      smms: {},
+      lsky: { apiUrl: "" },
+    },
+  },
 };
 
 /* ===================== Files & workspace ===================== */

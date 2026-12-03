@@ -3,10 +3,10 @@ import { ensureActiveDocPath } from "./doc-actions";
 import { isTauri, writeBinaryFile } from "./tauri";
 
 export interface StoredImage {
-  /** Portable Markdown reference, e.g. `notes.assets/img-….png`. */
+  /** Portable Markdown reference (local relative path) or public URL. */
   ref: string;
-  /** Absolute path on disk. */
-  filePath: string;
+  /** Absolute path on disk (null for remote hosts). */
+  filePath: string | null;
   /** URL the webview can actually render. */
   displayUrl: string;
 }
@@ -36,8 +36,35 @@ export async function refToDisplayUrl(
   return toDisplayUrl(abs);
 }
 
-/** Save one image file next to the active document. Null when cancelled. */
+/**
+ * Save an image using the configured storage channel:
+ * remote image host / OSS when set, otherwise the document's local assets.
+ */
 export async function storeImageFile(file: File): Promise<StoredImage | null> {
+  const { useSettings } = await import("../stores/settings");
+  const { getHostProvider } = await import("../hosts/registry");
+  const { loadHostSecrets } = await import("../stores/settings");
+
+  const host = useSettings.getState().ai.imageHost;
+  const provider = host.active !== "local" ? getHostProvider(host.active) : undefined;
+
+  if (provider) {
+    const secrets = await loadHostSecrets(provider.id);
+    const cfg = host.configs[provider.id] ?? {};
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const result = await provider.upload(
+      { bytes, filename: file.name || "image.png", mimeType: file.type || "image/png" },
+      cfg,
+      secrets,
+    );
+    return {
+      ref: result.url,
+      filePath: null,
+      displayUrl: result.url,
+    };
+  }
+
+  // ---- local assets (default) ----
   const docPath = await ensureActiveDocPath();
   if (!docPath) return null;
   const loc = assetLocationFor(docPath);
