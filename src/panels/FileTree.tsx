@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useI18n, t } from "../i18n";
 import {
   createDirectory,
   isTauri,
@@ -12,7 +13,7 @@ import { Icon } from "../ui/Icon";
 async function pickFolder(): Promise<string | null> {
   if (isTauri()) {
     const { open } = await import("@tauri-apps/plugin-dialog");
-    const dir = await open({ directory: true, multiple: false, title: "打开文件夹" });
+    const dir = await open({ directory: true, multiple: false, title: t("files.openFolder") });
     return typeof dir === "string" ? dir : null;
   }
   return null;
@@ -23,10 +24,10 @@ async function pickFile(): Promise<string | null> {
     const { open } = await import("@tauri-apps/plugin-dialog");
     const file = await open({
       multiple: false,
-      title: "打开文件",
+      title: t("files.openFile"),
       filters: [
         { name: "Markdown", extensions: ["md", "markdown", "txt"] },
-        { name: "所有文件", extensions: ["*"] },
+        { name: t("files.allFiles"), extensions: ["*"] },
       ],
     });
     return typeof file === "string" ? file : null;
@@ -88,6 +89,7 @@ function TreeRow({
 }
 
 export function FileTree() {
+  const { t } = useI18n();
   const workspacePath = useWorkspace((s) => s.workspacePath);
   const openFolder = useWorkspace((s) => s.openFolder);
   const openPath = useWorkspace((s) => s.openPath);
@@ -118,20 +120,20 @@ export function FileTree() {
     try {
       await openPath(path);
     } catch (e) {
-      showToast(`打开失败：${e}`);
+      showToast(t("toast.openFailed", { error: String(e) }));
     }
   };
 
   return (
     <div className="panel file-tree">
       <div className="panel-header">
-        <span className="panel-title">文件</span>
+        <span className="panel-title">{t("files.title")}</span>
         <div className="panel-actions">
           <button
             type="button"
             className="icon-btn"
-            title="打开文件"
-            aria-label="打开文件"
+            title={t("files.openFile")}
+            aria-label={t("files.openFile")}
             onClick={async () => {
               const f = await pickFile();
               if (f) await openPath(f);
@@ -142,8 +144,8 @@ export function FileTree() {
           <button
             type="button"
             className="icon-btn"
-            title="打开文件夹"
-            aria-label="打开文件夹"
+            title={t("files.openFolder")}
+            aria-label={t("files.openFolder")}
             onClick={async () => {
               const dir = await pickFolder();
               if (dir) openFolder(dir);
@@ -154,8 +156,8 @@ export function FileTree() {
           <button
             type="button"
             className="icon-btn"
-            title="刷新列表"
-            aria-label="刷新"
+            title={t("files.refresh")}
+            aria-label={t("files.refresh")}
             onClick={() => void refresh()}
           >
             <Icon name="refresh" size={15} />
@@ -165,7 +167,7 @@ export function FileTree() {
       <div className="panel-body">
         {!workspacePath && (
           <div className="panel-empty">
-            <p>尚未打开文件夹</p>
+            <p>{t("files.empty")}</p>
             <button
               type="button"
               className="primary-btn"
@@ -174,7 +176,7 @@ export function FileTree() {
                 if (dir) openFolder(dir);
               }}
             >
-              打开文件夹
+              {t("files.openFolderBtn")}
             </button>
           </div>
         )}
@@ -190,7 +192,7 @@ export function FileTree() {
                 type="button"
                 className="ghost-btn"
                 onClick={async () => {
-                  const name = window.prompt("新建文件名", "untitled.md");
+                  const name = window.prompt(t("prompt.newFile"), "untitled.md");
                   if (!name || !workspacePath) return;
                   const path = `${workspacePath.replace(/[/\\]$/, "")}/${name}`;
                   await openPath(path).catch(() => {
@@ -204,13 +206,13 @@ export function FileTree() {
                   await refresh();
                 }}
               >
-                + 新建文件
+                {t("files.newFile")}
               </button>
               <button
                 type="button"
                 className="ghost-btn"
                 onClick={async () => {
-                  const name = window.prompt("新建文件夹名", "new-folder");
+                  const name = window.prompt(t("prompt.newFolder"), "new-folder");
                   if (!name || !workspacePath) return;
                   await createDirectory(
                     `${workspacePath.replace(/[/\\]$/, "")}/${name}`,
@@ -218,7 +220,7 @@ export function FileTree() {
                   await refresh();
                 }}
               >
-                + 新建文件夹
+                {t("files.newFolder")}
               </button>
             </div>
           </>

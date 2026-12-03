@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useI18n } from "../i18n";
 import { Icon } from "../ui/Icon";
 
 export interface TableSpec {
@@ -26,6 +27,7 @@ export function TablePicker({
   const [cols, setCols] = useState(3);
   const [header, setHeader] = useState(true);
   const ref = useRef<HTMLDivElement>(null);
+  const { t } = useI18n();
 
   useEffect(() => {
     const onDoc = (e: MouseEvent) => {
@@ -48,7 +50,11 @@ export function TablePicker({
   return (
     <div className="table-picker" ref={ref}>
       <div className="table-picker-label">
-        {activeCols} 列 × {activeRows} 行{header ? "（含表头）" : ""}
+        {t("table.gridLabel", {
+          cols: activeCols,
+          rows: activeRows,
+          header: header ? t("table.withHeader") : "",
+        })}
       </div>
       <div
         className="table-picker-grid"
@@ -69,7 +75,7 @@ export function TablePicker({
                     onInsert({ rows: r + 1, cols: c + 1, withHeaderRow: header });
                     onClose();
                   }}
-                  aria-label={`${c + 1} 列 × ${r + 1} 行`}
+                  aria-label={t("table.gridLabel", { cols: c + 1, rows: r + 1, header: "" })}
                 />
               );
             })}
@@ -79,7 +85,7 @@ export function TablePicker({
 
       <div className="table-picker-form">
         <label>
-          行
+          {t("table.rows")}
           <input
             type="number"
             min={1}
@@ -90,7 +96,7 @@ export function TablePicker({
         </label>
         <span>×</span>
         <label>
-          列
+          {t("table.cols")}
           <input
             type="number"
             min={1}
@@ -105,7 +111,7 @@ export function TablePicker({
             checked={header}
             onChange={(e) => setHeader(e.target.checked)}
           />
-          表头行
+          {t("table.headerRow")}
         </label>
         <button
           type="button"
@@ -116,7 +122,7 @@ export function TablePicker({
             onClose();
           }}
         >
-          插入
+          {t("table.insertBtn")}
         </button>
       </div>
     </div>
@@ -146,92 +152,93 @@ export interface TableActionsProps {
 
 /** Compact row/column actions shown while the caret is inside a table. */
 export function TableActions({ can, on }: TableActionsProps) {
+  const { t } = useI18n();
   return (
     <div className="table-actions">
-      <span className="table-actions-title">表格</span>
+      <span className="table-actions-title">{t("table.title")}</span>
       <button
         type="button"
         className="tb-btn"
-        title="在上方插入行"
-        aria-label="在上方插入行"
+        title={t("table.addRowAbove")}
+        aria-label={t("table.addRowAbove")}
         onMouseDown={(e) => e.preventDefault()}
         onClick={on.addRowBefore}
         disabled={!can.addRowBefore}
       >
         <Icon name="plus" size={14} />
-        <span className="tb-label">行↑</span>
+        <span className="tb-label">{t("table.rowUp")}</span>
       </button>
       <button
         type="button"
         className="tb-btn"
-        title="在下方插入行"
-        aria-label="在下方插入行"
+        title={t("table.addRowBelow")}
+        aria-label={t("table.addRowBelow")}
         onMouseDown={(e) => e.preventDefault()}
         onClick={on.addRowAfter}
         disabled={!can.addRowAfter}
       >
         <Icon name="plus" size={14} />
-        <span className="tb-label">行↓</span>
+        <span className="tb-label">{t("table.rowDown")}</span>
       </button>
       <button
         type="button"
         className="tb-btn"
-        title="在左侧插入列"
-        aria-label="在左侧插入列"
+        title={t("table.addColLeft")}
+        aria-label={t("table.addColLeft")}
         onMouseDown={(e) => e.preventDefault()}
         onClick={on.addColumnBefore}
         disabled={!can.addColumnBefore}
       >
         <Icon name="plus" size={14} />
-        <span className="tb-label">列←</span>
+        <span className="tb-label">{t("table.colLeft")}</span>
       </button>
       <button
         type="button"
         className="tb-btn"
-        title="在右侧插入列"
-        aria-label="在右侧插入列"
+        title={t("table.addColRight")}
+        aria-label={t("table.addColRight")}
         onMouseDown={(e) => e.preventDefault()}
         onClick={on.addColumnAfter}
         disabled={!can.addColumnAfter}
       >
         <Icon name="plus" size={14} />
-        <span className="tb-label">列→</span>
+        <span className="tb-label">{t("table.colRight")}</span>
       </button>
       <span className="tb-sep" />
       <button
         type="button"
         className="tb-btn"
-        title="删除当前行"
-        aria-label="删除当前行"
+        title={t("table.delRow")}
+        aria-label={t("table.delRow")}
         onMouseDown={(e) => e.preventDefault()}
         onClick={on.deleteRow}
         disabled={!can.deleteRow}
       >
         <Icon name="delete" size={14} />
-        <span className="tb-label">行</span>
+        <span className="tb-label">{t("table.row")}</span>
       </button>
       <button
         type="button"
         className="tb-btn"
-        title="删除当前列"
-        aria-label="删除当前列"
+        title={t("table.delCol")}
+        aria-label={t("table.delCol")}
         onMouseDown={(e) => e.preventDefault()}
         onClick={on.deleteColumn}
         disabled={!can.deleteColumn}
       >
         <Icon name="delete" size={14} />
-        <span className="tb-label">列</span>
+        <span className="tb-label">{t("table.col")}</span>
       </button>
       <button
         type="button"
         className="tb-btn"
-        title="删除整个表格"
-        aria-label="删除表格"
+        title={t("table.delTable")}
+        aria-label={t("table.delTable")}
         onMouseDown={(e) => e.preventDefault()}
         onClick={on.deleteTable}
       >
         <Icon name="trash" size={14} />
-        <span className="tb-label">表格</span>
+        <span className="tb-label">{t("table.word")}</span>
       </button>
     </div>
   );

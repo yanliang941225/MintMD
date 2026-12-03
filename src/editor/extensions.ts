@@ -16,6 +16,7 @@ import { MathBlock } from "./math-block";
 import { MathInline } from "./math-inline";
 import { ActiveBlock } from "./active-block";
 import { DiagramCodeBlock } from "./diagram-code-block";
+import { t } from "../i18n";
 
 export function createExtensions() {
   return [
@@ -37,7 +38,7 @@ export function createExtensions() {
       allowBase64: true,
     }),
     Placeholder.configure({
-      placeholder: "开始写作…",
+      placeholder: t("placeholder.editor"),
     }),
     TaskList,
     TaskItem.configure({ nested: true }),

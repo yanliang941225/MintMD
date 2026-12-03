@@ -5,47 +5,48 @@ import type {
   UploadResult,
 } from "./types";
 import { s3PutObject, type S3Config } from "./s3";
+import { t } from "../i18n";
 
 /* ===================== S3-compatible OSS ===================== */
 
 export const s3Provider: ImageHostProvider = {
   id: "s3",
-  name: "S3 兼容 OSS",
-  description: "阿里云 OSS / 腾讯云 COS / 七牛 / R2 / MinIO —— 填 endpoint + 密钥即可",
+  name: "imgHost.s3",
+  description: "imgHost.s3Desc",
   fields: [
     {
       key: "endpoint",
-      label: "Endpoint",
+      label: "imgHost.endpoint",
       type: "url",
       placeholder: "https://oss-cn-hangzhou.aliyuncs.com",
-      help: "不含桶名的接口地址",
+      help: "imgHost.endpointHelp",
     },
-    { key: "region", label: "Region", type: "text", placeholder: "oss-cn-hangzhou" },
-    { key: "bucket", label: "Bucket", type: "text", placeholder: "my-bucket" },
-    { key: "accessKeyId", label: "AccessKey ID", type: "text", placeholder: "LTAI…" },
+    { key: "region", label: "imgHost.region", type: "text", placeholder: "oss-cn-hangzhou" },
+    { key: "bucket", label: "imgHost.bucket", type: "text", placeholder: "my-bucket" },
+    { key: "accessKeyId", label: "imgHost.accessKeyId", type: "text", placeholder: "LTAI…" },
     {
       key: "secretAccessKey",
-      label: "AccessKey Secret",
+      label: "imgHost.secretKey",
       type: "password",
       secret: true,
-      help: "存入系统钥匙串，不写入配置文件",
+      help: "imgHost.secretKeyHelp",
     },
     {
       key: "publicUrl",
-      label: "公开访问前缀（可选）",
+      label: "imgHost.publicUrl",
       type: "url",
       placeholder: "https://img.example.com",
-      help: "绑定的自定义域名/CDN；留空则用默认地址",
+      help: "imgHost.publicUrlHelp",
     },
     {
       key: "keyPrefix",
-      label: "对象路径前缀",
+      label: "imgHost.keyPrefix",
       type: "text",
       placeholder: "mintmd",
     },
     {
       key: "pathStyle",
-      label: "使用 Path-Style（MinIO 等选此项）",
+      label: "imgHost.pathStyle",
       type: "checkbox",
     },
   ],
@@ -61,7 +62,7 @@ export const s3Provider: ImageHostProvider = {
       keyPrefix: String(config.keyPrefix || ""),
     };
     if (!s3Config.endpoint || !s3Config.bucket || !s3Config.accessKeyId || !s3Config.secretAccessKey) {
-      throw new Error("S3 配置不完整：endpoint / bucket / AccessKey 必填");
+      throw new Error(t("imgHost.incomplete"));
     }
     const { url, key } = await s3PutObject(s3Config, input);
     return { url, ref: key };
@@ -72,15 +73,15 @@ export const s3Provider: ImageHostProvider = {
 
 export const smmsProvider: ImageHostProvider = {
   id: "smms",
-  name: "SM.MS 免费图床",
-  description: "免费额度，无需配置即可匿名上传；也可填 API Token",
+  name: "imgHost.smms",
+  description: "imgHost.smmsDesc",
   fields: [
     {
       key: "token",
-      label: "API Token（可选）",
+      label: "imgHost.tokenOptional",
       type: "password",
       secret: true,
-      help: "https://sm.ms/home/apitoken 获取",
+      help: "imgHost.smmsTokenHelp",
     },
   ],
   async upload(input, _config, secrets): Promise<UploadResult> {
@@ -110,7 +111,9 @@ export const smmsProvider: ImageHostProvider = {
       return { url: data.data.url };
     }
     if (!data.success || !data.data?.url) {
-      throw new Error(`SM.MS 上传失败：${data.message || res.status}`);
+      throw new Error(
+        t("imgHost.smmsFailed", { message: data.message || String(res.status) }),
+      );
     }
     return { url: data.data.url, ref: data.data.delete };
   },
@@ -120,26 +123,26 @@ export const smmsProvider: ImageHostProvider = {
 
 export const lskyProvider: ImageHostProvider = {
   id: "lsky",
-  name: "Lsky / Chevereto 图床",
-  description: "自建兰空图床或任意 Chevereto 兼容站点",
+  name: "imgHost.lsky",
+  description: "imgHost.lskyDesc",
   fields: [
     {
       key: "apiUrl",
-      label: "API 地址",
+      label: "imgHost.apiUrl",
       type: "url",
       placeholder: "https://img.example.com/api/v1/upload",
-      help: "兰空默认 /api/v1/upload；Chevereto 为 /api/1/upload",
+      help: "imgHost.apiUrlHelp",
     },
     {
       key: "token",
-      label: "Bearer Token",
+      label: "imgHost.token",
       type: "password",
       secret: true,
     },
   ],
   async upload(input, config, secrets): Promise<UploadResult> {
     const apiUrl = String(config.apiUrl || "").trim();
-    if (!apiUrl) throw new Error("请填写图床 API 地址");
+    if (!apiUrl) throw new Error(t("imgHost.apiUrlRequired"));
     const form = new FormData();
     form.append(
       "file",
@@ -169,7 +172,7 @@ export const lskyProvider: ImageHostProvider = {
         typeof data.message === "string"
           ? data.message
           : data.message?.message || res.statusText;
-      throw new Error(`图床上传失败：${msg || res.status}`);
+      throw new Error(t("imgHost.lskyFailed", { message: msg || String(res.status) }));
     }
     return { url, ref: data.data?.delete_url };
   },
@@ -179,11 +182,11 @@ export const HOST_PROVIDERS: ImageHostProvider[] = [
   // local is handled by image-store itself, listed for UI completeness
   {
     id: "local",
-    name: "本地目录",
-    description: "保存到文档旁的 *.assets/ 文件夹（离线可用，推荐）",
+    name: "imgHost.local",
+    description: "imgHost.localDesc",
     fields: [],
     upload: async () => {
-      throw new Error("本地存储由编辑器直接处理");
+      throw new Error(t("imgHost.localUpload"));
     },
   },
   s3Provider,

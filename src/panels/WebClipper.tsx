@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "react";
+import { useI18n } from "../i18n";
 import { clipToNote, htmlToMarkdown } from "../lib/html-to-md";
 import { useUi } from "../stores/ui";
 import { Icon } from "../ui/Icon";
@@ -98,6 +99,7 @@ export interface WebClipperProps {
 }
 
 export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
+  const { t } = useI18n();
   const showToast = useUi((s) => s.showToast);
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
@@ -246,8 +248,8 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal web-clipper" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h2>网页剪藏</h2>
-          <button type="button" className="icon-btn" title="关闭" aria-label="关闭" onClick={onClose}>
+          <h2>{t("clip.title")}</h2>
+          <button type="button" className="icon-btn" title={t("common.close")} aria-label={t("common.close")} onClick={onClose}>
             <Icon name="close" size={16} />
           </button>
         </div>
@@ -255,7 +257,7 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
         <div className="clip-bar">
           <input
             className="find-input"
-            placeholder="粘贴网址，例如 https://example.com/article"
+            placeholder={t("clip.urlPlaceholder")}
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             onKeyDown={(e) => {
@@ -268,7 +270,7 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
             disabled={loading}
             onClick={() => void load()}
           >
-            {loading ? "加载中…" : "加载页面"}
+            {loading ? t("clip.loading") : t("clip.load")}
           </button>
         </div>
 
@@ -281,25 +283,25 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
         <div className="clip-body">
           <div className="clip-stage">
             <div className="clip-hint">
-              点击块级元素勾选 · 在页面上拖拽矩形可框选区域 ·{" "}
-              <b>已选 {selected.size} 块</b>
+              {t("clip.hint")}{" "}
+              <b>{t("clip.selectedCount", { count: selected.size })}</b>
             </div>
             <iframe
               ref={frameRef}
-              title="网页剪藏预览"
+              title={t("clip.previewFrame")}
               className="clip-frame"
-              srcDoc={pageHtml || "<p style='padding:24px;color:#888'>输入网址并加载后，在这里选择要保存的区域</p>"}
+              srcDoc={pageHtml || `<p style='padding:24px;color:#888'>${t("clip.empty")}</p>`}
               sandbox="allow-same-origin"
               onLoad={onFrameLoad}
             />
           </div>
 
           <div className="clip-preview">
-            <div className="clip-hint">生成的 Markdown 预览</div>
+            <div className="clip-hint">{t("clip.previewTitle")}</div>
             <pre className="clip-md-preview">
               {selected.size
                 ? buildNote().slice(0, 4000)
-                : "（选择内容后在此预览）"}
+                : t("clip.previewEmpty")}
             </pre>
           </div>
         </div>
@@ -307,7 +309,7 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
         <div className="ie-footer">
           <span className="about-text">
             {title ? `《${title}》` : ""}
-            {dragging ? " · 框选中…" : ""}
+            {dragging ? ` · ${t("clip.dragging")}` : ""}
           </span>
           <div className="ie-footer-actions">
             <button
@@ -320,7 +322,7 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
                   .forEach((el) => el.classList.remove("mint-clip-select"));
               }}
             >
-              清空选择
+              {t("clip.clear")}
             </button>
             <button
               type="button"
@@ -336,7 +338,7 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
                 setSelected(map);
               }}
             >
-              全选
+              {t("clip.selectAll")}
             </button>
             <button
               type="button"
@@ -344,11 +346,11 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
               disabled={!selected.size}
               onClick={() => {
                 onInsert(buildNote());
-                showToast(`已插入 ${selected.size} 块内容`);
+                showToast(t("toast.clipInserted", { count: selected.size }));
                 onClose();
               }}
             >
-              插入到文档（{selected.size}）
+              {t("clip.insert", { count: selected.size })}
             </button>
           </div>
         </div>

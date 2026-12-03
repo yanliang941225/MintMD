@@ -1,4 +1,5 @@
 import TurndownService from "turndown";
+import { t } from "../i18n";
 
 /** Convert a fragment of HTML (from a clipped webpage region) into Markdown. */
 export function htmlToMarkdown(html: string): string {
@@ -64,7 +65,7 @@ export function clipToNote(opts: {
   parts.push(opts.markdown.trim());
   if (opts.includeSource !== false && opts.url) {
     parts.push("");
-    parts.push(`> 来源：[${opts.url}](${opts.url})`);
+    parts.push(`> ${t("clip.source", { url: opts.url })}`);
   }
   return parts.join("\n").replace(/\n{3,}/g, "\n\n") + "\n";
 }

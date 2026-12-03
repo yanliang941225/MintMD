@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useI18n } from "../i18n";
 import { useUi } from "../stores/ui";
 import { getLiveEditor } from "../editor/bridge";
 import { editorToMarkdown } from "../editor/MintEditor";
@@ -6,6 +7,7 @@ import { preprocessMarkdown } from "../editor/markdown-io";
 import { Icon } from "../ui/Icon";
 
 export function FindReplace() {
+  const { t } = useI18n();
   const open = useUi((s) => s.findOpen);
   const setOpen = useUi((s) => s.setFindOpen);
   const query = useUi((s) => s.findQuery);
@@ -41,7 +43,7 @@ export function FindReplace() {
     // Replace in markdown source for fidelity
     const md = editorToMarkdown(ed).replace(re, replace);
     ed.commands.setContent(preprocessMarkdown(md), true);
-    showToast("已全部替换");
+    showToast(t("toast.replaced"));
     void html;
   };
 
@@ -50,24 +52,24 @@ export function FindReplace() {
       <input
         ref={inputRef}
         className="find-input"
-        placeholder="查找"
+        placeholder={t("find.find")}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Escape") setOpen(false);
         }}
       />
-      <span className="find-count">{query ? `${hits} 处` : ""}</span>
+      <span className="find-count">{query ? t("find.matches", { count: hits }) : ""}</span>
       <input
         className="find-input"
-        placeholder="替换为"
+        placeholder={t("find.replace")}
         value={replace}
         onChange={(e) => setReplace(e.target.value)}
       />
       <button type="button" className="ghost-btn" onClick={doReplaceAll}>
-        全部替换
+        {t("find.replaceAll")}
       </button>
-      <button type="button" className="icon-btn" title="关闭查找" aria-label="关闭" onClick={() => setOpen(false)}>
+      <button type="button" className="icon-btn" title={t("find.close")} aria-label={t("common.close")} onClick={() => setOpen(false)}>
         <Icon name="close" size={15} />
       </button>
     </div>

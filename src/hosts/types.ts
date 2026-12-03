@@ -1,5 +1,7 @@
 /** Image storage backends — local folder or a remote image host / OSS. */
 
+import type { MessageKey } from "../i18n";
+
 export type HostKind = "local" | "s3" | "smms" | "lsky";
 
 export interface UploadResult {
@@ -18,19 +20,19 @@ export interface UploadInput {
 /** Per-provider config shape (values only — secrets go to the keychain). */
 export interface HostConfigField {
   key: string;
-  label: string;
+  label: MessageKey;
   type: "text" | "password" | "number" | "url" | "checkbox";
   placeholder?: string;
-  help?: string;
+  help?: MessageKey;
   /** Stored in the OS keychain instead of the JSON config. */
   secret?: boolean;
 }
 
 export interface ImageHostProvider {
   id: HostKind;
-  name: string;
+  name: MessageKey;
   /** Short description shown in settings. */
-  description: string;
+  description: MessageKey;
   fields: HostConfigField[];
   /**
    * Upload and return a public URL.

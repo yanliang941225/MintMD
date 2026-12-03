@@ -29,16 +29,28 @@ import {
 } from "./panels/ImageEditor";
 import { WebClipper } from "./panels/WebClipper";
 import { Icon } from "./ui/Icon";
+import {
+  I18nProvider,
+  detectLocale,
+  setGlobalLocale,
+  useI18n,
+  type LocaleId,
+} from "./i18n";
+import type { MessageKey } from "./i18n";
 import type { ViewMode } from "./types";
 import { useShortcuts } from "./app/use-shortcuts";
 
-const MODE_LABEL: Record<ViewMode, string> = {
-  write: "写作",
-  source: "源码",
-  split: "分栏",
+const MODE_LABEL: Record<ViewMode, MessageKey> = {
+  write: "mode.write",
+  source: "mode.source",
+  split: "mode.split",
 };
 
-export default function App() {
+function AppInner() {
+  const { t: tr } = useI18n();
+  const k = (key: MessageKey, vars?: Record<string, string | number>) =>
+    tr(key, vars);
+
   const initSettings = useSettings((s) => s.init);
   const settings = useSettings((s) => s.settings);
   const resolvedTheme = useSettings((s) => s.resolvedTheme);
@@ -169,7 +181,7 @@ export default function App() {
     } else {
       sourceRef.current?.insert(`![image](${stored.ref})`);
     }
-    ui.showToast(`图片已保存 → ${stored.ref}`);
+    ui.showToast(k("toast.imageSaved", { ref: stored.ref }));
   }, [viewMode, ui]);
 
   // Keyboard shortcuts — data-driven registry (editable in Settings)
@@ -218,7 +230,7 @@ export default function App() {
       return;
     }
     const ok = await ws.saveFile(file.id);
-    ui.showToast(ok ? "已保存" : "保存失败");
+    ui.showToast(ok ? k("toast.saved") : k("toast.saveFailed"));
   };
 
   const handleSaveAs = async () => {
@@ -230,18 +242,18 @@ export default function App() {
       a.href = URL.createObjectURL(blob);
       a.download = file.name || "untitled.md";
       a.click();
-      ui.showToast("已下载");
+      ui.showToast(k("toast.saved"));
       return;
     }
     const { save } = await import("@tauri-apps/plugin-dialog");
     const path = await save({
-      title: "另存为",
+      title: k("menu.saveAs"),
       defaultPath: file.name || "untitled.md",
       filters: [{ name: "Markdown", extensions: ["md", "markdown"] }],
     });
     if (!path) return;
     const ok = await ws.saveFileAs(file.id, path);
-    ui.showToast(ok ? "已保存" : "保存失败");
+    ui.showToast(ok ? k("toast.saved") : k("toast.saveFailed"));
   };
 
   const handleOpen = async () => {
@@ -249,7 +261,7 @@ export default function App() {
     const { open } = await import("@tauri-apps/plugin-dialog");
     const path = await open({
       multiple: false,
-      title: "打开文件",
+      title: k("menu.open"),
       filters: [{ name: "Markdown", extensions: ["md", "markdown", "txt"] }],
     });
     if (typeof path === "string") await ws.openPath(path);
@@ -268,9 +280,9 @@ export default function App() {
         md,
         file.name.replace(/\.(md|markdown)$/i, "") || "document",
       );
-      ui.showToast(`已导出 ${format.toUpperCase()}`);
+      ui.showToast(k("toast.exported", { format: format.toUpperCase() }));
     } catch (e) {
-      ui.showToast(`导出失败：${e}`);
+      ui.showToast(k("toast.exportFailed", { error: String(e) }));
     } finally {
       setExporting(false);
     }
@@ -304,20 +316,20 @@ export default function App() {
 
         <nav className="menu-bar">
           <button type="button" className="menu-btn" onClick={() => ws.openNew()}>
-            新建
+            {k("menu.new")}
           </button>
           <button type="button" className="menu-btn" onClick={() => void handleOpen()}>
-            打开
+            {k("menu.open")}
           </button>
           <button type="button" className="menu-btn" onClick={() => void handleSave()}>
-            保存
+            {k("menu.save")}
           </button>
           <button type="button" className="menu-btn" onClick={() => setClipOpen(true)}>
-            网页剪藏
+            {k("menu.webClip")}
           </button>
           <div className="menu-dropdown">
             <button type="button" className="menu-btn">
-              导出 ▾
+              {k("menu.export")} ▾
             </button>
             <div className="menu-dropdown-content">
               <button type="button" onClick={() => void handleExport("md")}>
@@ -366,8 +378,8 @@ export default function App() {
           <button
             type="button"
             className={`icon-btn${toolbarVisible ? " is-on" : ""}`}
-            title={toolbarVisible ? "隐藏工具栏 ⌘⇧T" : "显示工具栏 ⌘⇧T"}
-            aria-label="切换工具栏"
+            title={toolbarVisible ? k("action.toolbarHide", { shortcut: "⌘⇧T" }) : k("action.toolbarShow", { shortcut: "⌘⇧T" })}
+            aria-label={k("action.toolbarShow")}
             onClick={() =>
               useSettings
                 .getState()
@@ -379,8 +391,8 @@ export default function App() {
           <button
             type="button"
             className={`icon-btn${settings.focusMode ? " is-on" : ""}`}
-            title="专注模式 F8（其余段落变淡）"
-            aria-label="专注模式"
+            title={k("action.focusOn", { shortcut: "F8" })}
+            aria-label={k("act.viewFocus")}
             onClick={() =>
               useSettings
                 .getState()
@@ -392,8 +404,8 @@ export default function App() {
           <button
             type="button"
             className={`icon-btn${settings.typewriterMode ? " is-on" : ""}`}
-            title="打字机模式 F9（当前行居中）"
-            aria-label="打字机模式"
+            title={k("action.typewriter", { shortcut: "F9" })}
+            aria-label={k("act.viewTypewriter")}
             onClick={() =>
               useSettings
                 .getState()
@@ -408,8 +420,8 @@ export default function App() {
           <button
             type="button"
             className="icon-btn"
-            title="查找 ⌘F"
-            aria-label="查找"
+            title={k("action.find", { shortcut: "⌘F" })}
+            aria-label={k("act.editFind")}
             onClick={() => ui.setFindOpen(true)}
           >
             <Icon name="search" size={16} />
@@ -417,8 +429,8 @@ export default function App() {
           <button
             type="button"
             className="ai-cta-btn"
-            title="AI 助手 ⌘J"
-            aria-label="AI 助手"
+            title={k("action.ai", { shortcut: "⌘J" })}
+            aria-label={k("act.viewAi")}
             onClick={() => ui.toggleAi()}
           >
             <Icon name="ai" size={15} /> AI
@@ -426,8 +438,8 @@ export default function App() {
           <button
             type="button"
             className="icon-btn"
-            title={resolvedTheme === "dark" ? "切换到浅色主题" : "切换到深色主题"}
-            aria-label="切换主题"
+            title={resolvedTheme === "dark" ? k("action.themeToLight") : k("action.themeToDark")}
+            aria-label={k("settings.theme")}
             onClick={toggleTheme}
           >
             <Icon name={resolvedTheme === "dark" ? "sun" : "moon"} size={16} />
@@ -435,8 +447,8 @@ export default function App() {
           <button
             type="button"
             className="icon-btn"
-            title="设置"
-            aria-label="设置"
+            title={k("action.settings")}
+            aria-label={k("action.settings")}
             onClick={() => ui.setSettingsOpen(true)}
           >
             <Icon name="settings" size={16} />
@@ -453,20 +465,20 @@ export default function App() {
                 className={`sidebar-tab${leftTab === "files" ? " is-active" : ""}`}
                 onClick={() => setLeftTab("files")}
               >
-                文件
+                {k("files.title")}
               </button>
               <button
                 type="button"
                 className={`sidebar-tab${leftTab === "outline" ? " is-active" : ""}`}
                 onClick={() => setLeftTab("outline")}
               >
-                大纲
+                {k("outline.title")}
               </button>
               <button
                 type="button"
                 className="icon-btn"
-                title="隐藏侧栏 ⌘\"
-                aria-label="隐藏侧栏"
+                title={k("action.hideSidebar", { shortcut: "⌘\\" })}
+                aria-label={k("action.hideSidebar", { shortcut: "" })}
                 onClick={() => ui.setLeftPanel("hidden")}
               >
                 <Icon name="chevronLeft" size={16} />
@@ -484,7 +496,7 @@ export default function App() {
               onInsertImage={() => void handleInsertImage()}
               onAiGenerate={() => {
                 ui.toggleAi();
-                ui.showToast("告诉 AI 你想要什么图，它会直接插入文档");
+                ui.showToast(k("toast.diagramGenHint"));
               }}
             />
           )}
@@ -493,7 +505,7 @@ export default function App() {
           {viewMode === "split" ? (
             <div className="split-pane">
               <div className="split-col split-source">
-                <div className="split-label">源码</div>
+                <div className="split-label">{k("mode.source")}</div>
                 <div className="editor-surface">
                   {active ? (
                     <SourceEditor
@@ -505,13 +517,13 @@ export default function App() {
                       onScrollRatio={handleSourceScroll}
                     />
                   ) : (
-                    <div className="app-hint">没有打开的文档</div>
+                    <div className="app-hint">{k("status.noDoc")}</div>
                   )}
                 </div>
               </div>
               <div className="split-divider" />
               <div className="split-col split-preview">
-                <div className="split-label">预览</div>
+                <div className="split-label">{k("mode.split")}</div>
                 <div
                   className="editor-surface preview-surface"
                   ref={previewScrollRef}
@@ -523,7 +535,7 @@ export default function App() {
                       editable={false}
                     />
                   ) : (
-                    <div className="app-hint">没有打开的文档</div>
+                    <div className="app-hint">{k("status.noDoc")}</div>
                   )}
                 </div>
               </div>
@@ -539,7 +551,7 @@ export default function App() {
                   fontFamily={settings.fontFamily}
                 />
               ) : (
-                <div className="app-hint">没有打开的文档</div>
+                <div className="app-hint">{k("status.noDoc")}</div>
               )}
             </div>
           ) : (
@@ -551,7 +563,7 @@ export default function App() {
                   onChange={(md) => onContentChange(active.id, md)}
                 />
               ) : (
-                <div className="app-hint">没有打开的文档</div>
+                <div className="app-hint">{k("status.noDoc")}</div>
               )}
             </div>
           )}
@@ -559,16 +571,16 @@ export default function App() {
           <footer className="status-bar">
             <span>{active?.name ?? "—"}</span>
             <span>
-              {ui.wordCount} 词 · {ui.charCount} 字
+              {k("status.words", { words: ui.wordCount, chars: ui.charCount })}
             </span>
-            <span>{MODE_LABEL[viewMode]}</span>
+            <span>{k(MODE_LABEL[viewMode])}</span>
             <button
               type="button"
               className={`status-toggle${settings.autoSave ? " is-on" : ""}`}
               title={
                 settings.autoSave
-                  ? "自动保存已开启（点击关闭，改动会提示保存）"
-                  : "自动保存已关闭（点击开启）"
+                  ? k("status.autoSaveOnHint")
+                  : k("status.autoSaveOffHint")
               }
               onClick={() =>
                 useSettings
@@ -576,9 +588,9 @@ export default function App() {
                   .setSetting("autoSave", !settings.autoSave)
               }
             >
-              {settings.autoSave ? "自动保存:开" : "自动保存:关"}
+              {settings.autoSave ? k("status.autoSaveOn") : k("status.autoSaveOff")}
             </button>
-            {exporting && <span>导出中…</span>}
+            {exporting && <span>{k("status.exporting")}</span>}
           </footer>
         </section>
 
@@ -626,11 +638,31 @@ export default function App() {
                 .run();
             }
           }
-          ui.showToast("图片已保存");
+          ui.showToast(k("toast.imageHostSaved"));
         }}
       />
       <SettingsPage />
       {ui.toast && <div className="toast">{ui.toast}</div>}
     </div>
+  );
+}
+
+export default function App() {
+  const [locale, setLocale] = useState<LocaleId>(() => {
+    const saved = localStorage.getItem("mintmd:locale") as LocaleId | null;
+    return saved === "zh-CN" || saved === "en-US" ? saved : detectLocale();
+  });
+  useEffect(() => {
+    setGlobalLocale(locale);
+    try {
+      localStorage.setItem("mintmd:locale", locale);
+    } catch {
+      /* ignore */
+    }
+  }, [locale]);
+  return (
+    <I18nProvider locale={locale} onLocaleChange={setLocale}>
+      <AppInner />
+    </I18nProvider>
   );
 }

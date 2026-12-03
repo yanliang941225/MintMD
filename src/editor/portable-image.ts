@@ -1,5 +1,6 @@
 import Image from "@tiptap/extension-image";
 import type { Editor } from "@tiptap/core";
+import { t } from "../i18n";
 
 /** Open-image-editor requests emitted by the node view. */
 export interface ImageEditRequest {
@@ -78,8 +79,8 @@ export const PortableImage = Image.extend({
       const chip = document.createElement("button");
       chip.type = "button";
       chip.className = "img-edit-chip";
-      chip.textContent = "编辑";
-      chip.title = "编辑图片（裁剪 / 涂鸦 / 旋转）";
+      chip.textContent = t("common.edit");
+      chip.title = t("imgEditor.chipTitle");
       chip.contentEditable = "false";
       chip.addEventListener("mousedown", (e) => {
         e.preventDefault();

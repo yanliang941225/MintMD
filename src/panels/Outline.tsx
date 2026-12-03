@@ -1,16 +1,18 @@
+import { useI18n } from "../i18n";
 import { useUi } from "../stores/ui";
 import { getLiveEditor } from "../editor/bridge";
 
 export function Outline() {
+  const { t } = useI18n();
   const outline = useUi((s) => s.outline);
   return (
     <div className="panel outline-panel">
       <div className="panel-header">
-        <span className="panel-title">大纲</span>
+        <span className="panel-title">{t("outline.title")}</span>
       </div>
       <div className="panel-body">
         {outline.length === 0 && (
-          <div className="panel-empty">使用标题（H1–H6）生成大纲</div>
+          <div className="panel-empty">{t("outline.empty")}</div>
         )}
         <nav className="outline-list">
           {outline.map((item) => (
@@ -30,7 +32,7 @@ export function Outline() {
               }}
             >
               <span className="outline-level">H{item.level}</span>
-              <span className="outline-text">{item.text || "（空标题）"}</span>
+              <span className="outline-text">{item.text || t("outline.emptyHeading")}</span>
             </button>
           ))}
         </nav>

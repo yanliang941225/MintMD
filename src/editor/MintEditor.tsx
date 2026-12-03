@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Editor, EditorContent, useEditor } from "@tiptap/react";
+import { useI18n } from "../i18n";
 import { createExtensions } from "./extensions";
 import { postprocessMarkdown, preprocessMarkdown } from "./markdown-io";
 import { setLiveEditor } from "./bridge";
@@ -58,6 +59,7 @@ export interface MintEditorProps {
 }
 
 export function MintEditor({ content, onChange, editable = true, onScrollRatio }: MintEditorProps) {
+  const { t } = useI18n();
   const settings = useSettings((s) => s.settings);
   const setCounts = useUi((s) => s.setCounts);
   const setOutline = useUi((s) => s.setOutline);
@@ -75,10 +77,10 @@ export function MintEditor({ content, onChange, editable = true, onScrollRatio }
           const short = filePath.split(/[/\\]/).pop() ?? "image";
           useUi
             .getState()
-            .showToast(isTauri() ? `图片已保存 → ${ref}` : `已插入图片 · ${short}`);
+            .showToast(isTauri() ? t("toast.imageSaved", { ref }) : `${t("toast.imageInserted")} · ${short}`);
         },
         onImageError: (message) => {
-          useUi.getState().showToast(`图片保存失败：${message}`);
+          useUi.getState().showToast(t("toast.imageSaveFailed", { error: message }));
         },
       }),
     ],

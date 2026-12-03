@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useI18n, type MessageKey } from "../i18n";
 import {
   createMatcher,
   displayBinding,
@@ -15,6 +16,7 @@ export function ShortcutsSettings() {
   const settings = useSettings((s) => s.settings);
   const setSetting = useSettings((s) => s.setSetting);
   const showToast = useUi((s) => s.showToast);
+  const { t } = useI18n();
   const [recordingId, setRecordingId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
 
@@ -36,13 +38,16 @@ export function ShortcutsSettings() {
       const hasMod = /Mod|Ctrl|Alt/.test(binding);
       const isFn = /^F\d/.test(binding);
       if (!hasMod && !isFn) {
-        showToast("请带上修饰键（⌘ / Ctrl / Alt）或使用功能键 F1–F12");
+        showToast(t("shortcuts.needModifier"));
         return;
       }
       const conflict = findConflict(binding, recordingId, overrides);
       if (conflict) {
         const ok = window.confirm(
-          `${displayBinding(binding)} 已分配给「${conflict.label}」，要覆盖吗？`,
+          t("shortcuts.conflict", {
+            key: displayBinding(binding),
+            label: t(conflict.label as MessageKey),
+          }),
         );
         if (!ok) return;
         // clear the other action's binding
@@ -52,7 +57,7 @@ export function ShortcutsSettings() {
           [recordingId]: normalizeBinding(binding),
         });
         setRecordingId(null);
-        showToast("快捷键已更新");
+        showToast(t("shortcuts.updated"));
         return;
       }
       setSetting("keymapOverrides", {
@@ -60,11 +65,11 @@ export function ShortcutsSettings() {
         [recordingId]: normalizeBinding(binding),
       });
       setRecordingId(null);
-      showToast("快捷键已更新");
+      showToast(t("toast.keyUpdated"));
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [recordingId, overrides, setSetting, showToast]);
+  }, [recordingId, overrides, setSetting, showToast, t]);
 
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -72,7 +77,7 @@ export function ShortcutsSettings() {
     for (const spec of ACTION_SPECS) {
       if (
         q &&
-        !spec.label.toLowerCase().includes(q) &&
+        !t(spec.label).toLowerCase().includes(q) &&
         !spec.id.toLowerCase().includes(q)
       ) {
         continue;
@@ -82,18 +87,18 @@ export function ShortcutsSettings() {
       map.set(spec.group, list);
     }
     return [...map.entries()];
-  }, [query]);
+  }, [query, t]);
 
   const resetAll = () => {
     setSetting("keymapOverrides", {});
-    showToast("已恢复默认快捷键");
+    showToast(t("toast.keysResetAll"));
   };
 
   const resetOne = (id: string) => {
     const next = { ...overrides };
     delete next[id];
     setSetting("keymapOverrides", next);
-    showToast("已恢复默认");
+    showToast(t("toast.keyReset"));
   };
 
   return (
@@ -101,34 +106,32 @@ export function ShortcutsSettings() {
       <div className="shortcuts-toolbar">
         <input
           className="find-input"
-          placeholder="搜索快捷键…"
+          placeholder={t("shortcuts.search")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
         <button type="button" className="ghost-btn" onClick={resetAll}>
-          恢复全部默认
+          {t("shortcuts.resetAll")}
         </button>
       </div>
 
       {recordingId && (
-        <div className="record-banner">
-          请按下新的组合键…（Esc 取消，Backspace 清除绑定）
-        </div>
+        <div className="record-banner">{t("shortcuts.recordBanner")}</div>
       )}
 
       {groups.map(([group, specs]) => (
         <section key={group} className="settings-section">
-          <h3>{group}</h3>
+          <h3>{t(group as MessageKey)}</h3>
           {specs.map((spec) => {
             const current = matcher.bindingFor(spec.id);
             const changed = spec.id in overrides;
             return (
               <div key={spec.id} className="shortcut-row">
-                <span className="shortcut-label">{spec.label}</span>
+                <span className="shortcut-label">{t(spec.label)}</span>
                 <button
                   type="button"
                   className={`shortcut-key${recordingId === spec.id ? " is-recording" : ""}`}
-                  title="点击修改"
+                  title={t("shortcuts.clickToEdit")}
                   onClick={() => {
                     if (recordingId === spec.id) {
                       setRecordingId(null);
@@ -138,17 +141,17 @@ export function ShortcutsSettings() {
                   }}
                 >
                   {recordingId === spec.id
-                    ? "按下组合键…"
-                    : displayBinding(current) || "未绑定"}
+                    ? t("shortcuts.recording")
+                    : displayBinding(current) || t("shortcuts.unbound")}
                 </button>
                 <button
                   type="button"
                   className="ghost-btn shortcut-reset"
-                  title="恢复默认"
+                  title={t("shortcuts.resetHint")}
                   disabled={!changed}
                   onClick={() => resetOne(spec.id)}
                 >
-                  重置
+                  {t("shortcuts.resetOne")}
                 </button>
               </div>
             );
@@ -156,9 +159,7 @@ export function ShortcutsSettings() {
         </section>
       ))}
 
-      <p className="about-text">
-        提示：点击右侧按键框后按下新组合即可改键；Backspace 可清除绑定。
-      </p>
+      <p className="about-text">{t("shortcuts.tip")}</p>
     </div>
   );
 }

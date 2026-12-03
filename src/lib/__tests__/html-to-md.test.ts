@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, beforeEach } from "vitest";
 import { clipToNote, htmlToMarkdown } from "../html-to-md";
+import { setGlobalLocale } from "../../i18n";
 
 describe("html → markdown", () => {
   it("converts headings and paragraphs", () => {
@@ -31,6 +32,8 @@ describe("html → markdown", () => {
 });
 
 describe("clipToNote", () => {
+  beforeEach(() => setGlobalLocale("zh-CN"));
+
   it("adds title and source attribution", () => {
     const note = clipToNote({
       title: "文章标题",

@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { useI18n } from "../i18n";
 import {
   insertBlock,
   prefixLines,
@@ -49,6 +50,7 @@ function applyPatch(
 
 export const SourceEditor = forwardRef<SourceEditorHandle, SourceEditorProps>(
   function SourceEditor({ value, onChange, fontSize, fontFamily, onScrollRatio }, ref) {
+    const { t } = useI18n();
     const elRef = useRef<HTMLTextAreaElement>(null);
     const history = useRef<Snapshot[]>([]);
     const future = useRef<Snapshot[]>([]);
@@ -231,7 +233,7 @@ export const SourceEditor = forwardRef<SourceEditorHandle, SourceEditorProps>(
           }
         }}
         style={{ fontSize, fontFamily }}
-        placeholder="# 从 Markdown 源码开始…"
+        placeholder={`# ${t("placeholder.source")}`}
       />
     );
   },

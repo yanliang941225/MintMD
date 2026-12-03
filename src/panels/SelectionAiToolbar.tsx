@@ -1,22 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { completeOnce } from "../ai/client";
+import { useI18n, type MessageKey } from "../i18n";
 import { useSettings } from "../stores/settings";
 import { useUi } from "../stores/ui";
 import { getLiveEditor } from "../editor/bridge";
 import { SelectionAiAction } from "../types";
 
-const LABELS: { id: SelectionAiAction; label: string; prompt: (s: string) => string }[] = [
-  { id: "rewrite", label: "改写", prompt: (s) => `请改写以下文本，保持原意，使表达更流畅自然：\n\n${s}` },
-  { id: "polish", label: "润色", prompt: (s) => `请润色以下文本，提升文采与节奏，但不要改变事实：\n\n${s}` },
-  { id: "expand", label: "扩写", prompt: (s) => `请扩写以下文本，补充细节与论据，保持风格一致：\n\n${s}` },
-  { id: "condense", label: "缩写", prompt: (s) => `请压缩以下文本，保留核心信息，删除冗余：\n\n${s}` },
-  { id: "translate-en", label: "译英", prompt: (s) => `请将以下文本翻译为英文，保持 Markdown 格式：\n\n${s}` },
-  { id: "translate-zh", label: "译中", prompt: (s) => `请将以下文本翻译为中文，保持 Markdown 格式：\n\n${s}` },
-  { id: "explain", label: "解释", prompt: (s) => `请用通俗的语言解释以下文本的含义：\n\n${s}` },
-  { id: "grammar", label: "纠错", prompt: (s) => `请修正以下文本的语法和错别字，只输出修正后的文本：\n\n${s}` },
+const LABELS: { id: SelectionAiAction; label: MessageKey; prompt: (s: string) => string }[] = [
+  { id: "rewrite", label: "selAI.rewrite", prompt: (s) => `请改写以下文本，保持原意，使表达更流畅自然：\n\n${s}` },
+  { id: "polish", label: "selAI.polish", prompt: (s) => `请润色以下文本，提升文采与节奏，但不要改变事实：\n\n${s}` },
+  { id: "expand", label: "selAI.expand", prompt: (s) => `请扩写以下文本，补充细节与论据，保持风格一致：\n\n${s}` },
+  { id: "condense", label: "selAI.condense", prompt: (s) => `请压缩以下文本，保留核心信息，删除冗余：\n\n${s}` },
+  { id: "translate-en", label: "selAI.translateEn", prompt: (s) => `请将以下文本翻译为英文，保持 Markdown 格式：\n\n${s}` },
+  { id: "translate-zh", label: "selAI.translateZh", prompt: (s) => `请将以下文本翻译为中文，保持 Markdown 格式：\n\n${s}` },
+  { id: "explain", label: "selAI.explain", prompt: (s) => `请用通俗的语言解释以下文本的含义：\n\n${s}` },
+  { id: "grammar", label: "selAI.grammar", prompt: (s) => `请修正以下文本的语法和错别字，只输出修正后的文本：\n\n${s}` },
 ];
 
 export function SelectionAiToolbar() {
+  const { t } = useI18n();
   const [rect, setRect] = useState<{ top: number; left: number } | null>(null);
   const [selectedText, setSelectedText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -65,7 +67,7 @@ export function SelectionAiToolbar() {
       (p) => p.id === useSettings.getState().ai.activeProfileId,
     );
     if (!profile?.apiKey) {
-      showToast("请先在 设置 → AI 模型 配置 API Key");
+      showToast(t("toast.aiNeedKey"));
       return;
     }
     const spec = LABELS.find((l) => l.id === action);
@@ -92,7 +94,7 @@ export function SelectionAiToolbar() {
           .deleteRange({ from: capturedFrom, to: capturedTo })
           .insertContent(full)
           .run();
-        showToast("AI 已替换选区");
+        showToast(t("toast.aiReplace"));
       }
     } catch (e) {
       showToast(String(e));
@@ -111,7 +113,7 @@ export function SelectionAiToolbar() {
         transform: "translateX(-50%)",
       }}
     >
-      {busy && <span className="sel-ai-busy">AI 处理中…</span>}
+      {busy && <span className="sel-ai-busy">{t("selAI.busy")}</span>}
       {!busy &&
         LABELS.map((item) => (
           <button
@@ -120,7 +122,7 @@ export function SelectionAiToolbar() {
             className="sel-ai-btn"
             onClick={() => void run(item.id)}
           >
-            {item.label}
+            {t(item.label)}
           </button>
         ))}
     </div>

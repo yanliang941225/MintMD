@@ -6,6 +6,7 @@ import {
   installBuiltinDiagrams,
   type DiagramTheme,
 } from "../diagrams";
+import { t } from "../i18n";
 import { useUi } from "../stores/ui";
 
 export interface DiagramCodeBlockOptions {
@@ -169,16 +170,16 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
         codeArea.focus();
         clearActions();
         if (isDiagram) {
-          btn("显示图形", "回到图形视图", () => {
+          btn(t("diagram.showFigure"), t("diagram.showFigureHint"), () => {
             commitSource();
             void renderFigure().then(showFigureActions);
             showFigureShell();
           });
         }
-        btn("复制", "复制源码", () => {
+        btn(t("diagram.copy"), t("diagram.copyHint"), () => {
           void navigator.clipboard.writeText(codeArea.value);
         });
-        btn("删除", "删除此块", removeSelf);
+        btn(t("diagram.delete"), t("diagram.deleteHint"), removeSelf);
       };
 
       const showFigureShell = () => {
@@ -190,20 +191,20 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
       const showFigureActions = () => {
         clearActions();
         if (isDiagram) {
-          btn("AI 修改", "让 AI 修改此图（改样式、加节点、换类型）", () => {
+          btn(t("diagram.aiEdit"), t("diagram.aiEditHint"), () => {
             useUi.getState().setDiagramAiContext({
               language: lang,
               source: codeArea.value,
             });
           });
-          btn("编辑源码", "编辑图的源码", () => {
+          btn(t("diagram.editSource"), t("diagram.editSourceHint"), () => {
             showEdit();
           });
-          btn("复制", "复制源码", () => {
+          btn(t("diagram.copy"), t("diagram.copyHint"), () => {
             void navigator.clipboard.writeText(codeArea.value);
           });
         }
-        btn("删除", "删除此块", removeSelf);
+        btn(t("diagram.delete"), t("diagram.deleteHint"), removeSelf);
       };
 
       const commitSource = () => {
@@ -241,7 +242,7 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
       // Language badge click → quick switch among diagram types
       if (isDiagram) {
         langBadge.style.cursor = "pointer";
-        langBadge.title = "点击更换图形类型";
+        langBadge.title = t("diagram.langSwitchHint");
         langBadge.addEventListener("click", () => {
           const kinds = [
             ["mermaid", "mermaid"],
@@ -252,7 +253,7 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
             ["plantuml", "plantuml"],
           ] as const;
           const labels = kinds.map(([l]) => l).join(" / ");
-          const next = window.prompt(`切换图形语言（${labels}）`, lang);
+          const next = window.prompt(t("prompt.diagramLang", { langs: labels }), lang);
           if (!next) return;
           const pos = getPos();
           if (typeof pos === "number") {

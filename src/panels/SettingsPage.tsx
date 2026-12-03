@@ -1,4 +1,11 @@
 import { useMemo, useState } from "react";
+import {
+  detectLocale,
+  LOCALES,
+  useI18n,
+  type LocaleId,
+  type MessageKey,
+} from "../i18n";
 import { useSettings } from "../stores/settings";
 import { useUi } from "../stores/ui";
 import {
@@ -8,7 +15,7 @@ import {
   type PermissionMode,
 } from "../types";
 import { ShortcutsSettings } from "./ShortcutsSettings";
-import { protocolLabel, testProfile } from "../ai/providers";
+import { testProfile } from "../ai/providers";
 import { clearSessionGrants } from "../ai/permissions";
 import { maskKey } from "../lib/secrets";
 import { HOST_PROVIDERS, getHostProvider } from "../hosts/registry";
@@ -25,15 +32,15 @@ type CategoryId =
   | "images"
   | "about";
 
-const CATEGORIES: { id: CategoryId; label: string }[] = [
-  { id: "general", label: "通用" },
-  { id: "appearance", label: "外观" },
-  { id: "editor", label: "编辑器" },
-  { id: "shortcuts", label: "快捷键" },
-  { id: "models", label: "AI 模型" },
-  { id: "permissions", label: "AI 权限" },
-  { id: "images", label: "图片存储" },
-  { id: "about", label: "关于" },
+const CATEGORIES: { id: CategoryId; label: MessageKey }[] = [
+  { id: "general", label: "settings.general" },
+  { id: "appearance", label: "settings.appearance" },
+  { id: "editor", label: "settings.editor" },
+  { id: "shortcuts", label: "settings.shortcuts" },
+  { id: "models", label: "settings.models" },
+  { id: "permissions", label: "settings.permissions" },
+  { id: "images", label: "settings.images" },
+  { id: "about", label: "settings.about" },
 ];
 
 function Field(props: {
@@ -73,6 +80,7 @@ function ModelEditor({
   onSaveKey: (value: string) => void;
   onClearKey: () => void;
 }) {
+  const { t } = useI18n();
   const [keyDraft, setKeyDraft] = useState("");
   return (
     <div className="model-card">
@@ -81,7 +89,7 @@ function ModelEditor({
           className="model-name"
           value={profile.name}
           onChange={(e) => onChange({ name: e.target.value })}
-          placeholder="配置名称"
+          placeholder={t("models.profileName")}
         />
         <select
           value={profile.protocol}
@@ -96,33 +104,35 @@ function ModelEditor({
             });
           }}
         >
-          <option value="openai">{protocolLabel("openai")}</option>
-          <option value="anthropic">{protocolLabel("anthropic")}</option>
+          <option value="openai">{t("models.openai")}</option>
+          <option value="anthropic">{t("models.anthropic")}</option>
         </select>
         <button type="button" className="ghost-btn" onClick={onTest}>
-          测试连接
+          {t("models.testConn")}
         </button>
         <button type="button" className="ghost-btn" onClick={onRemove}>
-          删除
+          {t("models.remove")}
         </button>
       </div>
       <div className="model-card-grid">
-        <Field label="Base URL">
+        <Field label={t("models.baseUrl")}>
           <input
             value={profile.baseUrl}
             onChange={(e) => onChange({ baseUrl: e.target.value })}
             placeholder="https://api.openai.com/v1"
           />
         </Field>
-        <Field label="API Key（存系统钥匙串，不落盘明文）">
+        <Field label={t("models.apiKey")}>
           <div className="key-row">
             {profile.hasKey ? (
               <>
-                <span className="key-mask" title="完整 Key 不会显示">
-                  已保存 {maskKey(profile.apiKey || "••••")}
+                <span className="key-mask" title={t("models.apiKeyHidden")}>
+                  {t("models.apiKeySaved", {
+                    mask: maskKey(profile.apiKey || "••••"),
+                  })}
                 </span>
                 <button type="button" className="ghost-btn" onClick={onClearKey}>
-                  清除
+                  {t("models.clearKey")}
                 </button>
               </>
             ) : (
@@ -131,7 +141,7 @@ function ModelEditor({
                   type="password"
                   value={keyDraft}
                   onChange={(e) => setKeyDraft(e.target.value)}
-                  placeholder="sk-… / sk-ant-…"
+                  placeholder={t("models.apiKeyPlaceholder")}
                   autoComplete="off"
                 />
                 <button
@@ -143,20 +153,20 @@ function ModelEditor({
                     setKeyDraft("");
                   }}
                 >
-                  保存 Key
+                  {t("models.saveKey")}
                 </button>
               </>
             )}
           </div>
         </Field>
-        <Field label="模型 ID">
+        <Field label={t("models.modelId")}>
           <input
             value={profile.model}
             onChange={(e) => onChange({ model: e.target.value })}
             placeholder="gpt-4o / claude-sonnet-4-…"
           />
         </Field>
-        <Field label={`Temperature ${profile.temperature}`}>
+        <Field label={t("models.temperature", { value: profile.temperature })}>
           <input
             type="range"
             min={0}
@@ -166,14 +176,14 @@ function ModelEditor({
             onChange={(e) => onChange({ temperature: Number(e.target.value) })}
           />
         </Field>
-        <Field label="Max Tokens">
+        <Field label={t("models.maxTokens")}>
           <input
             type="number"
             value={profile.maxTokens}
             onChange={(e) => onChange({ maxTokens: Number(e.target.value) })}
           />
         </Field>
-        <Field label="支持视觉（多模态）" checkbox>
+        <Field label={t("models.vision")} checkbox>
           <input
             type="checkbox"
             checked={profile.supportsVision}
@@ -186,6 +196,7 @@ function ModelEditor({
 }
 
 function ModelsSection() {
+  const { t } = useI18n();
   const ai = useSettings((s) => s.ai);
   const setAi = useSettings((s) => s.setAi);
   const setProfileKey = useSettings((s) => s.setProfileKey);
@@ -202,14 +213,18 @@ function ModelsSection() {
   return (
     <>
       <div className="field">
-        <span>当前使用</span>
+        <span>{t("models.current")}</span>
         <select
           value={ai.activeProfileId}
           onChange={(e) => setAi({ activeProfileId: e.target.value })}
         >
           {ai.profiles.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.name}（{protocolLabel(p.protocol)} · {p.model || "未填模型"}）
+              {p.name}（
+              {p.protocol === "anthropic"
+                ? t("models.anthropic")
+                : t("models.openai")}{" "}
+              · {p.model || t("models.notSet")}）
             </option>
           ))}
         </select>
@@ -222,7 +237,7 @@ function ModelsSection() {
           onChange={(patch) => updateProfile(p.id, patch)}
           onRemove={() => {
             if (ai.profiles.length <= 1) {
-              showToast("至少保留一个模型配置");
+              showToast(t("toast.keepOneProfile"));
               return;
             }
             setAi({
@@ -236,19 +251,27 @@ function ModelsSection() {
           onTest={() => {
             setBusyId(p.id);
             void testProfile(p)
-              .then((r) => showToast(`连接成功：${r.slice(0, 40)}`))
-              .catch((e) => showToast(`连接失败：${e}`))
+              .then((r) =>
+                showToast(t("toast.testConnOk", { text: r.slice(0, 40) })),
+              )
+              .catch((e) =>
+                showToast(t("toast.testConnFail", { error: String(e) })),
+              )
               .finally(() => setBusyId(null));
           }}
           onSaveKey={(v) => {
-            void setProfileKey(p.id, v).then(() => showToast("API Key 已存入系统钥匙串"));
+            void setProfileKey(p.id, v).then(() =>
+              showToast(t("toast.keySavedKeychain")),
+            );
           }}
           onClearKey={() => {
-            void clearProfileKey(p.id).then(() => showToast("API Key 已清除"));
+            void clearProfileKey(p.id).then(() =>
+              showToast(t("toast.keyCleared")),
+            );
           }}
         />
       ))}
-      {busyId && <p className="about-text">正在测试连接…</p>}
+      {busyId && <p className="about-text">{t("toast.testing")}</p>}
 
       <button
         type="button"
@@ -262,7 +285,7 @@ function ModelsSection() {
               {
               ...template,
               id,
-              name: `模型 ${ai.profiles.length + 1}`,
+              name: t("models.defaultName", { n: ai.profiles.length + 1 }),
               apiKey: "",
               hasKey: false,
               apiKeyLast4: "",
@@ -271,7 +294,7 @@ function ModelsSection() {
           });
         }}
       >
-        + 添加模型配置
+        {t("models.add")}
       </button>
 
       <label className="field checkbox" style={{ marginTop: 16 }}>
@@ -280,7 +303,7 @@ function ModelsSection() {
           checked={ai.agentMode}
           onChange={(e) => setAi({ agentMode: e.target.checked })}
         />
-        <span>启用 Agent 模式（允许 AI 使用工具：改文档 / 读写文件 / 执行命令）</span>
+        <span>{t("models.agentMode")}</span>
       </label>
     </>
   );
@@ -294,15 +317,16 @@ function PermissionSelect(props: {
   onChange: (v: PermissionMode) => void;
   hint?: string;
 }) {
+  const { t } = useI18n();
   return (
     <Field label={props.label}>
       <select
         value={props.value}
         onChange={(e) => props.onChange(e.target.value as PermissionMode)}
       >
-        <option value="allow">始终允许</option>
-        <option value="ask">询问我</option>
-        <option value="deny">禁止</option>
+        <option value="allow">{t("perm.allow")}</option>
+        <option value="ask">{t("perm.ask")}</option>
+        <option value="deny">{t("perm.deny")}</option>
       </select>
       {props.hint ? <small className="field-hint">{props.hint}</small> : null}
     </Field>
@@ -310,6 +334,7 @@ function PermissionSelect(props: {
 }
 
 function PermissionsSection() {
+  const { t } = useI18n();
   const ai = useSettings((s) => s.ai);
   const setAi = useSettings((s) => s.setAi);
   const showToast = useUi((s) => s.showToast);
@@ -321,35 +346,34 @@ function PermissionsSection() {
   return (
     <>
       <p className="about-text">
-        Agent 使用工具前按下列规则检查：<b>始终允许</b> 直接执行 ·{" "}
-        <b>询问我</b> 弹窗确认 · <b>禁止</b> 直接拒绝。会话中的「总是允许」会覆盖
-        「询问我」。
+        {t("perm.intro")} {t("perm.introAllow")} {t("perm.introAsk")}{" "}
+        {t("perm.introDeny")}
       </p>
       <PermissionSelect
-        label="修改当前文档"
+        label={t("perm.editDocument")}
         value={perms.editDocument}
         onChange={(v) => patch({ editDocument: v })}
-        hint="AI 编辑正在打开的 Markdown"
+        hint={t("perm.editDocumentHint")}
       />
       <PermissionSelect
-        label="读取 / 列出文件"
+        label={t("perm.readFiles")}
         value={perms.readFiles}
         onChange={(v) => patch({ readFiles: v })}
       />
       <PermissionSelect
-        label="写入 / 创建文件"
+        label={t("perm.writeFiles")}
         value={perms.writeFiles}
         onChange={(v) => patch({ writeFiles: v })}
-        hint="白名单路径可自动放行"
+        hint={t("perm.writeFilesHint")}
       />
       <PermissionSelect
-        label="执行命令"
+        label={t("perm.runCommand")}
         value={perms.runCommand}
         onChange={(v) => patch({ runCommand: v })}
-        hint="高风险，默认建议「询问我」"
+        hint={t("perm.runCommandHint")}
       />
 
-      <Field label="命令白名单（每行一条正则）">
+      <Field label={t("perm.commandAllowlist")}>
         <textarea
           rows={4}
           value={perms.commandAllowlist.join("\n")}
@@ -359,7 +383,7 @@ function PermissionsSection() {
           placeholder="^ls\b&#10;^cat\b"
         />
       </Field>
-      <Field label="路径白名单（glob，每行一条）">
+      <Field label={t("perm.pathAllowlist")}>
         <textarea
           rows={3}
           value={perms.pathAllowlist.join("\n")}
@@ -375,10 +399,10 @@ function PermissionsSection() {
         className="ghost-btn"
         onClick={() => {
           clearSessionGrants();
-          showToast("已清除本次会话的「总是允许」");
+          showToast(t("toast.sessionGrantsCleared"));
         }}
       >
-        清除本会话「总是允许」
+        {t("perm.clearSession")}
       </button>
     </>
   );
@@ -387,6 +411,7 @@ function PermissionsSection() {
 /* ========================= Image hosts ========================= */
 
 function ImageHostSection() {
+  const { t } = useI18n();
   const ai = useSettings((s) => s.ai);
   const setAi = useSettings((s) => s.setAi);
   const showToast = useUi((s) => s.showToast);
@@ -407,11 +432,9 @@ function ImageHostSection() {
 
   return (
     <>
-      <p className="about-text">
-        粘贴 / 拖拽 / 工具栏插入的图片会按下方选择的通道保存。本地目录最稳，图床便于分享。
-      </p>
+      <p className="about-text">{t("imgHost.intro")}</p>
 
-      <Field label="存储通道">
+      <Field label={t("imgHost.channel")}>
         <select
           value={activeId}
           onChange={(e) =>
@@ -420,11 +443,13 @@ function ImageHostSection() {
         >
           {HOST_PROVIDERS.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.name}
+              {t(p.name)}
             </option>
           ))}
         </select>
-        <small className="field-hint">{provider?.description}</small>
+        <small className="field-hint">
+          {provider ? t(provider.description) : null}
+        </small>
       </Field>
 
       {provider && provider.fields.length > 0 && (
@@ -436,7 +461,11 @@ function ImageHostSection() {
                 ? ""
                 : (cfg[f.key] ?? (f.type === "checkbox" ? false : ""));
               return (
-                <Field key={f.key} label={f.label} checkbox={f.type === "checkbox"}>
+                <Field
+                  key={f.key}
+                  label={t(f.label)}
+                  checkbox={f.type === "checkbox"}
+                >
                   {f.type === "checkbox" ? (
                     <input
                       type="checkbox"
@@ -447,7 +476,7 @@ function ImageHostSection() {
                     <div className="key-row">
                       <input
                         type="password"
-                        placeholder={f.placeholder || "保存后仅显示尾号"}
+                        placeholder={f.placeholder || t("imgHost.secretPlaceholder")}
                         value={secretDraft[f.key] ?? ""}
                         autoComplete="off"
                         onChange={(e) =>
@@ -463,11 +492,11 @@ function ImageHostSection() {
                             if (!v) return;
                             await saveHostSecrets(activeId, { [f.key]: v });
                             setSecretDraft({ ...secretDraft, [f.key]: "" });
-                            showToast("已存入系统钥匙串");
+                            showToast(t("toast.hostSecretSaved"));
                           })();
                         }}
                       >
-                        保存
+                        {t("imgHost.save")}
                       </button>
                       <button
                         type="button"
@@ -475,11 +504,11 @@ function ImageHostSection() {
                         onClick={() => {
                           void (async () => {
                             await saveHostSecrets(activeId, { [f.key]: "" });
-                            showToast("已清除");
+                            showToast(t("toast.hostSecretCleared"));
                           })();
                         }}
                       >
-                        清除
+                        {t("imgHost.clear")}
                       </button>
                     </div>
                   ) : (
@@ -497,7 +526,9 @@ function ImageHostSection() {
                       }
                     />
                   )}
-                  {f.help ? <small className="field-hint">{f.help}</small> : null}
+                  {f.help ? (
+                    <small className="field-hint">{t(f.help)}</small>
+                  ) : null}
                 </Field>
               );
             })}
@@ -527,14 +558,14 @@ function ImageHostSection() {
                       cfg,
                       secrets,
                     );
-                    showToast("测试上传成功（16 字节占位图）");
+                    showToast(t("toast.testUploadOk"));
                   } catch (e) {
-                    showToast(`测试上传失败：${e}`);
+                    showToast(t("toast.testUploadFail", { error: String(e) }));
                   }
                 })();
               }}
             >
-              测试上传
+              {t("imgHost.testUpload")}
             </button>
           )}
         </div>
@@ -549,6 +580,7 @@ export function SettingsPage() {
   const open = useUi((s) => s.settingsOpen);
   const setOpen = useUi((s) => s.setSettingsOpen);
   const { settings, setSetting, resolvedTheme, setTheme } = useSettings();
+  const { t, locale, setLocale } = useI18n();
   const [cat, setCat] = useState<CategoryId>("general");
 
   const body = useMemo(() => {
@@ -556,39 +588,62 @@ export function SettingsPage() {
       case "general":
         return (
           <>
-            <Field label="自动保存" checkbox>
+            <Field label={t("settings.autoSave")} checkbox>
               <input
                 type="checkbox"
                 checked={settings.autoSave}
                 onChange={(e) => setSetting("autoSave", e.target.checked)}
               />
             </Field>
-            <Field label="拼写检查" checkbox>
+            <Field label={t("settings.spellcheck")} checkbox>
               <input
                 type="checkbox"
                 checked={settings.spellcheck}
                 onChange={(e) => setSetting("spellcheck", e.target.checked)}
               />
             </Field>
-            <Field label="启动时恢复上次视图模式" checkbox>
+            <Field label={t("settings.restoreView")} checkbox>
               <input type="checkbox" checked readOnly />
+            </Field>
+            <Field label={t("settings.language")}>
+              <select
+                value={locale}
+                onChange={(e) =>
+                  setLocale(
+                    e.target.value === "system"
+                      ? detectLocale()
+                      : (e.target.value as LocaleId),
+                  )
+                }
+              >
+                <option value="system">{t("settings.languageSystem")}</option>
+                {LOCALES.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.label}
+                  </option>
+                ))}
+              </select>
             </Field>
           </>
         );
       case "appearance":
         return (
           <>
-            <Field label="主题">
+            <Field label={t("settings.theme")}>
               <select
                 value={settings.theme}
                 onChange={(e) => setTheme(e.target.value as never)}
               >
-                <option value="system">跟随系统（当前 {resolvedTheme}）</option>
-                <option value="light">浅色</option>
-                <option value="dark">深色</option>
+                <option value="system">
+                  {t("settings.themeSystem", { mode: resolvedTheme })}
+                </option>
+                <option value="light">{t("settings.themeLight")}</option>
+                <option value="dark">{t("settings.themeDark")}</option>
               </select>
             </Field>
-            <Field label={`正文字号 ${settings.fontSize}px`}>
+            <Field
+              label={t("settings.fontSize", { size: settings.fontSize })}
+            >
               <input
                 type="range"
                 min={14}
@@ -597,7 +652,7 @@ export function SettingsPage() {
                 onChange={(e) => setSetting("fontSize", Number(e.target.value))}
               />
             </Field>
-            <Field label={`行高 ${settings.lineHeight}`}>
+            <Field label={t("settings.lineHeight", { value: settings.lineHeight })}>
               <input
                 type="range"
                 min={1.5}
@@ -607,7 +662,7 @@ export function SettingsPage() {
                 onChange={(e) => setSetting("lineHeight", Number(e.target.value))}
               />
             </Field>
-            <Field label="自定义 CSS">
+            <Field label={t("settings.customCss")}>
               <textarea
                 rows={5}
                 value={settings.customCss}
@@ -620,21 +675,21 @@ export function SettingsPage() {
       case "editor":
         return (
           <>
-            <Field label="专注模式" checkbox>
+            <Field label={t("settings.focusMode")} checkbox>
               <input
                 type="checkbox"
                 checked={settings.focusMode}
                 onChange={(e) => setSetting("focusMode", e.target.checked)}
               />
             </Field>
-            <Field label="打字机模式" checkbox>
+            <Field label={t("settings.typewriterMode")} checkbox>
               <input
                 type="checkbox"
                 checked={settings.typewriterMode}
                 onChange={(e) => setSetting("typewriterMode", e.target.checked)}
               />
             </Field>
-            <Field label="默认显示工具栏" checkbox>
+            <Field label={t("settings.showToolbar")} checkbox>
               <input
                 type="checkbox"
                 checked={settings.toolbarVisible}
@@ -654,13 +709,13 @@ export function SettingsPage() {
       case "about":
         return (
           <p className="about-text">
-            MintMD 0.1.0 — 免费、美观、AI 驱动的 Markdown 编辑器。
+            {t("settings.aboutText")}
             <br />
             Tauri 2 · React · TipTap
           </p>
         );
     }
-  }, [cat, settings, setSetting, resolvedTheme, setTheme]);
+  }, [cat, settings, setSetting, resolvedTheme, setTheme, t, locale, setLocale]);
 
   if (!open) return null;
 
@@ -671,7 +726,7 @@ export function SettingsPage() {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="settings-nav">
-          <div className="settings-nav-title">设置</div>
+          <div className="settings-nav-title">{t("settings.title")}</div>
           {CATEGORIES.map((c) => (
             <button
               key={c.id}
@@ -679,18 +734,18 @@ export function SettingsPage() {
               className={`settings-nav-item${cat === c.id ? " is-active" : ""}`}
               onClick={() => setCat(c.id)}
             >
-              {c.label}
+              {t(c.label)}
             </button>
           ))}
         </div>
         <div className="settings-main">
           <div className="settings-main-head">
-            <h2>{CATEGORIES.find((c) => c.id === cat)?.label}</h2>
+            <h2>{t(CATEGORIES.find((c) => c.id === cat)!.label)}</h2>
             <button
               type="button"
               className="icon-btn"
-              title="关闭设置"
-              aria-label="关闭"
+              title={t("settings.close")}
+              aria-label={t("common.close")}
               onClick={() => setOpen(false)}
             >
               <Icon name="close" size={16} />

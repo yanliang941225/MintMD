@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useI18n } from "../i18n";
 import { Icon } from "../ui/Icon";
 import {
   adjust,
@@ -37,6 +38,7 @@ interface HistoryEntry {
 }
 
 export function ImageEditor({ source, onClose, onSave }: ImageEditorProps) {
+  const { t } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -329,8 +331,8 @@ export function ImageEditor({ source, onClose, onSave }: ImageEditorProps) {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header">
-          <h2>编辑图片</h2>
-          <button type="button" className="icon-btn" title="关闭" aria-label="关闭" onClick={onClose}>
+          <h2>{t("imgEditor.title")}</h2>
+          <button type="button" className="icon-btn" title={t("common.close")} aria-label={t("common.close")} onClick={onClose}>
             <Icon name="close" size={16} />
           </button>
         </div>
@@ -340,49 +342,49 @@ export function ImageEditor({ source, onClose, onSave }: ImageEditorProps) {
             type="button"
             className={`tb-btn${tool === "crop" ? " is-active" : ""}`}
             onClick={() => setTool("crop")}
-            title="裁剪：拖拽框选保留区域"
-            aria-label="裁剪"
+            title={t("imgEditor.cropTip")}
+            aria-label={t("imgEditor.crop")}
           >
             <Icon name="crop" size={16} />
-            <span className="tb-label">裁剪</span>
+            <span className="tb-label">{t("imgEditor.crop")}</span>
           </button>
           <button
             type="button"
             className={`tb-btn${tool === "draw" ? " is-active" : ""}`}
             onClick={() => setTool("draw")}
-            title="涂鸦：自由画笔"
-            aria-label="涂鸦"
+            title={t("imgEditor.drawTip")}
+            aria-label={t("imgEditor.draw")}
           >
             <Icon name="draw" size={16} />
-            <span className="tb-label">涂鸦</span>
+            <span className="tb-label">{t("imgEditor.draw")}</span>
           </button>
           <button
             type="button"
             className={`tb-btn${tool === "erase" ? " is-active" : ""}`}
             onClick={() => setTool("erase")}
-            title="橡皮：擦除涂鸦笔迹"
-            aria-label="橡皮"
+            title={t("imgEditor.eraseTip")}
+            aria-label={t("imgEditor.erase")}
           >
             <Icon name="eraser" size={16} />
-            <span className="tb-label">橡皮</span>
+            <span className="tb-label">{t("imgEditor.erase")}</span>
           </button>
           <span className="tb-sep" />
-          <button type="button" className="tb-btn" onClick={() => doRotate(-1)} title="逆时针旋转 90°" aria-label="逆时针旋转">
+          <button type="button" className="tb-btn" onClick={() => doRotate(-1)} title={t("imgEditor.rotateLeft")} aria-label={t("imgEditor.rotateLeft")}>
             <Icon name="rotateLeft" size={16} />
           </button>
-          <button type="button" className="tb-btn" onClick={() => doRotate(1)} title="顺时针旋转 90°" aria-label="顺时针旋转">
+          <button type="button" className="tb-btn" onClick={() => doRotate(1)} title={t("imgEditor.rotateRight")} aria-label={t("imgEditor.rotateRight")}>
             <Icon name="rotateRight" size={16} />
           </button>
-          <button type="button" className="tb-btn" onClick={() => doFlip("h")} title="水平翻转" aria-label="水平翻转">
+          <button type="button" className="tb-btn" onClick={() => doFlip("h")} title={t("imgEditor.flipH")} aria-label={t("imgEditor.flipH")}>
             <Icon name="flipH" size={16} />
           </button>
-          <button type="button" className="tb-btn" onClick={() => doFlip("v")} title="垂直翻转" aria-label="垂直翻转">
+          <button type="button" className="tb-btn" onClick={() => doFlip("v")} title={t("imgEditor.flipV")} aria-label={t("imgEditor.flipV")}>
             <Icon name="flipV" size={16} />
           </button>
           <span className="tb-sep" />
           {tool === "crop" && (
             <button type="button" className="primary-btn ie-apply" onClick={applyCrop}>
-              应用裁剪
+              {t("imgEditor.applyCrop")}
             </button>
           )}
           {(tool === "draw" || tool === "erase") && (
@@ -392,11 +394,11 @@ export function ImageEditor({ source, onClose, onSave }: ImageEditorProps) {
                   type="color"
                   value={color}
                   onChange={(e) => setColor(e.target.value)}
-                  title="画笔颜色"
+                  title={t("imgEditor.color")}
                 />
               )}
               <label className="ie-slider">
-                粗细
+                {t("imgEditor.brushSize")}
                 <input
                   type="range"
                   min={2}
@@ -409,7 +411,7 @@ export function ImageEditor({ source, onClose, onSave }: ImageEditorProps) {
           )}
           <div className="ie-spacer" />
           <label className="ie-slider">
-            亮度
+            {t("imgEditor.brightness")}
             <input
               type="range"
               min={-1}
@@ -424,7 +426,7 @@ export function ImageEditor({ source, onClose, onSave }: ImageEditorProps) {
             />
           </label>
           <label className="ie-slider">
-            对比度
+            {t("imgEditor.contrast")}
             <input
               type="range"
               min={-1}
@@ -436,15 +438,15 @@ export function ImageEditor({ source, onClose, onSave }: ImageEditorProps) {
             />
           </label>
           <span className="tb-sep" />
-          <button type="button" className="tb-btn" onClick={undo} disabled={history.current.length <= 1} title="撤销 ⌘Z" aria-label="撤销">
+          <button type="button" className="tb-btn" onClick={undo} disabled={history.current.length <= 1} title={t("imgEditor.undo", { shortcut: "⌘Z" })} aria-label={t("imgEditor.undo", { shortcut: "" }).trim()}>
             <Icon name="undo" size={16} />
           </button>
-          <button type="button" className="tb-btn" onClick={redo} disabled={future.current.length === 0} title="重做 ⌘⇧Z" aria-label="重做">
+          <button type="button" className="tb-btn" onClick={redo} disabled={future.current.length === 0} title={t("imgEditor.redo", { shortcut: "⌘⇧Z" })} aria-label={t("imgEditor.redo", { shortcut: "" }).trim()}>
             <Icon name="redo" size={16} />
           </button>
-          <button type="button" className="tb-btn" onClick={reset} title="撤销全部编辑，回到原图" aria-label="恢复原图">
+          <button type="button" className="tb-btn" onClick={reset} title={t("imgEditor.resetHint")} aria-label={t("imgEditor.reset")}>
             <Icon name="refresh" size={16} />
-            <span className="tb-label">恢复原图</span>
+            <span className="tb-label">{t("imgEditor.reset")}</span>
           </button>
         </div>
 
@@ -467,16 +469,16 @@ export function ImageEditor({ source, onClose, onSave }: ImageEditorProps) {
         <div className="ie-footer">
           <span className="about-text">
             {tool === "crop"
-              ? "拖拽选择裁剪区域，然后点「应用裁剪」"
+              ? t("imgEditor.hintCrop")
               : tool === "draw"
-                ? "在图片上拖拽涂鸦"
+                ? t("imgEditor.hintDraw")
                 : tool === "erase"
-                  ? "拖拽擦除涂鸦笔迹"
-                  : "选择左侧工具开始编辑"}
+                  ? t("imgEditor.hintErase")
+                  : t("imgEditor.hintIdle")}
           </span>
           <div className="ie-footer-actions">
             <button type="button" className="ghost-btn" onClick={onClose}>
-              取消
+              {t("imgEditor.cancel")}
             </button>
             <button
               type="button"
@@ -484,7 +486,7 @@ export function ImageEditor({ source, onClose, onSave }: ImageEditorProps) {
               disabled={saving}
               onClick={() => void save()}
             >
-              {saving ? "保存中…" : "保存"}
+              {saving ? t("imgEditor.saving") : t("imgEditor.save")}
             </button>
           </div>
         </div>

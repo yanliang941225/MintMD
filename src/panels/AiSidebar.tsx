@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useI18n } from "../i18n";
 import { useSettings } from "../stores/settings";
 import { useWorkspace } from "../stores/workspace";
 import { useUi } from "../stores/ui";
@@ -26,6 +27,7 @@ export interface PermissionPrompt {
 }
 
 export function AiSidebar() {
+  const { t } = useI18n();
   const open = useUi((s) => s.aiOpen);
   const showToast = useUi((s) => s.showToast);
   const { messages, addMessage, updateMessage, clear } = useAiChat();
@@ -120,7 +122,7 @@ export function AiSidebar() {
     const text = input.trim();
     if ((!text && attachments.length === 0) || busy) return;
     if (!profile?.apiKey) {
-      showToast("请先在 设置 → AI 模型 配置 API Key");
+      showToast(t("toast.aiNeedKey"));
       return;
     }
     const userMsg: ChatMessage = {
@@ -233,7 +235,7 @@ export function AiSidebar() {
             className="ai-model-select"
             value={ai.activeProfileId}
             onChange={(e) => setAi({ activeProfileId: e.target.value })}
-            title="切换模型"
+            title={t("ai.switchModel")}
           >
             {ai.profiles.map((p) => (
               <option key={p.id} value={p.id}>
@@ -244,13 +246,13 @@ export function AiSidebar() {
           <button
             type="button"
             className={`icon-btn${ai.agentMode ? " is-on" : ""}`}
-            title={ai.agentMode ? "Agent 模式：开（可改文档/执行命令）" : "Agent 模式：关（仅聊天）"}
-            aria-label="切换 Agent 模式"
+            title={ai.agentMode ? t("ai.agentModeOn") : t("ai.agentModeOff")}
+            aria-label={t("ai.toggleAgent")}
             onClick={() => setAi({ agentMode: !ai.agentMode })}
           >
             <Icon name="target" size={15} />
           </button>
-          <button type="button" className="icon-btn" title="清空对话" aria-label="清空对话" onClick={clear}>
+          <button type="button" className="icon-btn" title={t("ai.clear")} aria-label={t("ai.clear")} onClick={clear}>
             <Icon name="trash" size={15} />
           </button>
         </div>
@@ -259,16 +261,16 @@ export function AiSidebar() {
       <div className="ai-messages" ref={listRef}>
         {messages.length === 0 && (
           <div className="ai-empty">
-            <p className="ai-empty-title">AI 已就绪</p>
+            <p className="ai-empty-title">{t("ai.emptyTitle")}</p>
             <p className="ai-empty-sub">
-              直接说话就能改文档、画专业图形、执行命令
+              {t("ai.emptySub")}
             </p>
             <div className="ai-suggests">
               {[
-                "把当前文档缩成三条要点",
-                "画一个用户登录的时序图",
-                "用柱状图展示季度销量",
-                "把第二节改写得更正式",
+                t("ai.suggest.summary"),
+                t("ai.suggest.diagram"),
+                t("ai.suggest.chart"),
+                t("ai.suggest.rewrite"),
               ].map((s) => (
                 <button
                   key={s}
@@ -285,7 +287,7 @@ export function AiSidebar() {
         {messages.map((m) => (
           <div key={m.id} className={`ai-msg ai-msg-${m.role}`}>
             <div className="ai-msg-role">
-              {m.role === "user" ? "你" : profile?.name ?? "AI"}
+              {m.role === "user" ? t("ai.roleYou") : profile?.name ?? "AI"}
             </div>
             <div className="ai-msg-body">
               {m.images?.map((img) => (
@@ -297,31 +299,31 @@ export function AiSidebar() {
                 />
               ))}
               {m.content && <pre className="ai-msg-text">{m.content}</pre>}
-              {m.toolCalls?.map((t) => (
+              {m.toolCalls?.map((tc) => (
                 <div
-                  key={t.id}
-                  className={`tool-card is-${t.status}`}
-                  title={t.error || t.result || ""}
+                  key={tc.id}
+                  className={`tool-card is-${tc.status}`}
+                  title={tc.error || tc.result || ""}
                 >
-                  <span className="tool-card-name">{t.name}</span>
+                  <span className="tool-card-name">{tc.name}</span>
                   <span className="tool-card-status">
-                    {t.status === "awaiting-permission"
-                      ? "等待授权"
-                      : t.status === "running"
-                        ? "执行中…"
-                        : t.status === "done"
-                          ? "完成"
-                          : t.status === "error"
-                            ? "失败"
-                            : t.status === "denied"
-                              ? "已拒绝"
-                              : "…"}
+                    {tc.status === "awaiting-permission"
+                      ? t("ai.toolWaiting")
+                      : tc.status === "running"
+                        ? t("ai.toolRunning")
+                        : tc.status === "done"
+                          ? t("ai.toolDone")
+                          : tc.status === "error"
+                            ? t("ai.toolFailed")
+                            : tc.status === "denied"
+                              ? t("ai.toolDenied")
+                              : t("ai.toolPending")}
                   </span>
                   <code className="tool-card-args">
-                    {JSON.stringify(t.args).slice(0, 80)}
+                    {JSON.stringify(tc.args).slice(0, 80)}
                   </code>
-                  {t.result && (
-                    <pre className="tool-card-result">{t.result.slice(0, 220)}</pre>
+                  {tc.result && (
+                    <pre className="tool-card-result">{tc.result.slice(0, 220)}</pre>
                   )}
                 </div>
               ))}
@@ -333,7 +335,7 @@ export function AiSidebar() {
 
       {pendingPerm && (
         <div className="perm-prompt">
-          <div className="perm-title">授权请求</div>
+          <div className="perm-title">{t("ai.permTitle")}</div>
           <div className="perm-label">{pendingPerm.label}</div>
           <div className="perm-actions">
             <button
@@ -344,7 +346,7 @@ export function AiSidebar() {
                 setPendingPerm(null);
               }}
             >
-              允许一次
+              {t("ai.permOnce")}
             </button>
             <button
               type="button"
@@ -354,7 +356,7 @@ export function AiSidebar() {
                 setPendingPerm(null);
               }}
             >
-              总是允许
+              {t("ai.permAlways")}
             </button>
             <button
               type="button"
@@ -364,7 +366,7 @@ export function AiSidebar() {
                 setPendingPerm(null);
               }}
             >
-              拒绝
+              {t("ai.permDeny")}
             </button>
           </div>
         </div>
@@ -373,7 +375,7 @@ export function AiSidebar() {
       {diagramCtx && (
         <div className="ai-diagram-ctx">
           <div className="ai-diagram-ctx-head">
-            <span>当前图形 · {diagramCtx.language}</span>
+            <span>{t("ai.diagramCtx", { lang: diagramCtx.language })}</span>
             <button
               type="button"
               className="icon-btn"
@@ -385,9 +387,9 @@ export function AiSidebar() {
           <pre className="ai-diagram-ctx-src">{diagramCtx.source.slice(0, 220)}</pre>
           <div className="ai-suggests">
             {[
-              "美化这个图，配色更清晰",
-              "再加两个节点和连线",
-              "换成时序图",
+              t("ai.diagramBeautify"),
+              t("ai.diagramAddNodes"),
+              t("ai.diagramToSequence"),
             ].map((s) => (
               <button
                 key={s}
@@ -426,8 +428,8 @@ export function AiSidebar() {
           rows={3}
           placeholder={
             ai.agentMode
-              ? "让 Agent 帮你写、改、查…（Enter 发送）"
-              : "和 AI 对话…（Enter 发送）"
+              ? t("ai.placeholderAgent")
+              : t("ai.placeholderChat")
           }
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -458,8 +460,8 @@ export function AiSidebar() {
           <button
             type="button"
             className="icon-btn"
-            title="附加图片（支持视觉的模型）"
-            aria-label="附加图片"
+            title={t("ai.attachImage")}
+            aria-label={t("ai.attachImage")}
             onClick={() => fileRef.current?.click()}
           >
             <Icon name="image" size={15} />
@@ -478,7 +480,7 @@ export function AiSidebar() {
             disabled={busy || (!input.trim() && !attachments.length)}
             onClick={() => void send()}
           >
-            {busy ? "…" : "发送"}
+            {busy ? "…" : t("ai.send")}
           </button>
         </div>
       </div>

@@ -2,6 +2,8 @@
  * Minimal AWS SigV4 signer for S3-compatible object PUT.
  * Works with Aliyun OSS, Tencent COS, Qiniu Kodo, Cloudflare R2, MinIO…
  */
+import { t } from "../i18n";
+
 export interface S3Config {
   endpoint: string; // e.g. https://oss-cn-hangzhou.aliyuncs.com
   region: string; // e.g. oss-cn-hangzhou / ap-guangzhou / auto
@@ -148,7 +150,9 @@ export async function s3PutObject(
 
   if (!res.ok) {
     const text = await res.text().catch(() => "");
-    throw new Error(`S3 上传失败 HTTP ${res.status}: ${text.slice(0, 200)}`);
+    throw new Error(
+      t("imgHost.uploadFailed", { status: res.status, body: text.slice(0, 200) }),
+    );
   }
 
   return { url: publicUrlFor(config, key), key };
