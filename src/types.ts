@@ -55,6 +55,10 @@ export interface ModelProfile {
   apiKey: string;
   /** Model id, e.g. "gpt-4o" / "claude-sonnet-4-20250514". */
   model: string;
+  /** Display-only: last 4 chars of the key. The real key lives in the OS keychain. */
+  apiKeyLast4?: string;
+  /** Display-only: whether a key is configured. */
+  hasKey?: boolean;
   temperature: number;
   maxTokens: number;
   /** Vision-capable — enables image attachments. */

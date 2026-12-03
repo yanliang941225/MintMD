@@ -10,6 +10,7 @@ import {
 import { ShortcutsSettings } from "./ShortcutsSettings";
 import { protocolLabel, testProfile } from "../ai/providers";
 import { clearSessionGrants } from "../ai/permissions";
+import { maskKey } from "../lib/secrets";
 import { Icon } from "../ui/Icon";
 
 type CategoryId =
@@ -58,12 +59,17 @@ function ModelEditor({
   onChange,
   onRemove,
   onTest,
+  onSaveKey,
+  onClearKey,
 }: {
   profile: ModelProfile;
   onChange: (patch: Partial<ModelProfile>) => void;
   onRemove: () => void;
   onTest: () => void;
+  onSaveKey: (value: string) => void;
+  onClearKey: () => void;
 }) {
+  const [keyDraft, setKeyDraft] = useState("");
   return (
     <div className="model-card">
       <div className="model-card-head">
@@ -104,13 +110,40 @@ function ModelEditor({
             placeholder="https://api.openai.com/v1"
           />
         </Field>
-        <Field label="API Key">
-          <input
-            type="password"
-            value={profile.apiKey}
-            onChange={(e) => onChange({ apiKey: e.target.value })}
-            placeholder="sk-… / sk-ant-…"
-          />
+        <Field label="API Key（存系统钥匙串，不落盘明文）">
+          <div className="key-row">
+            {profile.hasKey ? (
+              <>
+                <span className="key-mask" title="完整 Key 不会显示">
+                  已保存 {maskKey(profile.apiKey || "••••")}
+                </span>
+                <button type="button" className="ghost-btn" onClick={onClearKey}>
+                  清除
+                </button>
+              </>
+            ) : (
+              <>
+                <input
+                  type="password"
+                  value={keyDraft}
+                  onChange={(e) => setKeyDraft(e.target.value)}
+                  placeholder="sk-… / sk-ant-…"
+                  autoComplete="off"
+                />
+                <button
+                  type="button"
+                  className="ghost-btn"
+                  disabled={!keyDraft.trim()}
+                  onClick={() => {
+                    onSaveKey(keyDraft.trim());
+                    setKeyDraft("");
+                  }}
+                >
+                  保存 Key
+                </button>
+              </>
+            )}
+          </div>
         </Field>
         <Field label="模型 ID">
           <input
@@ -151,6 +184,8 @@ function ModelEditor({
 function ModelsSection() {
   const ai = useSettings((s) => s.ai);
   const setAi = useSettings((s) => s.setAi);
+  const setProfileKey = useSettings((s) => s.setProfileKey);
+  const clearProfileKey = useSettings((s) => s.clearProfileKey);
   const showToast = useUi((s) => s.showToast);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -201,6 +236,12 @@ function ModelsSection() {
               .catch((e) => showToast(`连接失败：${e}`))
               .finally(() => setBusyId(null));
           }}
+          onSaveKey={(v) => {
+            void setProfileKey(p.id, v).then(() => showToast("API Key 已存入系统钥匙串"));
+          }}
+          onClearKey={() => {
+            void clearProfileKey(p.id).then(() => showToast("API Key 已清除"));
+          }}
         />
       ))}
       {busyId && <p className="about-text">正在测试连接…</p>}
@@ -214,7 +255,14 @@ function ModelsSection() {
           setAi({
             profiles: [
               ...ai.profiles,
-              { ...template, id, name: `模型 ${ai.profiles.length + 1}`, apiKey: "" },
+              {
+              ...template,
+              id,
+              name: `模型 ${ai.profiles.length + 1}`,
+              apiKey: "",
+              hasKey: false,
+              apiKeyLast4: "",
+            },
             ],
           });
         }}

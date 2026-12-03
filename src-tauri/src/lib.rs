@@ -95,6 +95,69 @@ fn ping() -> Result<String, String> {
     Ok("pong".to_string())
 }
 
+/* ===================== Secrets (OS keychain) =====================
+ * API keys never live in JSON config — they go to the platform vault:
+ * macOS Keychain / Windows Credential Manager / Linux Secret Service.
+ * `account` is a stable id such as "profile:openai-default".
+ */
+
+#[tauri::command]
+fn secret_set(service: String, account: String, value: String) -> Result<(), String> {
+    let entry = keyring::Entry::new(&service, &account)
+        .map_err(|e| format!("keychain entry: {e}"))?;
+    if value.is_empty() {
+        match entry.delete_credential() {
+            Ok(_) => Ok(()),
+            Err(keyring::Error::NoEntry) => Ok(()),
+            Err(e) => Err(format!("keychain delete: {e}")),
+        }
+    } else {
+        entry
+            .set_password(&value)
+            .map_err(|e| format!("keychain set: {e}"))
+    }
+}
+
+#[tauri::command]
+fn secret_get(service: String, account: String) -> Result<String, String> {
+    let entry = keyring::Entry::new(&service, &account)
+        .map_err(|e| format!("keychain entry: {e}"))?;
+    match entry.get_password() {
+        Ok(v) => Ok(v),
+        Err(keyring::Error::NoEntry) => Ok(String::new()),
+        Err(e) => Err(format!("keychain get: {e}")),
+    }
+}
+
+#[tauri::command]
+fn secret_delete(service: String, account: String) -> Result<(), String> {
+    let entry = keyring::Entry::new(&service, &account)
+        .map_err(|e| format!("keychain entry: {e}"))?;
+    match entry.delete_credential() {
+        Ok(_) => Ok(()),
+        Err(keyring::Error::NoEntry) => Ok(()),
+        Err(e) => Err(format!("keychain delete: {e}")),
+    }
+}
+
+/// Restrict config file permissions to 0600 (best-effort, unix only).
+#[tauri::command]
+fn harden_config_file(path: String) -> Result<(), String> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let meta = std::fs::metadata(&path).map_err(|e| format!("stat: {e}"))?;
+        let mut perms = meta.permissions();
+        perms.set_mode(0o600);
+        std::fs::set_permissions(&path, perms).map_err(|e| format!("chmod: {e}"))?;
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+    }
+    Ok(())
+}
+
 #[derive(serde::Serialize)]
 struct HttpResult {
     status: u16,
@@ -229,6 +292,10 @@ pub fn run() {
             ai_request,
             http_request,
             run_shell_command,
+            secret_set,
+            secret_get,
+            secret_delete,
+            harden_config_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running MintMD");

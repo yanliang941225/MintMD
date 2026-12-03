@@ -7,6 +7,14 @@ import {
   ThemeMode,
 } from "../types";
 import { loadJson, saveJson } from "../lib/persist";
+import {
+  looksLikeSecret,
+  maskKey,
+  secretDelete,
+  secretGet,
+  secretSet,
+} from "../lib/secrets";
+import type { ModelProfile } from "../types";
 
 const SETTINGS_KEY = "settings";
 const AI_KEY = "ai";
@@ -19,6 +27,8 @@ interface SettingsState {
   setSetting: <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => void;
   setTheme: (theme: ThemeMode) => void;
   setAi: (patch: Partial<AiSettings>) => void;
+  setProfileKey: (profileId: string, value: string) => Promise<void>;
+  clearProfileKey: (profileId: string) => Promise<void>;
   resolvedTheme: "light" | "dark";
 }
 
@@ -52,12 +62,37 @@ export const useSettings = create<SettingsState>((set, get) => ({
       ...savedAi,
       profiles: savedAi?.profiles?.length
         ? savedAi.profiles
-        : DEFAULT_AI_SETTINGS.profiles,
+        : DEFAULT_AI_SETTINGS.profiles.map((p) => ({ ...p })),
       permissions: {
         ...DEFAULT_AI_SETTINGS.permissions,
         ...(savedAi?.permissions ?? {}),
       },
     };
+
+    // Hydrate API keys from the OS keychain; migrate any legacy plaintext.
+    for (const profile of ai.profiles) {
+      let key = "";
+      try {
+        key = await secretGet(profile.id);
+      } catch {
+        /* keychain unavailable — leave empty */
+      }
+      // Legacy: older builds stored the key inside the JSON config.
+      const legacy = (profile as unknown as { apiKey?: string }).apiKey;
+      if (!key && looksLikeSecret(legacy)) {
+        key = legacy;
+        try {
+          await secretSet(profile.id, key);
+        } catch {
+          /* keep in-memory only */
+        }
+      }
+      profile.apiKey = key;
+      profile.hasKey = !!key;
+      profile.apiKeyLast4 = key ? maskKey(key).replace(/^…/, "") : "";
+    }
+    // Persist a scrubbed copy immediately so plaintext does not linger on disk.
+    void saveJson(AI_KEY, scrubAiForDisk(ai));
     const resolvedTheme = resolveTheme(settings.theme);
     applyTheme(resolvedTheme);
     document.documentElement.style.setProperty(
@@ -119,6 +154,50 @@ export const useSettings = create<SettingsState>((set, get) => ({
   setAi: (patch) => {
     const ai = { ...get().ai, ...patch };
     set({ ai });
-    void saveJson(AI_KEY, ai);
+    void saveJson(AI_KEY, scrubAiForDisk(ai));
+  },
+
+  /** Write a profile key into the keychain (never into JSON). */
+  setProfileKey: async (profileId: string, value: string) => {
+    await secretSet(profileId, value);
+    const profiles = get().ai.profiles.map((p) =>
+      p.id === profileId
+        ? {
+            ...p,
+            apiKey: value,
+            hasKey: !!value,
+            apiKeyLast4: value ? maskKey(value).replace(/^…/, "") : "",
+          }
+        : p,
+    );
+    const ai = { ...get().ai, profiles };
+    set({ ai });
+    void saveJson(AI_KEY, scrubAiForDisk(ai));
+  },
+
+  clearProfileKey: async (profileId: string) => {
+    await secretDelete(profileId);
+    const profiles = get().ai.profiles.map((p) =>
+      p.id === profileId
+        ? { ...p, apiKey: "", hasKey: false, apiKeyLast4: "" }
+        : p,
+    );
+    const ai = { ...get().ai, profiles };
+    set({ ai });
+    void saveJson(AI_KEY, scrubAiForDisk(ai));
   },
 }));
+
+
+/** Strip secret material so it is safe to write to the JSON config. */
+function scrubAiForDisk(ai: AiSettings): AiSettings {
+  return {
+    ...ai,
+    profiles: ai.profiles.map((p) => {
+      const copy = { ...p } as ModelProfile & { apiKey?: string };
+      // Never persist the raw key — only display metadata.
+      copy.apiKey = "";
+      return copy;
+    }),
+  };
+}
