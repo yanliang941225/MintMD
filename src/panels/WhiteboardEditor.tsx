@@ -87,7 +87,6 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
   const [dirty, setDirty] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(true);
-  const [connectActive, setConnectActive] = useState(false);
   const [classEditorOpen, setClassEditorOpen] = useState(false);
   const [editingClass, setEditingClass] = useState<{
     spec: { name: string; attributes: string[]; methods: string[] };
@@ -96,7 +95,10 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
     y: number;
   } | null>(null);
   const modalRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
   const dropCascade = useRef(0);
+  /** Wired by the connect-layer effect; called on every Excalidraw change. */
+  const syncAnchorsRef = useRef<() => void>(() => {});
   const excalidrawApi = useRef<{
     getSceneElements: () => unknown[];
     getAppState: () => Record<string, unknown>;
@@ -366,26 +368,224 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
     // merge patched shapes back into the result
     return out.map((e) => patched.get((e as E).id) ?? e);
   }, []);
-  /** One-click: switch to the arrow tool so dragging from a shape edge connects. */
-  const activateConnectTool = () => {
-    const api = excalidrawApi.current as unknown as {
-      setAppState?: (s: Record<string, unknown>) => void;
-      setActiveTool?: (t: { type: string }) => void;
-    } | null;
-    setConnectActive((v) => {
-      const next = !v;
-      if (api) {
-        if (typeof api.setActiveTool === "function") {
-          api.setActiveTool({ type: next ? "arrow" : "selection" });
-        } else if (typeof api.setAppState === "function") {
-          api.setAppState({
-            activeTool: { type: next ? "arrow" : "selection" },
-          });
+
+  /**
+   * Drag-from-anchor connect: when exactly one shape is selected we paint
+   * edge-midpoint dots on it — dragging from a dot draws an arrow that
+   * snaps to the nearest shape on release. No separate "connect" tool.
+   */
+  useEffect(() => {
+    const host = canvasRef.current;
+    if (!host) return;
+    const layer = document.createElement("div");
+    layer.className = "wb-connect-layer";
+    document.body.appendChild(layer);
+    let preview: SVGElement | null = null;
+
+    type ShapeEl = {
+      id: string;
+      type: string;
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      isDeleted?: boolean;
+    };
+
+    const toScreen = (sx: number, sy: number) => {
+      const api = excalidrawApi.current as unknown as {
+        getAppState: () => {
+          zoom?: { value: number };
+          scrollX?: number;
+          scrollY?: number;
+        };
+      } | null;
+      const s = api?.getAppState() ?? {};
+      const zoom = s.zoom?.value ?? 1;
+      const rect = host.getBoundingClientRect();
+      return {
+        x: (sx + (s.scrollX ?? 0)) * zoom + rect.left,
+        y: (sy + (s.scrollY ?? 0)) * zoom + rect.top,
+      };
+    };
+    const toScene = (cx: number, cy: number) => {
+      const api = excalidrawApi.current as unknown as {
+        getAppState: () => {
+          zoom?: { value: number };
+          scrollX?: number;
+          scrollY?: number;
+        };
+      } | null;
+      const s = api?.getAppState() ?? {};
+      const zoom = s.zoom?.value ?? 1;
+      const rect = host.getBoundingClientRect();
+      return {
+        x: (cx - rect.left) / zoom - (s.scrollX ?? 0),
+        y: (cy - rect.top) / zoom - (s.scrollY ?? 0),
+      };
+    };
+
+    const nearestShape = (pt: { x: number; y: number }, excludeId: string, all: ShapeEl[]) => {
+      let best: ShapeEl | null = null;
+      let bestD = 90;
+      for (const s of all) {
+        if (s.id === excludeId || s.isDeleted) continue;
+        if (!["rectangle", "ellipse", "diamond"].includes(s.type)) continue;
+        const cx = s.x + s.width / 2;
+        const cy = s.y + s.height / 2;
+        const inside =
+          pt.x >= s.x && pt.x <= s.x + s.width && pt.y >= s.y && pt.y <= s.y + s.height;
+        const d = inside ? 0 : Math.hypot(cx - pt.x, cy - pt.y);
+        if (d < bestD) {
+          bestD = d;
+          best = s;
         }
       }
-      return next;
-    });
-  };
+      return best;
+    };
+
+    const commitArrow = (
+      from: { x: number; y: number },
+      to: { x: number; y: number },
+      fromShapeId: string,
+    ) => {
+      const api = excalidrawApi.current as unknown as {
+        getSceneElements: () => unknown[];
+        updateScene: (s: { elements: unknown[] }) => void;
+      } | null;
+      if (!api) return;
+      const els = api.getSceneElements() as unknown as ShapeEl[];
+      const live = els.filter((e) => !e.isDeleted);
+      const target = nearestShape(to, fromShapeId, live);
+      const arrow = {
+        id: `pal-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        type: "arrow",
+        x: from.x,
+        y: from.y,
+        width: Math.max(Math.abs(to.x - from.x), 1),
+        height: Math.max(Math.abs(to.y - from.y), 1),
+        angle: 0,
+        strokeColor: "#1e1e1e",
+        backgroundColor: "transparent",
+        fillStyle: "solid",
+        strokeWidth: 2,
+        strokeStyle: "solid",
+        roughness: 0,
+        opacity: 100,
+        groupIds: [],
+        roundness: { type: 2 },
+        seed: Math.floor(Math.random() * 2 ** 31),
+        version: 1,
+        versionNonce: Math.floor(Math.random() * 2 ** 31),
+        isDeleted: false,
+        points: [
+          [0, 0],
+          [to.x - from.x, to.y - from.y],
+        ],
+        startArrowhead: null,
+        endArrowhead: "arrow",
+        startBinding: { elementId: fromShapeId, focus: 0, gap: 4 },
+        endBinding: target
+          ? { elementId: target.id, focus: 0, gap: 4 }
+          : null,
+        boundElements: null,
+        updated: Date.now(),
+        link: null,
+        locked: false,
+      };
+      const next = live.map((e) => {
+        if (e.id === fromShapeId || (target && e.id === target.id)) {
+          return {
+            ...e,
+            boundElements: [
+              ...(((e as { boundElements?: unknown[] }).boundElements as unknown[]) ?? []),
+              { id: arrow.id, type: "arrow" },
+            ],
+          };
+        }
+        return e;
+      });
+      api.updateScene({ elements: [...next, arrow] as unknown[] });
+    };
+
+    const syncDots = () => {
+      const api = excalidrawApi.current as unknown as {
+        getSceneElements: () => unknown[];
+        getAppState: () => { selectedElementIds?: Record<string, boolean> };
+      } | null;
+      if (!api) return;
+      const s = api.getAppState();
+      const selected = Object.keys(s.selectedElementIds ?? {}).filter(
+        (k) => s.selectedElementIds?.[k],
+      );
+      layer.innerHTML = "";
+      preview = null;
+      if (selected.length !== 1) return;
+      const els = api.getSceneElements() as unknown as ShapeEl[];
+      const shape = els.find(
+        (e) => e.id === selected[0] && ["rectangle", "ellipse", "diamond"].includes(e.type),
+      );
+      if (!shape) return;
+      const anchors = [
+        { x: shape.x + shape.width / 2, y: shape.y },
+        { x: shape.x + shape.width, y: shape.y + shape.height / 2 },
+        { x: shape.x + shape.width / 2, y: shape.y + shape.height },
+        { x: shape.x, y: shape.y + shape.height / 2 },
+      ];
+      for (const a of anchors) {
+        const p = toScreen(a.x, a.y);
+        const dot = document.createElement("button");
+        dot.type = "button";
+        dot.className = "wb-anchor-dot";
+        dot.style.left = `${p.x}px`;
+        dot.style.top = `${p.y}px`;
+        dot.title = "拖拽连线";
+        dot.addEventListener("pointerdown", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          svg.classList.add("wb-connect-preview");
+          const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+          const start = toScreen(a.x, a.y);
+          line.setAttribute("x1", String(start.x));
+          line.setAttribute("y1", String(start.y));
+          line.setAttribute("x2", String(start.x));
+          line.setAttribute("y2", String(start.y));
+          svg.appendChild(line);
+          layer.appendChild(svg);
+          preview = svg;
+          const move = (mv: PointerEvent) => {
+            line.setAttribute("x2", String(mv.clientX));
+            line.setAttribute("y2", String(mv.clientY));
+          };
+          const up = (uv: PointerEvent) => {
+            window.removeEventListener("pointermove", move);
+            window.removeEventListener("pointerup", up);
+            if (preview) {
+              preview.remove();
+              preview = null;
+            }
+            const end = toScene(uv.clientX, uv.clientY);
+            commitArrow({ x: a.x, y: a.y }, end, shape.id);
+          };
+          window.addEventListener("pointermove", move);
+          window.addEventListener("pointerup", up);
+        });
+        layer.appendChild(dot);
+      }
+    };
+
+    syncDots();
+    syncAnchorsRef.current = syncDots;
+    const onSel = () => syncDots();
+    document.addEventListener("selectionchange", onSel);
+    return () => {
+      syncAnchorsRef.current = () => {};
+      document.removeEventListener("selectionchange", onSel);
+      layer.remove();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [excalidrawApi.current]);
 
   const insertCustomClass = (spec: ClassSpec) => {
     if (editingClass) {
@@ -542,14 +742,8 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
         </div>
 
         <div className={`whiteboard-stage${paletteOpen ? " has-palette" : ""}`}>
-          {paletteOpen && (
-            <ShapePalette
-              onInsert={insertPaletteItem}
-              onConnectTool={activateConnectTool}
-              connectActive={connectActive}
-            />
-          )}
-          <div className="whiteboard-canvas" onDoubleClick={onStageDoubleClick}>
+          {paletteOpen && <ShapePalette onInsert={insertPaletteItem} />}
+          <div className="whiteboard-canvas" ref={canvasRef} onDoubleClick={onStageDoubleClick}>
           <Excalidraw
             initialData={{
               elements: scene.elements as never,
@@ -584,6 +778,8 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
                 files: files as unknown as Record<string, unknown>,
               };
               setDirty(true);
+              // selection moved → repaint the connect-anchor dots
+              syncAnchorsRef.current();
             }}
             UIOptions={{
               canvasActions: { toggleTheme: true },

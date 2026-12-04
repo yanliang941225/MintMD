@@ -9,15 +9,7 @@ import {
 } from "./whiteboard-palette";
 
 /** Left sidebar inside the whiteboard: click a symbol to drop it on canvas. */
-export function ShapePalette({
-  onInsert,
-  onConnectTool,
-  connectActive,
-}: {
-  onInsert: (item: PaletteItem) => void;
-  onConnectTool: () => void;
-  connectActive: boolean;
-}) {
+export function ShapePalette({ onInsert }: { onInsert: (item: PaletteItem) => void }) {
   const { t } = useI18n();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
@@ -34,17 +26,10 @@ export function ShapePalette({
     <aside className="shape-palette">
       <div className="shape-palette-head">
         <Icon name="chart" size={14} />
-        <span>{t("palette.title")}</span>
-        <span className="shape-palette-hint">{t("palette.insertHint")}</span>
-        <button
-          type="button"
-          className={`ghost-btn shape-connect${connectActive ? " is-on" : ""}`}
-          title={t("palette.connectTool")}
-          onClick={onConnectTool}
-        >
-          <Icon name="link" size={13} />
-          {t("palette.connectTool")}
-        </button>
+        <div className="shape-palette-titles">
+          <span className="shape-palette-title">{t("palette.title")}</span>
+          <span className="shape-palette-hint">{t("palette.insertHint")}</span>
+        </div>
       </div>
       <div className="shape-palette-list">
         {PALETTE_GROUPS.map((group) => {
