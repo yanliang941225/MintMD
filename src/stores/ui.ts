@@ -10,6 +10,8 @@ interface UiState {
   viewMode: ViewMode;
   /** History version being compared against the live document (editor-surface diff). */
   compareTarget: { id: string; content: string; label: string } | null;
+  /** One-shot draft for the AI input (e.g. prefill "/diagram " from the toolbar). */
+  aiDraft: string;
   findOpen: boolean;
   findQuery: string;
   replaceQuery: string;
@@ -24,6 +26,9 @@ interface UiState {
   setSettingsOpen: (open: boolean) => void;
   setViewMode: (mode: ViewMode) => void;
   setCompareTarget: (t: UiState["compareTarget"]) => void;
+  /** Open the AI panel and prefill its input once. */
+  setAiDraft: (text: string) => void;
+  clearAiDraft: () => void;
   setFindOpen: (open: boolean) => void;
   setFindQuery: (q: string) => void;
   setReplaceQuery: (q: string) => void;
@@ -39,6 +44,7 @@ export const useUi = create<UiState>((set) => ({
   settingsOpen: false,
   viewMode: "write",
   compareTarget: null,
+  aiDraft: "",
   findOpen: false,
   findQuery: "",
   replaceQuery: "",
@@ -53,6 +59,8 @@ export const useUi = create<UiState>((set) => ({
   setSettingsOpen: (open) => set({ settingsOpen: open }),
   setViewMode: (mode) => set({ viewMode: mode }),
   setCompareTarget: (t) => set({ compareTarget: t }),
+  setAiDraft: (text) => set({ aiDraft: text, aiOpen: true }),
+  clearAiDraft: () => set({ aiDraft: "" }),
   setFindOpen: (open) => set({ findOpen: open }),
   setFindQuery: (q) => set({ findQuery: q }),
   setReplaceQuery: (q) => set({ replaceQuery: q }),

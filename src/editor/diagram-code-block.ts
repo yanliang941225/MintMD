@@ -51,6 +51,16 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
           "data-language": attrs.language ?? "text",
         }),
       },
+      /** Optional figure height in px (charts). */
+      height: {
+        default: 0,
+        parseHTML: (el: HTMLElement) =>
+          Number(el.getAttribute("data-height") || 0) || 0,
+        renderHTML: (attrs: Record<string, unknown>) => {
+          const h = Number(attrs.height ?? 0);
+          return h > 0 ? { "data-height": String(h) } : {};
+        },
+      },
     };
   },
 
@@ -119,11 +129,54 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
 
       const figure = document.createElement("div");
       figure.className = "diagram-figure";
+      // ECharts canvases need a real box; SVG diagrams size themselves.
+      const isChart = /^(echarts|wavedrom)/i.test(lang);
+      if (isChart) figure.classList.add("is-chart");
+
+      // Drag grip to resize charts (persisted on the node's height attr)
+      const grip = document.createElement("div");
+      grip.className = "diagram-resize-grip";
+      grip.title = t("diagram.resizeHint");
+      let resizeFrom = 0;
+      let heightFrom = 0;
+      grip.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        grip.setPointerCapture(e.pointerId);
+        resizeFrom = e.clientY;
+        heightFrom = figure.getBoundingClientRect().height;
+        figure.classList.add("is-resizing");
+      });
+      grip.addEventListener("pointermove", (e) => {
+        if (!resizeFrom) return;
+        const next = Math.max(120, Math.round(heightFrom + (e.clientY - resizeFrom)));
+        figure.style.height = `${next}px`;
+      });
+      grip.addEventListener("pointerup", (e) => {
+        if (!resizeFrom) return;
+        resizeFrom = 0;
+        figure.classList.remove("is-resizing");
+        try {
+          grip.releasePointerCapture(e.pointerId);
+        } catch {
+          /* ignore */
+        }
+        const h = Math.round(figure.getBoundingClientRect().height);
+        const pos = getPos();
+        if (typeof pos === "number" && h > 0) {
+          view.dispatch(
+            view.state.tr.setNodeMarkup(pos, undefined, {
+              ...node.attrs,
+              height: h,
+            }),
+          );
+        }
+      });
 
       const errorBox = document.createElement("div");
       errorBox.className = "diagram-error";
 
-      let mode: "figure" | "edit" = isDiagram ? "figure" : "edit";
+      let mode: "figure" | "edit" | "data" = isDiagram ? "figure" : "edit";
       let dispose: (() => void) | null = null;
       let cancelled = false;
 
@@ -166,7 +219,9 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
         dispose?.();
         dispose = null;
         figure.style.display = "none";
+        grip.style.display = "none";
         errorBox.style.display = "none";
+        dataPanel.style.display = "none";
         codeArea.style.display = "";
         codeArea.focus();
         clearActions();
@@ -186,7 +241,10 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
       const showFigureShell = () => {
         mode = "figure";
         codeArea.style.display = "none";
+        dataPanel.style.display = "none";
         figure.style.display = "";
+        // The resize grip only makes sense under a rendered figure
+        grip.style.display = isChart ? "" : "none";
       };
 
       const showFigureActions = () => {
@@ -199,6 +257,7 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
             });
           });
           const isBoard = /^(excalidraw|draw|whiteboard)$/i.test(lang);
+          const isEcharts = /^echarts/i.test(lang);
           if (isBoard) {
             btn(t("whiteboard.edit"), t("whiteboard.editHint"), () => {
               const pos = getPos();
@@ -210,6 +269,11 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
               });
             });
           } else {
+            if (isEcharts) {
+              btn(t("diagram.editData"), t("diagram.editDataHint"), () => {
+                showDataEditor();
+              });
+            }
             btn(t("diagram.editSource"), t("diagram.editSourceHint"), () => {
               showEdit();
             });
@@ -219,6 +283,152 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
           });
         }
         btn(t("diagram.delete"), t("diagram.deleteHint"), removeSelf);
+      };
+
+      /** Form editor for charts — reads simple spec or full JSON. */
+      const dataPanel = document.createElement("div");
+      dataPanel.className = "diagram-data-panel";
+
+      /** Best-effort: pull title / type / categories / values out of JSON. */
+      const fromJson = (src: string) => {
+        try {
+          const opt = JSON.parse(src) as {
+            title?: { text?: string };
+            series?: {
+              type?: string;
+              name?: string;
+              data?: (number | { name?: string; value?: number })[];
+            }[];
+            xAxis?: { data?: string[] };
+          };
+          const s = opt.series?.[0];
+          const type = /pie/.test(s?.type ?? "")
+            ? "pie"
+            : /line/.test(s?.type ?? "")
+              ? "line"
+              : "bar";
+          const title = opt.title?.text ?? "";
+          const x = opt.xAxis?.data ?? [];
+          if (type === "pie") {
+            const pie = (s?.data ?? []) as { name?: string; value?: number }[];
+            return {
+              title,
+              type: type as "pie",
+              x,
+              pie: pie.map((p) => ({ name: p.name ?? "", value: p.value ?? 0 })),
+              series: [] as { name: string; data: number[] }[],
+            };
+          }
+          const raw = (s?.data ?? []) as number[];
+          return {
+            title,
+            type: type as "bar" | "line",
+            x,
+            pie: [] as { name: string; value: number }[],
+            series: [{ name: s?.name ?? "数值", data: raw }],
+          };
+        } catch {
+          return null;
+        }
+      };
+
+      const showDataEditor = async () => {
+        const { parseSimpleChart, isSimpleChartSpec } = await import(
+          "../diagrams/renderers/echarts"
+        );
+        const src = codeArea.value;
+        const spec = isSimpleChartSpec(src)
+          ? parseSimpleChart(src)
+          : (fromJson(src) ?? {
+              title: "",
+              type: "bar" as const,
+              x: [],
+              series: [] as { name: string; data: number[] }[],
+              pie: [] as { name: string; value: number }[],
+            });
+        const yText =
+          spec.type === "pie"
+            ? (spec.pie ?? []).map((p) => `${p.name}=${p.value}`).join(",")
+            : (spec.series[0]?.data ?? []).join(",");
+
+        mode = "data";
+        figure.style.display = "none";
+        grip.style.display = "none";
+        errorBox.style.display = "none";
+        codeArea.style.display = "none";
+        dataPanel.style.display = "flex";
+        dataPanel.innerHTML = "";
+        clearActions();
+
+        const field = (label: string, value: string, ph = "") => {
+          const wrap = document.createElement("label");
+          wrap.className = "diagram-data-field";
+          const span = document.createElement("span");
+          span.textContent = label;
+          const input = document.createElement("input");
+          input.value = value;
+          input.placeholder = ph;
+          wrap.append(span, input);
+          dataPanel.appendChild(wrap);
+          return input;
+        };
+        const sel = document.createElement("label");
+        sel.className = "diagram-data-field";
+        sel.innerHTML = `<span>${t("diagram.dataType")}</span>`;
+        const typeSel = document.createElement("select");
+        for (const [v, label] of [
+          ["bar", t("diagram.chartBar")],
+          ["line", t("diagram.chartLine")],
+          ["pie", t("diagram.chartPie")],
+        ] as const) {
+          const o = document.createElement("option");
+          o.value = v;
+          o.textContent = label;
+          typeSel.appendChild(o);
+        }
+        typeSel.value = spec.type;
+        sel.appendChild(typeSel);
+        dataPanel.appendChild(sel);
+
+        const titleIn = field(t("diagram.dataTitle"), spec.title ?? "", t("diagram.dataTitlePh"));
+        const xIn = field(
+          t("diagram.dataCategories"),
+          spec.x.join(","),
+          t("diagram.dataCategoriesPh"),
+        );
+        const yIn = field(
+          t("diagram.dataValues"),
+          yText,
+          spec.type === "pie" ? t("diagram.dataValuesPiePh") : t("diagram.dataValuesPh"),
+        );
+
+        btn(t("diagram.apply"), t("diagram.applyHint"), async () => {
+          const type = typeSel.value;
+          const { parseSimpleChart, isSimpleChartSpec, simpleChartToOption } =
+            await import("../diagrams/renderers/echarts");
+          // The form is a shortcut — it writes full ECharts JSON so the
+          // source stays the real, native option object for power users.
+          const draft = [
+            titleIn.value.trim() ? `title: ${titleIn.value.trim()}` : "",
+            `type: ${type}`,
+            type === "pie"
+              ? `data: ${yIn.value.trim()}`
+              : [`x: ${xIn.value.trim()}`, `y: ${yIn.value.trim()}`].join("\n"),
+          ]
+            .filter(Boolean)
+            .join("\n");
+          const spec = isSimpleChartSpec(draft)
+            ? parseSimpleChart(draft)
+            : parseSimpleChart("type: bar");
+          codeArea.value = JSON.stringify(simpleChartToOption(spec), null, 2);
+          commitSource();
+          showFigureShell();
+          void renderFigure().then(showFigureActions);
+        });
+        btn(t("diagram.showFigure"), t("diagram.showFigureHint"), () => {
+          showFigureShell();
+          void renderFigure().then(showFigureActions);
+        });
       };
 
       const commitSource = () => {
@@ -306,10 +516,17 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
         });
       }
 
-      // Initial layout
+      // Initial layout — prefer the node attr, fall back to a `height:` line
+      // in the source so the size survives markdown export/import.
       codeArea.value = node.textContent;
+      const specHeight = Number(
+        /height[:=]\s*(\d+)/i.exec(node.textContent)?.[1] ?? 0,
+      );
+      const initialHeight =
+        Number((node.attrs as { height?: number }).height ?? 0) || specHeight;
+      if (initialHeight > 0) figure.style.height = `${initialHeight}px`;
       if (isDiagram) {
-        dom.append(bar, figure, errorBox, codeArea);
+        dom.append(bar, figure, grip, errorBox, dataPanel, codeArea);
         showFigureShell();
         showFigureActions();
         void renderFigure();
@@ -320,12 +537,20 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
 
       return {
         dom,
+        // The node view owns all interaction inside its DOM (textarea,
+        // canvas, buttons) — keep those events away from ProseMirror so a
+        // click in a chart never wedges the caret.
+        ignoreMutation: () => true,
         update: (updated) => {
           if (updated.type.name !== "codeBlock") return false;
           const nextLang = (updated.attrs.language as string) || "text";
           const nextText = updated.textContent;
           if (codeArea.value !== nextText && document.activeElement !== codeArea) {
             codeArea.value = nextText;
+          }
+          const nextHeight = Number((updated.attrs as { height?: number }).height ?? 0);
+          if (nextHeight > 0 && figure.style.height !== `${nextHeight}px`) {
+            figure.style.height = `${nextHeight}px`;
           }
           // Diagram ⇄ plain-code switches rebuild the node view.
           const nowDiagram = isDiagramLanguage(nextLang);
@@ -340,13 +565,7 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
           themeObserver.disconnect();
           dispose?.();
         },
-        stopEvent: (event) => {
-          return (
-            mode === "edit" &&
-            (event.target === codeArea ||
-              codeArea.contains(event.target as globalThis.Node))
-          );
-        },
+        stopEvent: (event) => dom.contains(event.target as globalThis.Node),
       };
     };
   },

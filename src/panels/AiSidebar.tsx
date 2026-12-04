@@ -125,6 +125,14 @@ export function AiSidebar() {
   const patchPerms = (patch: Partial<typeof perms>) =>
     setAi({ permissions: { ...perms, ...patch } });
   const [input, setInput] = useState("");
+  // External one-shot drafts (toolbar 「AI 生成图形」 pre-fills /diagram)
+  const aiDraft = useUi((s) => s.aiDraft);
+  const clearAiDraft = useUi((s) => s.clearAiDraft);
+  useEffect(() => {
+    if (!aiDraft) return;
+    setInput(aiDraft);
+    clearAiDraft();
+  }, [aiDraft, clearAiDraft]);
   const [busy, setBusy] = useState(false);
   const [queue, setQueue] = useState<{ id: string; text: string }[]>([]);
   const [pendingPerm, setPendingPerm] = useState<PermissionPrompt | null>(null);

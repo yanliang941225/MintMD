@@ -22,5 +22,10 @@ export function installBuiltinDiagrams(): void {
   registerDiagram(excalidrawRenderer);
 }
 
-export { getDiagramRenderer, isDiagramLanguage, diagramInsertItems } from "./registry";
+export {
+  getDiagramRenderer,
+  isDiagramLanguage,
+  diagramInsertItems,
+  normalizeDiagramLanguage,
+} from "./registry";
 export type { DiagramRenderer, DiagramTheme, DiagramInsertItem } from "./types";

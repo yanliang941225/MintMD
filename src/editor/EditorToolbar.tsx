@@ -598,14 +598,20 @@ export function EditorToolbar({
         <DiagramMenu
           onAiGenerate={onAiGenerate}
           onInsert={(language, template) => {
+            // Leave the caret in a fresh paragraph after the block — the
+            // diagram node view has no contentDOM, so a caret parked inside
+            // it can never be repositioned by clicking.
             editor
               .chain()
               .focus()
-              .insertContent({
-                type: "codeBlock",
-                attrs: { language },
-                content: [{ type: "text", text: template }],
-              })
+              .insertContent([
+                {
+                  type: "codeBlock",
+                  attrs: { language },
+                  content: [{ type: "text", text: template }],
+                },
+                { type: "paragraph" },
+              ])
               .run();
           }}
         />

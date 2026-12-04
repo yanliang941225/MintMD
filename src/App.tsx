@@ -771,7 +771,9 @@ function AppInner() {
               source={sourceRef}
               onInsertImage={() => void handleInsertImage()}
               onAiGenerate={() => {
-                ui.toggleAi();
+                // Prime the AI panel to write a diagram instead of just
+                // toggling the sidebar.
+                useUi.getState().setAiDraft("/diagram ");
                 ui.showToast(k("toast.diagramGenHint"));
               }}
             />

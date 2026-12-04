@@ -415,12 +415,53 @@
 }
 
 .diagram-figure {
-  padding: 16px;
+  padding: 8px 10px;
   min-height: 80px;
-  overflow-x: auto;
+  overflow: auto;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* Charts get a real default box; SVG diagrams keep auto height */
+.diagram-figure.is-chart {
+  min-height: 220px;
+  height: 240px;
+  overflow: hidden;
+  align-items: stretch;
+}
+
+/* Charts fill their box — scope to the chart host only, never ECharts'
+   own overlay/tooltip children (stretching those became a blank mask). */
+.diagram-figure.is-chart > div:first-child,
+.diagram-figure.is-chart > div:first-child > canvas {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.diagram-figure canvas {
+  border-radius: 6px;
+}
+
+.diagram-figure.is-resizing {
+  user-select: none;
+  pointer-events: none;
+}
+
+/* Drag grip along the bottom edge to resize charts */
+.diagram-resize-grip {
+  height: 8px;
+  cursor: ns-resize;
+  background: transparent;
+  border-top: 1px dashed transparent;
+  flex-shrink: 0;
+}
+
+.diagram-resize-grip:hover,
+.diagram-figure.is-resizing + .diagram-resize-grip {
+  background: var(--accent-soft);
+  border-top-color: var(--accent);
 }
 
 .diagram-figure.is-loading {
@@ -429,6 +470,40 @@
 
 .diagram-figure > * {
   max-width: 100%;
+}
+
+/* Chart data form (edit without touching source) */
+.diagram-data-panel {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--fg) 2%, transparent);
+}
+
+.diagram-data-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+
+.diagram-data-field input,
+.diagram-data-field select {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background-color: var(--bg);
+  color: var(--fg);
+  font-size: 12.5px;
+  padding: 6px 9px;
+  outline: none;
+}
+
+.diagram-data-field input:focus,
+.diagram-data-field select:focus {
+  border-color: var(--accent);
 }
 
 .diagram-source {

@@ -15,7 +15,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
     schema: {
       name: "edit_diagram",
       description:
-        "在当前文档中插入或替换一个专业图形/图表（mermaid / echarts-* / dot / markmap / wavedrom / plantuml）。mode=insert 插入新图块；mode=replace 替换当前 AI 上下文中的图。",
+        "在当前文档的光标处插入或替换一个专业图形/图表。language 仅支持：mermaid | echarts-bar | echarts-line | echarts-pie | echarts | dot | markmap | wavedrom | plantuml。mode=insert 插到光标处；mode=replace 替换当前 AI 上下文中的图。画图请务必使用本工具，不要只在聊天里贴代码块。",
       parameters: {
         type: "object",
         properties: {

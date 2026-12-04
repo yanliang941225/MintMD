@@ -47,6 +47,15 @@ describe("AI slash commands", () => {
     expect(cmd.build("这段文字")).toContain("这段文字");
   });
 
+  it("diagram command tells the agent to call edit_diagram with supported langs", () => {
+    const cmd = AI_COMMANDS.find((c) => c.id === "diagram")!;
+    const prompt = cmd.build("一个登录流程");
+    expect(prompt).toContain("edit_diagram");
+    expect(prompt).toContain("mermaid");
+    expect(prompt).toContain("echarts-bar");
+    expect(prompt).toContain("一个登录流程");
+  });
+
   it("every command has unique id and a builder", () => {
     const ids = new Set(AI_COMMANDS.map((c) => c.id));
     expect(ids.size).toBe(AI_COMMANDS.length);

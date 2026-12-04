@@ -4,6 +4,7 @@ import {
   getDiagramRenderer,
   installBuiltinDiagrams,
   isDiagramLanguage,
+  normalizeDiagramLanguage,
 } from "../index";
 
 describe("diagram registry", () => {
@@ -41,5 +42,15 @@ describe("diagram registry", () => {
     }
     expect(items.some((i) => i.id === "mermaid")).toBe(true);
     expect(items.some((i) => i.id === "echarts-bar")).toBe(true);
+  });
+
+  it("clamps unknown languages to a renderable one", () => {
+    installBuiltinDiagrams();
+    expect(normalizeDiagramLanguage("mermaid")).toBe("mermaid");
+    expect(normalizeDiagramLanguage("flowchart")).toBe("mermaid");
+    expect(normalizeDiagramLanguage("barchart")).toBe("echarts-bar");
+    expect(normalizeDiagramLanguage("pptx")).toBe("mermaid");
+    expect(normalizeDiagramLanguage(undefined)).toBe("mermaid");
+    expect(isDiagramLanguage(normalizeDiagramLanguage("whatever"))).toBe(true);
   });
 });

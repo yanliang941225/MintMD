@@ -102,7 +102,14 @@ export const AI_COMMANDS: AiCommand[] = [
     id: "diagram",
     label: "画图",
     hint: "生成专业图形/图表",
-    build: (a) => `请生成适合描述以下内容的专业图形（优先 Mermaid 或 ECharts），并说明选择的图形类型：${a || "（基于当前文档）"}`,
+    build: (a) =>
+      [
+        "请为以下内容生成一张专业图形，并**调用 edit_diagram 工具**写入文档（mode=insert，会插到光标处）。",
+        "language 只能取这些 MintMD 支持的值之一：",
+        "mermaid（流程图/时序图/类图/ER/状态图）· echarts-bar（柱状图）· echarts-line（折线图）· echarts-pie（饼图）· echarts（自定义 ECharts JSON）· dot（关系图）· markmap（思维导图）· plantuml（UML）。",
+        "source 写该图形语言的合法源码；完成后用一句话说明你画了什么。",
+        `内容：${a || "（基于当前文档）"}`,
+      ].join("\n"),
   },
   {
     id: "translate",

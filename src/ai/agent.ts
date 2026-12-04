@@ -176,7 +176,10 @@ async function executeTool(
 ): Promise<string> {
   switch (call.name) {
     case "edit_diagram": {
-      const language = String(call.args.language ?? "mermaid");
+      const { normalizeDiagramLanguage } = await import("../diagrams/registry");
+      const language = normalizeDiagramLanguage(
+        String(call.args.language ?? "mermaid"),
+      );
       const source = String(call.args.source ?? "");
       const mode = String(call.args.mode ?? "insert");
       const block = "\n```" + language + "\n" + source.trim() + "\n```\n";
@@ -185,7 +188,8 @@ async function executeTool(
         if (ok) return `已替换为 ${language} 图形（${source.split("\n").length} 行）`;
         // fall back to insert when the target diagram is gone
       }
-      host.applyDocumentEdit("append", block);
+      // Land at the caret so the figure appears where the user is writing.
+      host.applyDocumentEdit("insert", block);
       return `已插入 ${language} 图形（${source.split("\n").length} 行）`;
     }
     case "edit_document": {
@@ -272,6 +276,10 @@ export function buildSystemPrompt(
     "- 降重改写：同义替换 + 句式重构 + 语序调整，保持原意与专业性。",
     "- 结构建议：缺提纲时先给提纲；章节过长建议拆分；段落之间注意衔接与逻辑递进。",
     "- 引用：需要时提示用户补充引用，格式可用 [n] 或 (作者, 年份)。",
+    "图表能力：",
+    "- 画图/图表一律用 edit_diagram 工具写入文档（mode=insert 插到光标处），不要只在聊天里贴代码块。",
+    "- language 只能是：mermaid | echarts-bar | echarts-line | echarts-pie | echarts | dot | markmap | wavedrom | plantuml。",
+    "- ECharts 用标准 option JSON；Mermaid 用其原生语法。不确定类型时优先 mermaid 流程图。",
     "行为准则：",
     "- 始终操作「当前打开的文档」。用户切换文档后，后续修改目标就是新文档；这很正常，照常执行。",
     "- 优先修改当前文档而不是新建文件；修改前简述意图。",
