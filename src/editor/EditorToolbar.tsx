@@ -411,11 +411,7 @@ export function EditorToolbar({
         ))}
         <Btn
           title={t("edit.paragraph")}
-          active={
-            !editor.isActive("heading") &&
-            !editor.isActive("blockquote") &&
-            !editor.isActive("codeBlock")
-          }
+          active={false}
           onClick={() => editor.chain().focus().setParagraph().run()}
         >
           <span className="tb-heading">¶</span>

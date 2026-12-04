@@ -2610,7 +2610,17 @@ select:focus {
   position: relative;
 }
 
-.icon-btn[title]::after {
+/* tooltip anchors need a positioning context */
+.status-toggle,
+.ghost-btn,
+.seg-btn {
+  position: relative;
+}
+
+.icon-btn[title]::after,
+.status-toggle[title]::after,
+.ghost-btn[title]::after,
+.seg-btn[title]::after {
   content: attr(title);
   position: absolute;
   top: calc(100% + 6px);
@@ -2633,7 +2643,10 @@ select:focus {
   text-overflow: ellipsis;
 }
 
-.icon-btn[title]:hover::after {
+.icon-btn[title]:hover::after,
+.status-toggle[title]:hover::after,
+.ghost-btn[title]:hover::after,
+.seg-btn[title]:hover::after {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
