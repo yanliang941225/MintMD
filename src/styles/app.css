@@ -1423,10 +1423,11 @@
 
 /* toolbar icon buttons: 17px glyph, 28px hit area */
 .editor-toolbar .tb-btn {
-  min-width: 30px;
+  min-width: 28px;
   height: 30px;
-  padding: 0 6px;
-  gap: 4px;
+  padding: 0 5px;
+  gap: 3px;
+  flex-shrink: 0;
 }
 
 .editor-toolbar .tb-btn .icon {
@@ -1443,9 +1444,10 @@
 }
 
 .tb-label {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 650;
   line-height: 1;
+  white-space: nowrap;
 }
 
 /* titlebar icon buttons: 16px glyph */
@@ -2487,4 +2489,58 @@
 .ai-input-actions .ghost-btn[title]::after {
   right: 0;
   left: auto;
+}
+
+/* Titlebar icon+label toggles (consistent with 写作/源码/分栏) */
+.titlebar-actions .icon-btn:has(.tb-label) {
+  width: auto;
+  padding: 0 9px;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.titlebar-actions .tb-label {
+  font-size: 11px;
+  font-weight: 650;
+}
+
+/* Toolbar overflow: secondary tools fold into ⋯ when space is tight */
+.tb-secondary {
+  display: inline-flex;
+}
+
+.tb-overflow-wrap {
+  display: none;
+}
+
+.editor-toolbar.is-compact .tb-secondary {
+  display: none;
+}
+
+.editor-toolbar.is-compact .tb-overflow-wrap {
+  display: inline-flex;
+}
+
+.tb-overflow-menu {
+  left: auto;
+  right: 0;
+  min-width: 130px;
+}
+
+.tb-overflow-item {
+  appearance: none;
+  border: none;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: var(--fg);
+  font-size: 12px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.tb-overflow-item:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
 }

@@ -460,26 +460,28 @@ function AppInner() {
                 .setSetting("toolbarVisible", !toolbarVisible)
             }
           >
-            <Icon name="toolbar" size={16} />
+            <Icon name="toolbar" size={15} />
+            <span className="tb-label">{k("act.viewToolbarShort")}</span>
           </button>
           <button
             type="button"
             className={`icon-btn${settings.focusMode ? " is-on" : ""}`}
             title={k("action.focusOn", { shortcut: "F8" })}
-            aria-label={k("act.viewFocus")}
+            aria-label={k("act.viewFocusShort")}
             onClick={() =>
               useSettings
                 .getState()
                 .setSetting("focusMode", !useSettings.getState().settings.focusMode)
             }
           >
-            <Icon name="focus" size={16} />
+            <Icon name="focus" size={15} />
+            <span className="tb-label">{k("act.viewFocusShort")}</span>
           </button>
           <button
             type="button"
             className={`icon-btn${settings.typewriterMode ? " is-on" : ""}`}
             title={k("action.typewriter", { shortcut: "F9" })}
-            aria-label={k("act.viewTypewriter")}
+            aria-label={k("act.viewTypewriterShort")}
             onClick={() =>
               useSettings
                 .getState()
@@ -489,7 +491,8 @@ function AppInner() {
                 )
             }
           >
-            <Icon name="typewriter" size={16} />
+            <Icon name="typewriter" size={15} />
+            <span className="tb-label">{k("act.viewTypewriterShort")}</span>
           </button>
           <button
             type="button"

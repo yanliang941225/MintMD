@@ -382,15 +382,19 @@ export function ImageEditor({ source, onClose, onSave }: ImageEditorProps) {
           <span className="tb-sep" />
           <button type="button" className="tb-btn" onClick={() => doRotate(-1)} title={t("imgEditor.rotateLeft")} aria-label={t("imgEditor.rotateLeft")}>
             <Icon name="rotateLeft" size={16} />
+            <span className="tb-label">{t("imgEditor.rotateLeftShort")}</span>
           </button>
           <button type="button" className="tb-btn" onClick={() => doRotate(1)} title={t("imgEditor.rotateRight")} aria-label={t("imgEditor.rotateRight")}>
             <Icon name="rotateRight" size={16} />
+            <span className="tb-label">{t("imgEditor.rotateRightShort")}</span>
           </button>
           <button type="button" className="tb-btn" onClick={() => doFlip("h")} title={t("imgEditor.flipH")} aria-label={t("imgEditor.flipH")}>
             <Icon name="flipH" size={16} />
+            <span className="tb-label">{t("imgEditor.flipHShort")}</span>
           </button>
           <button type="button" className="tb-btn" onClick={() => doFlip("v")} title={t("imgEditor.flipV")} aria-label={t("imgEditor.flipV")}>
             <Icon name="flipV" size={16} />
+            <span className="tb-label">{t("imgEditor.flipVShort")}</span>
           </button>
           <span className="tb-sep" />
           {tool === "crop" && (

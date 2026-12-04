@@ -272,11 +272,35 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  flex-wrap: wrap;
+  /* single row, never wrap */
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
   padding: 6px 12px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-elevated);
   user-select: none;
+  scrollbar-width: thin;
+}
+
+.editor-toolbar::-webkit-scrollbar {
+  height: 4px;
+}
+
+.editor-toolbar::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 999px;
+}
+
+/* Compact mode (set by JS when the row would overflow):
+   collapse labels to icon-only so the row never wraps or scrolls. */
+.editor-toolbar.is-compact .tb-label {
+  display: none;
+}
+
+.editor-toolbar.is-compact .tb-btn {
+  min-width: 30px;
+  padding: 0 6px;
 }
 
 .tb-btn {

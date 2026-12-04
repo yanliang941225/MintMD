@@ -116,10 +116,12 @@ const P: Record<IconName, string> = {
   crop: '<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>',
   draw: '<path d="m9.1 11.6 6.4-6.4 2.9 2.9-6.4 6.4z"/><path d="m4 20 4.1-1 10-10-3.1-3.1-10 10z"/><path d="M2 22h4"/>',
   eraser: '<path d="m19 20-8.5.001L4 13.5 12.5 5a2.1 2.1 0 0 1 3 0l4 4a2.1 2.1 0 0 1 0 3L12 20"/><path d="M2 22h12"/>',
-  rotateLeft: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>',
-  rotateRight: '<path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/>',
-  flipH: '<path d="M12 3v18"/><path d="M8 8 3 12l5 4"/><path d="m16 8 5 4-5 4"/>',
-  flipV: '<path d="M3 12h18"/><path d="M8 8 12 3l4 5"/><path d="m8 16 4 5 4-5"/>',
+  // rotate: near-full circular arrow (distinct from undo/redo's open arcs)
+  rotateLeft: '<path d="M4 8a8.5 8.5 0 1 1-1.2 5"/><path d="M4 3v5h5"/>',
+  rotateRight: '<path d="M20 8a8.5 8.5 0 1 0 1.2 5"/><path d="M20 3v5h-5"/>',
+  // flip: axis + mirrored triangles (mirror metaphor, not arrows-around-a-line)
+  flipH: '<path d="M12 2v20" stroke-dasharray="3 2"/><path d="M9 6 3 12l6 6z" fill="currentColor" opacity="0.25"/><path d="M15 6l6 6-6 6z"/>',
+  flipV: '<path d="M2 12h20" stroke-dasharray="3 2"/><path d="M6 9 12 3l6 6z" fill="currentColor" opacity="0.25"/><path d="M6 15l6 6 6-6z"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   more: '<circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/>',
   panelLeft: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>',
