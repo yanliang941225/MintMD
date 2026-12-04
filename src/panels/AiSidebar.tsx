@@ -53,8 +53,12 @@ export function AiSidebar() {
   const createSession = useChatSessions((s) => s.createSession);
   const clearCurrent = useChatSessions((s) => s.clearCurrent);
   const [showSessions, setShowSessions] = useState(false);
+  const [showPerms, setShowPerms] = useState(false);
   const ai = useSettings((s) => s.ai);
   const setAi = useSettings((s) => s.setAi);
+  const perms = ai.permissions;
+  const patchPerms = (patch: Partial<typeof perms>) =>
+    setAi({ permissions: { ...perms, ...patch } });
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [pendingPerm, setPendingPerm] = useState<PermissionPrompt | null>(null);
@@ -63,6 +67,19 @@ export function AiSidebar() {
   const diagramCtx = useUi((s) => s.diagramAiContext);
   const setDiagramCtx = useUi((s) => s.setDiagramAiContext);
   const listRef = useRef<HTMLDivElement>(null);
+  const permRef = useRef<HTMLSpanElement>(null);
+
+  // click outside the permission popover closes it
+  useEffect(() => {
+    if (!showPerms) return;
+    const onDoc = (e: MouseEvent) => {
+      if (permRef.current && !permRef.current.contains(e.target as Node)) {
+        setShowPerms(false);
+      }
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [showPerms]);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const profile = useMemo(
@@ -286,30 +303,9 @@ export function AiSidebar() {
       }}
     >
       <div className="panel-header">
-        <span className="panel-title">AI Agent</span>
+        <span className="panel-title">{t("ai.title")}</span>
         <div className="panel-actions">
-          <select
-            className="ai-model-select"
-            value={ai.activeProfileId}
-            onChange={(e) => setAi({ activeProfileId: e.target.value })}
-            title={t("ai.switchModel")}
-          >
-            {ai.profiles.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            className={`icon-btn${ai.agentMode ? " is-on" : ""}`}
-            title={ai.agentMode ? t("ai.agentModeOn") : t("ai.agentModeOff")}
-            aria-label={t("ai.toggleAgent")}
-            onClick={() => setAi({ agentMode: !ai.agentMode })}
-          >
-            <Icon name="target" size={15} />
-          </button>
-          <button
+<button
             type="button"
             className="icon-btn"
             title={t("sessions.new")}
@@ -341,6 +337,7 @@ export function AiSidebar() {
           </button>
         </div>
       </div>
+
 
       {showSessions ? (
         <SessionDrawer onClose={() => setShowSessions(false)} />
@@ -475,9 +472,11 @@ export function AiSidebar() {
             <button
               type="button"
               className="icon-btn"
+              title={t("common.close")}
+              aria-label={t("common.close")}
               onClick={() => setDiagramCtx(null)}
             >
-              ×
+              <Icon name="close" size={13} />
             </button>
           </div>
           <pre className="ai-diagram-ctx-src">{diagramCtx.source.slice(0, 220)}</pre>
@@ -553,6 +552,64 @@ export function AiSidebar() {
           }}
         />
         <div className="ai-input-actions">
+          <select
+            className="ai-model-select"
+            value={ai.activeProfileId}
+            onChange={(e) => setAi({ activeProfileId: e.target.value })}
+            title={`${t("ai.switchModel")} — ${profile?.name ?? ""}（${profile?.baseUrl ?? ""}）`}
+          >
+            {ai.profiles.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.model || p.name}
+              </option>
+            ))}
+          </select>
+          <span className="perm-quick" ref={permRef}>
+            <button
+              type="button"
+              className="icon-btn"
+              title={t("ai.quickPerms")}
+              aria-label={t("ai.quickPerms")}
+              onClick={() => setShowPerms((v) => !v)}
+            >
+              <Icon name="settings" size={15} />
+            </button>
+            {showPerms && (
+              <div className="perm-popover">
+                <div className="perm-popover-title">{t("ai.quickPerms")}</div>
+                {(
+                  [
+                    ["editDocument", t("perm.editDocument")],
+                    ["readFiles", t("perm.readFiles")],
+                    ["writeFiles", t("perm.writeFiles")],
+                    ["runCommand", t("perm.runCommand")],
+                  ] as const
+                ).map(([key, label]) => (
+                  <label key={key} className="perm-quick-row">
+                    <span>{label}</span>
+                    <select
+                      value={perms[key]}
+                      onChange={(e) => patchPerms({ [key]: e.target.value } as never)}
+                    >
+                      <option value="allow">{t("perm.allow")}</option>
+                      <option value="ask">{t("perm.ask")}</option>
+                      <option value="deny">{t("perm.deny")}</option>
+                    </select>
+                  </label>
+                ))}
+              </div>
+            )}
+          </span>
+          <button
+            type="button"
+            className={`icon-btn${ai.agentMode ? " is-on" : ""}`}
+            title={ai.agentMode ? t("ai.agentModeOn") : t("ai.agentModeOff")}
+            aria-label={t("ai.toggleAgent")}
+            onClick={() => setAi({ agentMode: !ai.agentMode })}
+          >
+            <Icon name="target" size={15} />
+          </button>
+          <span className="tb-sep" />
           <button
             type="button"
             className="icon-btn"

@@ -42,6 +42,10 @@ export const zhCN = {
   "action.themeToLight": "切换到浅色主题",
   "action.themeToDark": "切换到深色主题",
   "action.settings": "设置",
+  "action.showSidebar": "显示侧栏 {shortcut}",
+  "ai.agentOn": "Agent",
+  "ai.agentOff": "仅聊天",
+  "ai.quickPerms": "权限速调",
   "action.hideSidebar": "隐藏侧栏 {shortcut}",
 
   /* ---------- editor toolbar (WYSIWYG) ---------- */
@@ -153,7 +157,7 @@ export const zhCN = {
   "find.close": "关闭查找",
 
   /* ---------- AI ---------- */
-  "ai.title": "AI Agent",
+  "ai.title": "AI 助手",
   "ai.emptyTitle": "AI 已就绪",
   "ai.emptySub": "直接说话就能改文档、画专业图形、执行命令",
   "ai.suggest.summary": "把当前文档缩成三条要点",

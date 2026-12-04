@@ -41,6 +41,10 @@ export const enUS: Record<MessageKey, string> = {
   "action.themeToLight": "Switch to light theme",
   "action.themeToDark": "Switch to dark theme",
   "action.settings": "Settings",
+  "action.showSidebar": "Show sidebar {shortcut}",
+  "ai.agentOn": "Agent",
+  "ai.agentOff": "Chat only",
+  "ai.quickPerms": "Quick permissions",
   "action.hideSidebar": "Hide sidebar {shortcut}",
 
   /* ---------- editor toolbar (WYSIWYG) ---------- */
@@ -152,7 +156,7 @@ export const enUS: Record<MessageKey, string> = {
   "find.close": "Close find",
 
   /* ---------- AI ---------- */
-  "ai.title": "AI Agent",
+  "ai.title": "AI Assistant",
   "ai.emptyTitle": "AI ready",
   "ai.emptySub": "Just say what you need — edit docs, draw diagrams, run commands",
   "ai.suggest.summary": "Summarize this document in three bullets",

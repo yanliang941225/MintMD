@@ -531,6 +531,17 @@ function AppInner() {
       </header>
 
       <div className="app-body">
+        {ui.leftPanel === "hidden" && (
+          <button
+            type="button"
+            className="sidebar-reveal"
+            title={k("action.showSidebar", { shortcut: "⌘\\" })}
+            aria-label={k("action.showSidebar", { shortcut: "" })}
+            onClick={() => ui.setLeftPanel("files")}
+          >
+            <Icon name="chevronRight" size={16} />
+          </button>
+        )}
         {ui.leftPanel !== "hidden" && (
           <aside className="left-sidebar" style={{ width: settings.sidebarWidth }}>
             <div className="sidebar-tabs">

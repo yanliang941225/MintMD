@@ -128,6 +128,8 @@ export function HistoryPanel() {
             <button
               type="button"
               className="icon-btn"
+              title={t("common.close")}
+              aria-label={t("common.close")}
               onClick={() => setSelected(null)}
             >
               <Icon name="close" size={13} />
