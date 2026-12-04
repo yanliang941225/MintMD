@@ -92,7 +92,14 @@ export function HistoryPanel() {
             <div
               key={v.id}
               className={`history-row${selected?.id === v.id ? " is-selected" : ""}`}
-              onClick={() => setSelected(v)}
+              onClick={() => {
+                setSelected(v);
+                setCompareTarget({
+                  id: v.id,
+                  content: v.content,
+                  label: `${SOURCE_LABEL[v.source] ?? v.source} · ${formatVersionTime(v.timestamp)}`,
+                });
+              }}
             >
               <span className="history-dot" />
               <div className="history-main">
@@ -136,25 +143,6 @@ export function HistoryPanel() {
           ))}
         </div>
       </div>
-      {selected && (
-        <div className="history-preview">
-          <div className="history-preview-head">
-            <b>
-              {SOURCE_LABEL[selected.source]} · {formatVersionTime(selected.timestamp)}
-            </b>
-            <button
-              type="button"
-              className="icon-btn"
-              title={t("common.close")}
-              aria-label={t("common.close")}
-              onClick={() => setSelected(null)}
-            >
-              <Icon name="close" size={13} />
-            </button>
-          </div>
-          <pre className="clip-md-preview">{selected.content.slice(0, 1800)}</pre>
-        </div>
-      )}
     </div>
   );
 }

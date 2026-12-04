@@ -2265,25 +2265,6 @@
   opacity: 1;
 }
 
-.history-preview {
-  border-top: 1px solid var(--border);
-  max-height: 40%;
-  display: flex;
-  flex-direction: column;
-}
-
-.history-preview-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 12px;
-  font-size: 11px;
-}
-
-.history-preview .clip-md-preview {
-  max-height: 220px;
-}
-
 /* Sidebar reveal tab when hidden */
 .sidebar-reveal {
   position: absolute;
