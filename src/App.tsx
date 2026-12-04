@@ -69,7 +69,6 @@ function AppInner() {
   const ui = useUi();
   const [leftTab, setLeftTab] = useState<"files" | "outline" | "history">("files");
   const [exporting, setExporting] = useState(false);
-  const [styleOpen, setStyleOpen] = useState(false);
   const [statusStyleOpen, setStatusStyleOpen] = useState(false);
   const statusStyleRef = useRef<HTMLDivElement>(null);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -665,21 +664,6 @@ function AppInner() {
           </button>
           <button
             type="button"
-            className={`icon-btn${settings.eyeCare ? " is-on" : ""}`}
-            title={
-              settings.eyeCare ? k("action.eyeCareOn") : k("action.eyeCareOff")
-            }
-            aria-label={k("settings.eyeCare")}
-            onClick={() =>
-              useSettings
-                .getState()
-                .setSetting("eyeCare", !useSettings.getState().settings.eyeCare)
-            }
-          >
-            <Icon name="eye" size={15} />
-          </button>
-          <button
-            type="button"
             className="icon-btn"
             title={k("action.find", { shortcut: "⌘F" })}
             aria-label={k("act.editFind")}
@@ -696,42 +680,6 @@ function AppInner() {
           >
             <Icon name="ai" size={15} /> AI
           </button>
-          <span className={`menu-dropdown${styleOpen ? " is-open" : ""}`} style={{ position: "relative", display: "inline-flex" }}>
-            <button
-              type="button"
-              className="icon-btn"
-              title={k("settings.writingStyle")}
-              aria-label={k("settings.writingStyle")}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => setStyleOpen((v) => !v)}
-            >
-              <Icon name="edit" size={16} />
-            </button>
-            {styleOpen && (
-              <div
-                className="menu-dropdown-content"
-                style={{ right: 0, left: "auto", minWidth: 140 }}
-              >
-                {WRITING_STYLES.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => {
-                      useSettings.getState().setSetting("writingStyle", s.id);
-                      setStyleOpen(false);
-                    }}
-                    style={
-                      settings.writingStyle === s.id
-                        ? { color: "var(--accent)", fontWeight: 700 }
-                        : undefined
-                    }
-                  >
-                    {s.label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </span>
           <button
             type="button"
             className="icon-btn"
@@ -963,6 +911,21 @@ function AppInner() {
               {settings.autoSave ? k("status.autoSaveOn") : k("status.autoSaveOff")}
             </button>
             <div className="status-style" ref={statusStyleRef}>
+              <button
+                type="button"
+                className={`status-toggle status-eye${settings.eyeCare ? " is-on" : ""}`}
+                title={
+                  settings.eyeCare ? k("action.eyeCareOn") : k("action.eyeCareOff")
+                }
+                aria-label={k("settings.eyeCare")}
+                onClick={() =>
+                  useSettings
+                    .getState()
+                    .setSetting("eyeCare", !useSettings.getState().settings.eyeCare)
+                }
+              >
+                <Icon name="eye" size={12} />
+              </button>
               <button
                 type="button"
                 className={`status-toggle${statusStyleOpen ? " is-on" : ""}`}
