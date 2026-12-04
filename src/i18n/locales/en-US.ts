@@ -564,6 +564,10 @@ export const enUS: Record<MessageKey, string> = {
   "slash.echartsHint": "Bar / line / pie chart",
   "slash.date": "Insert date",
   "slash.dateHint": "Today's date",
+  "ai.diagramCtx2": "Current diagram",
+  "slash.navigate": "Navigate",
+  "slash.confirm": "Confirm",
+  "slash.dismiss": "Dismiss",
   "slash.noResults": "No matching elements",
 
   /* ---------- history ---------- */

@@ -560,6 +560,10 @@ export const zhCN = {
   "slash.echartsHint": "柱状图 / 折线图 / 饼图",
   "slash.date": "插入日期",
   "slash.dateHint": "今天的时间",
+  "ai.diagramCtx2": "当前图形",
+  "slash.navigate": "选择",
+  "slash.confirm": "确认",
+  "slash.dismiss": "关闭",
   "slash.noResults": "没有匹配的元素",
 
   /* ---------- history ---------- */

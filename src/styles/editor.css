@@ -479,24 +479,29 @@
 }
 
 .slash-menu {
-  width: 280px;
-  max-height: 320px;
-  overflow-y: auto;
+  width: 300px;
   background: var(--bg-elevated);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: var(--shadow);
-  padding: 6px;
+  border-radius: 14px;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.14), 0 2px 8px rgb(0 0 0 / 0.06);
+  overflow: hidden;
   z-index: 1000;
+  padding: 0;
+}
+
+.slash-scroll {
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 6px;
 }
 
 .slash-group {
   font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-weight: 750;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--fg-muted);
-  padding: 8px 8px 4px;
+  padding: 10px 10px 5px;
 }
 
 .slash-item {
@@ -506,8 +511,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 7px 8px;
-  border-radius: 8px;
+  padding: 8px;
+  border-radius: 10px;
   background: transparent;
   cursor: pointer;
   text-align: left;
@@ -518,32 +523,42 @@
 }
 
 .slash-icon {
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
   background: color-mix(in srgb, var(--fg) 5%, transparent);
   color: var(--fg-muted);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  transition: background 120ms ease, color 120ms ease;
 }
 
 .slash-item.is-active .slash-icon {
   background: var(--bg-elevated);
   color: var(--accent);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+}
+
+.slash-badge {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
 }
 
 .slash-text {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  flex: 1;
 }
 
 .slash-title {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 620;
   color: var(--fg);
+  line-height: 1.3;
 }
 
 .slash-hint {
@@ -552,10 +567,46 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  line-height: 1.4;
+}
+
+.slash-kbd {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--fg-muted);
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  border-radius: 5px;
+  padding: 2px 6px;
+  flex-shrink: 0;
+}
+
+.slash-footer {
+  display: flex;
+  gap: 12px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--fg) 2%, transparent);
+  font-size: 10.5px;
+  color: var(--fg-muted);
+  justify-content: center;
+}
+
+.slash-footer kbd {
+  display: inline-block;
+  min-width: 16px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 1px 5px;
+  margin-right: 2px;
 }
 
 .slash-empty {
-  padding: 16px;
+  padding: 22px;
   text-align: center;
   font-size: 12px;
   color: var(--fg-muted);

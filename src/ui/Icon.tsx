@@ -62,7 +62,8 @@ export type IconName =
   | "more"
   | "panelLeft"
   | "panelRight"
-  | "target";
+  | "target"
+  | "shield";
 
 const P: Record<IconName, string> = {
   undo: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>',
@@ -128,6 +129,9 @@ const P: Record<IconName, string> = {
   panelLeft: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>',
   panelRight: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/>',
   target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M2 12h2"/><path d="M20 12h2"/>',
+  // shield = permissions / authorization (distinct from the gear = settings)
+  shield:
+    '<path d="M12 2 4 5v6c0 5 3.5 9.5 8 11 4.5-1.5 8-6 8-11V5z"/><path d="m9 12 2 2 4-4"/>',
 };
 
 export interface IconProps {

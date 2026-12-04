@@ -10,6 +10,8 @@ export interface SlashCommand {
   /** i18n key for the one-line hint under the title. */
   hintKey: string;
   icon: IconName;
+  /** Short badge shown instead of the icon (e.g. "H1"). */
+  badge?: string;
   /** Extra search terms (both languages) so filtering feels natural. */
   keywords: string[];
   /** Group label for visual clustering (i18n key). */
@@ -29,6 +31,7 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     titleKey: `slash.h${level}` as const,
     hintKey: "slash.hHint" as const,
     icon: "outline" as IconName,
+    badge: `H${level}`,
     keywords: [`h${level}`, `heading ${level}`, `标题${level}`, `${level}级标题`, "heading"],
     groupKey: "group.block" as const,
     run: (editor: Editor, range: Range) => {
@@ -41,7 +44,7 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     id: "paragraph",
     titleKey: "slash.paragraph",
     hintKey: "slash.paragraphHint",
-    icon: "edit",
+    icon: "text" as IconName,
     keywords: ["p", "text", "paragraph", "正文", "段落"],
     groupKey: "group.block",
     run: (editor, range) => {

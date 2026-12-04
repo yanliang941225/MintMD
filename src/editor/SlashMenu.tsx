@@ -70,35 +70,60 @@ export const SlashMenu = forwardRef<SlashMenuHandle, SlashMenuProps>(
         {items.length === 0 && (
           <div className="slash-empty">{t("slash.noResults")}</div>
         )}
-        {items.map((item, i) => {
-          // group header when the group changes
-          const prev = items[i - 1];
-          const showGroup = !prev || prev.groupKey !== item.groupKey;
-          return (
-            <div key={item.id}>
-              {showGroup && (
-                <div className="slash-group">{t(item.groupKey as MessageKey)}</div>
-              )}
-              <button
-                type="button"
-                className={`slash-item${i === index ? " is-active" : ""}`}
-                onMouseEnter={() => setIndex(i)}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  command(item);
-                }}
-              >
-                <span className="slash-icon">
-                  <Icon name={item.icon} size={16} />
-                </span>
-                <span className="slash-text">
-                  <span className="slash-title">{t(item.titleKey as MessageKey)}</span>
-                  <span className="slash-hint">{t(item.hintKey as MessageKey)}</span>
-                </span>
-              </button>
-            </div>
-          );
-        })}
+        <div className="slash-scroll">
+          {items.map((item, i) => {
+            // group header when the group changes
+            const prev = items[i - 1];
+            const showGroup = !prev || prev.groupKey !== item.groupKey;
+            return (
+              <div key={item.id}>
+                {showGroup && (
+                  <div className="slash-group">
+                    <span>{t(item.groupKey as MessageKey)}</span>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  className={`slash-item${i === index ? " is-active" : ""}`}
+                  onMouseEnter={() => setIndex(i)}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    command(item);
+                  }}
+                >
+                  <span className="slash-icon">
+                    {item.badge ? (
+                      <b className="slash-badge">{item.badge}</b>
+                    ) : (
+                      <Icon name={item.icon} size={15} />
+                    )}
+                  </span>
+                  <span className="slash-text">
+                    <span className="slash-title">
+                      {t(item.titleKey as MessageKey)}
+                    </span>
+                    <span className="slash-hint">
+                      {t(item.hintKey as MessageKey)}
+                    </span>
+                  </span>
+                  {i === index && <span className="slash-kbd">↵</span>}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+        <div className="slash-footer">
+          <span>
+            <kbd>↑</kbd>
+            <kbd>↓</kbd> {t("slash.navigate")}
+          </span>
+          <span>
+            <kbd>↵</kbd> {t("slash.confirm")}
+          </span>
+          <span>
+            <kbd>Esc</kbd> {t("slash.dismiss")}
+          </span>
+        </div>
       </div>
     );
   },

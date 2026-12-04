@@ -550,7 +550,11 @@ export function AiSidebar() {
       {diagramCtx && (
         <div className="ai-diagram-ctx">
           <div className="ai-diagram-ctx-head">
-            <span>{t("ai.diagramCtx", { lang: diagramCtx.language })}</span>
+            <span className="ai-diagram-badge">
+              <Icon name="chart" size={12} />
+              {diagramCtx.language}
+            </span>
+            <span className="ai-diagram-label">{t("ai.diagramCtx2")}</span>
             <button
               type="button"
               className="icon-btn"
@@ -561,20 +565,21 @@ export function AiSidebar() {
               <Icon name="close" size={13} />
             </button>
           </div>
-          <pre className="ai-diagram-ctx-src">{diagramCtx.source.slice(0, 220)}</pre>
-          <div className="ai-suggests">
+          <pre className="ai-diagram-ctx-src">{diagramCtx.source.slice(0, 260)}</pre>
+          <div className="ai-diagram-actions">
             {[
-              t("ai.diagramBeautify"),
-              t("ai.diagramAddNodes"),
-              t("ai.diagramToSequence"),
-            ].map((s) => (
+              [t("ai.diagramBeautify"), "美化配色"],
+              [t("ai.diagramAddNodes"), "加节点"],
+              [t("ai.diagramToSequence"), "换时序图"],
+            ].map(([label, tag]) => (
               <button
-                key={s}
+                key={label}
                 type="button"
-                className="ghost-btn"
-                onClick={() => setInput(s)}
+                className="ai-diagram-chip"
+                title={tag}
+                onClick={() => setInput(label)}
               >
-                {s}
+                {label}
               </button>
             ))}
           </div>
@@ -761,7 +766,7 @@ export function AiSidebar() {
               aria-label={t("ai.quickPerms")}
               onClick={() => setShowPerms((v) => !v)}
             >
-              <Icon name="settings" size={15} />
+              <Icon name="shield" size={15} />
             </button>
             {showPerms && (
               <div className="perm-popover">
