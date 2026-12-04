@@ -404,6 +404,8 @@ export interface AiSettings {
   extensions: AgentExtensions;
   /** Where pasted/dropped images are stored. */
   imageHost: ImageHostSettings;
+  /** Ids of one-shot default migrations already applied (see stores/settings.ts). */
+  migrations?: string[];
 }
 
 /** Where images are stored: local assets folder or a remote host / OSS. */

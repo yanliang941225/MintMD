@@ -113,6 +113,15 @@ export const useSettings = create<SettingsState>((set, get) => ({
       },
     };
 
+    // One-shot defaults migrations. Run once per id, then remember.
+    // Turning a default on must not fight a later, explicit user choice.
+    const migrations = new Set(ai.migrations ?? []);
+    if (!migrations.has("agent-mode-default-on")) {
+      if (savedAi && savedAi.agentMode === false) ai.agentMode = true;
+      migrations.add("agent-mode-default-on");
+      ai.migrations = [...migrations];
+    }
+
     // Hydrate image-host secrets (OSS secret keys, tokens) from the keychain.
     for (const [hostId, cfg] of Object.entries(ai.imageHost.configs)) {
       try {
