@@ -63,7 +63,10 @@ export type IconName =
   | "panelLeft"
   | "panelRight"
   | "target"
-  | "shield";
+  | "shield"
+  | "text"
+  | "calendar"
+  | "help";
 
 const P: Record<IconName, string> = {
   undo: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>',
@@ -132,6 +135,11 @@ const P: Record<IconName, string> = {
   // shield = permissions / authorization (distinct from the gear = settings)
   shield:
     '<path d="M12 2 4 5v6c0 5 3.5 9.5 8 11 4.5-1.5 8-6 8-11V5z"/><path d="m9 12 2 2 4-4"/>',
+  // paragraph glyph: text lines
+  text: '<path d="M4 6h16"/><path d="M4 11h16"/><path d="M4 16h10"/>',
+  calendar:
+    '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M8 3v4"/><path d="M16 3v4"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.2 9.2a2.8 2.8 0 1 1 4 3.7c-.8.5-1.2 1-1.2 1.8"/><path d="M12 18h.01"/>',
 };
 
 export interface IconProps {

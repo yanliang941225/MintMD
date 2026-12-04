@@ -32,6 +32,7 @@ import {
   type ImageEditorSource,
 } from "./panels/ImageEditor";
 import { WebClipper } from "./panels/WebClipper";
+import { HelpPanel } from "./panels/HelpPanel";
 import { ImportDialog } from "./panels/ImportDialog";
 import { WhiteboardEditor } from "./panels/WhiteboardEditor";
 import { onWhiteboardEdit } from "./editor/whiteboard-bus";
@@ -67,6 +68,7 @@ function AppInner() {
   const [leftTab, setLeftTab] = useState<"files" | "outline" | "history">("files");
   const [exporting, setExporting] = useState(false);
   const [styleOpen, setStyleOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
   const saveTimers = useRef<Map<string, number>>(new Map());
@@ -440,6 +442,9 @@ function AppInner() {
           <button type="button" className="menu-btn" onClick={() => setImportOpen(true)}>
             {k("menu.import")}
           </button>
+          <button type="button" className="menu-btn" onClick={() => setHelpOpen(true)}>
+            {k("help.title")}
+          </button>
           <div className="menu-dropdown">
             <button type="button" className="menu-btn">
               {k("menu.export")} ▾
@@ -619,6 +624,15 @@ function AppInner() {
             onClick={toggleTheme}
           >
             <Icon name={resolvedTheme === "dark" ? "sun" : "moon"} size={16} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            title={k("help.title")}
+            aria-label={k("help.title")}
+            onClick={() => setHelpOpen(true)}
+          >
+            <Icon name="help" size={16} />
           </button>
           <button
             type="button"
@@ -919,6 +933,7 @@ function AppInner() {
           ui.showToast(k("toast.imageHostSaved"));
         }}
       />
+      <HelpPanel open={helpOpen} onClose={() => setHelpOpen(false)} />
       <SettingsPage />
       {ui.toast && <div className="toast">{ui.toast}</div>}
     </div>

@@ -74,6 +74,8 @@ export function AiSidebar() {
   const [mentionQuery, setMentionQuery] = useState("");
   const [mentionItems, setMentionItems] = useState<MentionItem[]>([]);
   const [acIndex, setAcIndex] = useState(0);
+  const acIndexRef = useRef(0);
+  acIndexRef.current = acIndex;
   const diagramCtx = useUi((s) => s.diagramAiContext);
   const setDiagramCtx = useUi((s) => s.setDiagramAiContext);
   const listRef = useRef<HTMLDivElement>(null);
@@ -685,14 +687,19 @@ export function AiSidebar() {
                   )
                 : [];
             if ((cmdOpen || mentionOpen) && list.length) {
+              const move = (delta: number) => {
+                const next = (acIndexRef.current + delta + list.length) % list.length;
+                acIndexRef.current = next;
+                setAcIndex(next);
+              };
               if (e.key === "ArrowDown") {
                 e.preventDefault();
-                setAcIndex((i) => (i + 1) % list.length);
+                move(1);
                 return;
               }
               if (e.key === "ArrowUp") {
                 e.preventDefault();
-                setAcIndex((i) => (i - 1 + list.length) % list.length);
+                move(-1);
                 return;
               }
               if (e.key === "Enter" || e.key === "Tab") {

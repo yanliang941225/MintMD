@@ -585,6 +585,12 @@ export const enUS: Record<MessageKey, string> = {
   "insert.shotRegion": "Capture region",
   "insert.shotFull": "Capture fullscreen",
 
+  /* ---------- help ---------- */
+  "help.title": "Help & Shortcuts",
+  "help.tips": "Quick start",
+  "help.shortcuts": "Shortcuts",
+  "help.syntax": "Markdown cheat sheet",
+
   /* ---------- import ---------- */
   "menu.import": "Import",
   "import.title": "Import PDF / Word",

@@ -581,6 +581,12 @@ export const zhCN = {
   "insert.shotRegion": "截屏区域",
   "insert.shotFull": "全屏截图",
 
+  /* ---------- help ---------- */
+  "help.title": "使用说明",
+  "help.tips": "快速上手",
+  "help.shortcuts": "常用快捷键",
+  "help.syntax": "Markdown 语法速查",
+
   /* ---------- import ---------- */
   "menu.import": "导入",
   "import.title": "导入 PDF / Word",

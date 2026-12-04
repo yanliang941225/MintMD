@@ -271,7 +271,7 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     id: "date",
     titleKey: "slash.date",
     hintKey: "slash.dateHint",
-    icon: "fileNew",
+    icon: "calendar",
     keywords: ["date", "today", "时间", "日期", "今天"],
     groupKey: "group.insert",
     run: (editor, range) => {
