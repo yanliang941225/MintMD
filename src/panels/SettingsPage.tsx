@@ -18,6 +18,12 @@ import {
 import { ShortcutsSettings } from "./ShortcutsSettings";
 import { testProfile } from "../ai/providers";
 import { clearSessionGrants } from "../ai/permissions";
+import {
+  RECOMMENDED_MCP,
+  BUILTIN_SKILLS,
+  type McpServerConfig,
+} from "../types";
+import { mcpConnect, mcpDisconnect, mcpListTools } from "../ai/mcp";
 import { maskKey } from "../lib/secrets";
 import { HOST_PROVIDERS, getHostProvider } from "../hosts/registry";
 import { saveHostSecrets } from "../stores/settings";
@@ -31,6 +37,7 @@ type CategoryId =
   | "models"
   | "permissions"
   | "images"
+  | "extensions"
   | "about";
 
 const CATEGORIES: { id: CategoryId; label: MessageKey }[] = [
@@ -41,6 +48,7 @@ const CATEGORIES: { id: CategoryId; label: MessageKey }[] = [
   { id: "models", label: "settings.models" },
   { id: "permissions", label: "settings.permissions" },
   { id: "images", label: "settings.images" },
+  { id: "extensions", label: "settings.extensions" },
   { id: "about", label: "settings.about" },
 ];
 
@@ -575,6 +583,171 @@ function ImageHostSection() {
   );
 }
 
+/* ========================= MCP / Skills ========================= */
+
+function ExtensionsSection() {
+  const { t } = useI18n();
+  const ai = useSettings((s) => s.ai);
+  const setAi = useSettings((s) => s.setAi);
+  const showToast = useUi((s) => s.showToast);
+  const [testing, setTesting] = useState<string | null>(null);
+  const ext = ai.extensions;
+
+  const setServers = (mcpServers: McpServerConfig[]) =>
+    setAi({ extensions: { ...ext, mcpServers } });
+
+  const installRecommended = () => {
+    const existing = new Set(ext.mcpServers.map((s) => s.id));
+    const add = RECOMMENDED_MCP.filter((r) => !existing.has(r.id)).map((r) => ({
+      ...r,
+    }));
+    if (!add.length) {
+      showToast("推荐项都已安装");
+      return;
+    }
+    setServers([...ext.mcpServers, ...add]);
+    showToast(`已安装 ${add.length} 个推荐 MCP`);
+  };
+
+  const installBuiltinSkills = () => {
+    const existing = new Set(ext.skills.map((s) => s.id));
+    const add = BUILTIN_SKILLS.filter((r) => !existing.has(r.id)).map((r) => ({
+      ...r,
+    }));
+    setAi({ extensions: { ...ext, skills: [...ext.skills, ...add] } });
+    showToast(`已安装 ${add.length} 个内置技能`);
+  };
+
+  return (
+    <>
+      <p className="about-text">{t("ext.intro")}</p>
+
+      <div className="ext-head">
+        <h3>{t("ext.mcp")}</h3>
+        <div className="ext-actions">
+          <button type="button" className="ghost-btn" onClick={installRecommended}>
+            {t("ext.installRecommended")}
+          </button>
+          <button
+            type="button"
+            className="primary-btn"
+            onClick={() => {
+              const id = `mcp-${Date.now().toString(36)}`;
+              setServers([
+                ...ext.mcpServers,
+                {
+                  id,
+                  name: "自定义服务",
+                  command: "npx",
+                  args: ["-y", "@modelcontextprotocol/server-"],
+                  env: {},
+                  enabled: false,
+                  description: "编辑命令行与环境变量",
+                },
+              ]);
+            }}
+          >
+            {t("ext.addServer")}
+          </button>
+        </div>
+      </div>
+
+      {ext.mcpServers.map((s) => (
+        <div key={s.id} className="ext-card">
+          <div className="ext-card-main">
+            <label className="ext-toggle">
+              <input
+                type="checkbox"
+                checked={s.enabled}
+                onChange={(e) =>
+                  setServers(
+                    ext.mcpServers.map((x) =>
+                      x.id === s.id ? { ...x, enabled: e.target.checked } : x,
+                    ),
+                  )
+                }
+              />
+              <b>{s.name}</b>
+            </label>
+            {s.description && <small className="field-hint">{s.description}</small>}
+            <code className="ext-cmd">
+              {s.command} {s.args.join(" ")}
+            </code>
+          </div>
+          <div className="ext-card-actions">
+            <button
+              type="button"
+              className="ghost-btn"
+              disabled={testing === s.id}
+              onClick={() => {
+                setTesting(s.id);
+                void (async () => {
+                  try {
+                    await mcpConnect(s);
+                    const tools = await mcpListTools(s.id);
+                    showToast(`${s.name}：${tools.length} 个工具`);
+                  } catch (e) {
+                    showToast(`${s.name}：${e}`);
+                  } finally {
+                    setTesting(null);
+                  }
+                })();
+              }}
+            >
+              {testing === s.id ? t("ext.testing") : t("ext.test")}
+            </button>
+            <button
+              type="button"
+              className="ghost-btn"
+              onClick={() => {
+                void mcpDisconnect(s.id).catch(() => undefined);
+                setServers(ext.mcpServers.filter((x) => x.id !== s.id));
+              }}
+            >
+              {t("common.delete")}
+            </button>
+          </div>
+        </div>
+      ))}
+
+      <div className="ext-head">
+        <h3>{t("ext.skills")}</h3>
+        <div className="ext-actions">
+          <button type="button" className="ghost-btn" onClick={installBuiltinSkills}>
+            {t("ext.installSkills")}
+          </button>
+        </div>
+      </div>
+
+      {ext.skills.map((s) => (
+        <div key={s.id} className="ext-card">
+          <div className="ext-card-main">
+            <label className="ext-toggle">
+              <input
+                type="checkbox"
+                checked={s.enabled}
+                onChange={(e) =>
+                  setAi({
+                    extensions: {
+                      ...ext,
+                      skills: ext.skills.map((x) =>
+                        x.id === s.id ? { ...x, enabled: e.target.checked } : x,
+                      ),
+                    },
+                  })
+                }
+              />
+              <b>{s.name}</b>
+              {s.builtin && <span className="ext-badge">{t("ext.builtin")}</span>}
+            </label>
+            <small className="field-hint">{s.description}</small>
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+
 /* ============================ Shell ============================ */
 
 export function SettingsPage() {
@@ -755,6 +928,8 @@ export function SettingsPage() {
         return <PermissionsSection />;
       case "images":
         return <ImageHostSection />;
+      case "extensions":
+        return <ExtensionsSection />;
       case "about":
         return (
           <p className="about-text">

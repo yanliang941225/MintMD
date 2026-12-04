@@ -67,6 +67,10 @@ export const useSettings = create<SettingsState>((set, get) => ({
         ...DEFAULT_AI_SETTINGS.permissions,
         ...(savedAi?.permissions ?? {}),
       },
+      extensions: {
+        mcpServers: savedAi?.extensions?.mcpServers ?? DEFAULT_AI_SETTINGS.extensions.mcpServers,
+        skills: savedAi?.extensions?.skills ?? DEFAULT_AI_SETTINGS.extensions.skills,
+      },
       imageHost: {
         ...DEFAULT_AI_SETTINGS.imageHost,
         ...(savedAi?.imageHost ?? {}),

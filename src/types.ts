@@ -209,12 +209,151 @@ export interface ChatSession {
   pinned?: boolean;
 }
 
+/* ===================== Agent extensions (MCP / Skills) ===================== */
+
+export interface McpServerConfig {
+  id: string;
+  name: string;
+  /** Only stdio transport for now (npx / binary commands). */
+  command: string;
+  args: string[];
+  env: Record<string, string>;
+  enabled: boolean;
+  /** One-line description for the UI. */
+  description?: string;
+}
+
+export type SkillId = string;
+
+export interface SkillConfig {
+  id: SkillId;
+  name: string;
+  description: string;
+  /** Markdown instructions injected into the system prompt when enabled. */
+  content: string;
+  enabled: boolean;
+  builtin: boolean;
+}
+
+export interface AgentExtensions {
+  mcpServers: McpServerConfig[];
+  skills: SkillConfig[];
+}
+
+/** Built-in recommendations — one-click install from settings. */
+export const RECOMMENDED_MCP: McpServerConfig[] = [
+  {
+    id: "mcp-filesystem",
+    name: "文件系统",
+    command: "npx",
+    args: ["-y", "@modelcontextprotocol/server-filesystem", "."],
+    env: {},
+    enabled: true,
+    description: "读写工作区文件，Agent 可直接查阅资料",
+  },
+  {
+    id: "mcp-fetch",
+    name: "网页抓取",
+    command: "npx",
+    args: ["-y", "@modelcontextprotocol/server-fetch"],
+    env: {},
+    enabled: true,
+    description: "抓取网页内容，辅助调研与引用",
+  },
+  {
+    id: "mcp-memory",
+    name: "长期记忆",
+    command: "npx",
+    args: ["-y", "@modelcontextprotocol/server-memory"],
+    env: {},
+    enabled: false,
+    description: "跨会话记住偏好与项目背景",
+  },
+  {
+    id: "mcp-sqlite",
+    name: "SQLite 数据库",
+    command: "npx",
+    args: ["-y", "@modelcontextprotocol/server-sqlite", "./mintmd-data.db"],
+    env: {},
+    enabled: false,
+    description: "查询本地数据表",
+  },
+  {
+    id: "mcp-github",
+    name: "GitHub",
+    command: "npx",
+    args: ["-y", "@modelcontextprotocol/server-github"],
+    env: { GITHUB_TOKEN: "" },
+    enabled: false,
+    description: "读写仓库与 Issue（需配置 Token）",
+  },
+];
+
+export const BUILTIN_SKILLS: SkillConfig[] = [
+  {
+    id: "skill-academic",
+    name: "学术写作",
+    description: "论文结构、学术语体与审稿人视角",
+    builtin: true,
+    enabled: true,
+    content: [
+      "### 学术写作技能",
+      "- 论文遵循 IMRaD：摘要（目的/方法/结果/结论）→ 引言（背景→不足→贡献→结构）→ 相关工作 → 方法 → 实验 → 结论。",
+      "- 学术语体：客观、精确、克制；避免夸张与口语；中文用书面语，英文用正式学术英语。",
+      "- 避免 AI 腔套话：少用「总而言之」「值得注意的是」「在当今社会」等空话。",
+      "- 段落有主题句，前后衔接；每章结尾给一句承上启下。",
+      "- 引用建议用 [n] 或 (作者, 年份)，提醒用户补充参考文献。",
+    ].join("\n"),
+  },
+  {
+    id: "skill-polish",
+    name: "中文润色",
+    description: "中文书面表达打磨与简洁",
+    builtin: true,
+    enabled: true,
+    content: [
+      "### 中文润色技能",
+      "- 书面、简洁、准确；删冗余与重复修饰。",
+      "- 长句拆短，主动语态优先；术语前后统一。",
+      "- 保持原意与事实不变，只改善表达。",
+    ].join("\n"),
+  },
+  {
+    id: "skill-paraphrase",
+    name: "降重改写",
+    description: "同义改写显著降低重复率",
+    builtin: true,
+    enabled: false,
+    content: [
+      "### 降重改写技能",
+      "- 同义替换 + 句式重构 + 语序调整 + 主被动互换。",
+      "- 保持专业性与原意，不引入事实变化。",
+      "- 直接输出改写后的文本，不要解释。",
+    ].join("\n"),
+  },
+  {
+    id: "skill-translation",
+    name: "翻译规范",
+    description: "中英互译的学术与专业规范",
+    builtin: true,
+    enabled: false,
+    content: [
+      "### 翻译规范技能",
+      "- 自动识别源语言，译为目标语言；保留 Markdown 结构。",
+      "- 术语一致性：首次出现给出括号注释（如：大语言模型（LLM））。",
+      "- 中文→英文用正式学术英语，避免直译腔；英文→中文用规范书面语。",
+    ].join("\n"),
+  },
+];
+
 export interface AiSettings {
   profiles: ModelProfile[];
   activeProfileId: string;
   permissions: PermissionConfig;
   /** Agent mode on (tool use) vs plain chat. */
   agentMode: boolean;
+  /** MCP servers + skills. */
+  extensions: AgentExtensions;
   /** Where pasted/dropped images are stored. */
   imageHost: ImageHostSettings;
 }
@@ -232,6 +371,10 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
   activeProfileId: "openai-default",
   permissions: DEFAULT_PERMISSIONS,
   agentMode: true,
+  extensions: {
+    mcpServers: RECOMMENDED_MCP.filter((s) => s.enabled).map((s) => ({ ...s })),
+    skills: BUILTIN_SKILLS.map((s) => ({ ...s })),
+  },
   imageHost: {
     active: "local",
     configs: {

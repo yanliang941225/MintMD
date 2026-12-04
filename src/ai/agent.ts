@@ -10,6 +10,7 @@ import {
   type WireMessage,
 } from "./providers";
 import { findTool, toolSchemasForAgent } from "./tools";
+import type { ToolSchema } from "./providers";
 import {
   checkPermission,
   describeToolCall,
@@ -55,13 +56,20 @@ export async function runAgentTurn(opts: {
   host: AgentHostContext;
   callbacks: AgentCallbacks;
   useTools: boolean;
+  /** Extra tools (e.g. from MCP servers) merged into the tool list. */
+  extraTools?: { schema: ToolSchema }[];
 }): Promise<void> {
   const { profile, systemPrompt, permissions, host, callbacks, useTools } = opts;
   const wire: WireMessage[] = [
     { role: "system", content: systemPrompt },
     ...opts.wire,
   ];
-  const tools = useTools ? toolSchemasForAgent() : [];
+  const tools = useTools
+    ? [
+        ...toolSchemasForAgent(),
+        ...(opts.extraTools ?? []).map((e) => e.schema),
+      ]
+    : [];
 
   for (let turn = 0; turn < MAX_TURNS; turn++) {
     let text = "";
@@ -221,8 +229,21 @@ async function executeTool(
       const out = [res.stdout, res.stderr].filter(Boolean).join("\n").trim();
       return (out || "(无输出)").slice(0, 4000) + `\n[exit ${res.code ?? 0}]`;
     }
-    default:
+    default: {
+      // MCP tool: mcp_<serverId>_<toolName> → tools/call on that server
+      if (call.name.startsWith("mcp_")) {
+        const { mcpCallTool } = await import("./mcp");
+        const rest = call.name.slice(4);
+        const idx = rest.indexOf("_");
+        if (idx > 0) {
+          const serverId = rest.slice(0, idx);
+          const toolName = rest.slice(idx + 1);
+          const result = await mcpCallTool(serverId, toolName, call.args);
+          return JSON.stringify(result).slice(0, 4000);
+        }
+      }
       throw new Error(`未实现的工具 ${call.name}`);
+    }
   }
 }
 

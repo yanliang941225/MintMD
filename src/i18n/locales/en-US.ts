@@ -334,6 +334,7 @@ export const enUS: Record<MessageKey, string> = {
   "settings.models": "AI Models",
   "settings.permissions": "AI Permissions",
   "settings.images": "Image Storage",
+  "settings.extensions": "Agent Extensions",
   "settings.about": "About",
   "settings.defaultApp": "Default Markdown handler",
   "settings.defaultAppHint": "Open .md files with MintMD (one-click on Windows/Linux; macOS asks once in Finder)",
@@ -672,6 +673,17 @@ export const enUS: Record<MessageKey, string> = {
   "palette.packageImport": "«import»",
   "palette.packageMerge": "«merge»",
   "palette.packageAccess": "«access»",
+
+  /* ---------- extensions (MCP/Skills) ---------- */
+  "ext.intro": "Give the agent external tools (MCP) and reusable skills. Enabled skills join the system prompt; MCP tools appear in the agent tool list.",
+  "ext.mcp": "MCP servers",
+  "ext.skills": "Skills",
+  "ext.installRecommended": "Install recommended",
+  "ext.installSkills": "Install built-in skills",
+  "ext.addServer": "Add server",
+  "ext.test": "Test",
+  "ext.testing": "Testing…",
+  "ext.builtin": "Built-in",
 
   /* ---------- class editor / ER ---------- */
   "classEditor.editTitle": "Edit UML Class",

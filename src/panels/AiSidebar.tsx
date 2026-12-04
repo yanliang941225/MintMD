@@ -8,6 +8,8 @@ import { SessionDrawer } from "./SessionDrawer";
 import { getLiveEditor } from "../editor/bridge";
 import { createSnapshot, docKeyFor } from "../lib/versions";
 import { AI_COMMANDS, filterCommands, type AiCommand } from "../ai/writing-commands";
+import { loadMcpTools, skillsToPrompt } from "../ai/mcp";
+import type { ToolSchema } from "../ai/providers";
 import { collectMentionItems, resolveMentions, type MentionItem } from "../ai/mentions";
 import { editorToMarkdown } from "../editor/MintEditor";
 import {
@@ -286,12 +288,27 @@ export function AiSidebar() {
         ].join("\n")
       : "";
 
+    // MCP tools from enabled servers + enabled skills as prompt context
+    let extraTools: { schema: ToolSchema }[] = [];
+    if (ai.agentMode && ai.extensions?.mcpServers?.some((s) => s.enabled)) {
+      const mcp = await loadMcpTools(ai.extensions.mcpServers);
+      extraTools = mcp.tools.map((tool) => ({
+        schema: {
+          name: tool.name,
+          description: tool.description,
+          parameters: tool.parameters,
+        } as ToolSchema,
+      }));
+    }
+    const skillsHint = skillsToPrompt(ai.extensions?.skills ?? []);
+
     await runAgentTurn({
       profile,
       wire: chatToWire(history),
+      extraTools,
       systemPrompt: buildSystemPrompt(
         host,
-        [diagramHint, resolved.context].filter(Boolean).join("\n\n"),
+        [skillsHint, diagramHint, resolved.context].filter(Boolean).join("\n\n"),
       ),
       permissions: ai.permissions,
       host,

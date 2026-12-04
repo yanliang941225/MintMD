@@ -335,6 +335,7 @@ export const zhCN = {
   "settings.models": "AI 模型",
   "settings.permissions": "AI 权限",
   "settings.images": "图片存储",
+  "settings.extensions": "Agent 扩展",
   "settings.about": "关于",
   "settings.defaultApp": "Markdown 默认打开方式",
   "settings.defaultAppHint": "双击 .md 文件用 MintMD 打开（Windows/Linux 一键注册；macOS 需在 Finder 中确认一次）",
@@ -668,6 +669,17 @@ export const zhCN = {
   "palette.packageImport": "«import»",
   "palette.packageMerge": "«merge»",
   "palette.packageAccess": "«access»",
+
+  /* ---------- extensions (MCP/Skills) ---------- */
+  "ext.intro": "为 Agent 接入外部工具（MCP）与可复用技能（Skills）。启用的技能会注入系统提示，MCP 工具会出现在 Agent 工具表中。",
+  "ext.mcp": "MCP 服务器",
+  "ext.skills": "技能 Skills",
+  "ext.installRecommended": "安装推荐",
+  "ext.installSkills": "安装内置技能",
+  "ext.addServer": "添加服务器",
+  "ext.test": "测试连接",
+  "ext.testing": "测试中…",
+  "ext.builtin": "内置",
 
   /* ---------- class editor / ER ---------- */
   "classEditor.editTitle": "编辑 UML 类",

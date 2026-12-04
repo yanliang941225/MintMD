@@ -642,6 +642,143 @@ fn clip_fullscreen(app: tauri::AppHandle, enable: bool) -> Result<(), String> {
         .map_err(|e| format!("全屏失败: {e}"))
 }
 
+
+/* ===================== MCP (Model Context Protocol) client =====================
+ * Persistent stdio JSON-RPC processes, one per server id. Lifecycle:
+ *   mcp_connect(id, command, args, env) -> spawn + initialize handshake
+ *   mcp_request(id, method, params)     -> one JSON-RPC round-trip
+ *   mcp_disconnect(id)                  -> kill
+ */
+
+struct McpProc {
+    child: std::process::Child,
+    stdin: std::process::ChildStdin,
+    reader: std::io::BufReader<std::process::ChildStdout>,
+    next_id: u64,
+}
+
+static MCP_PROCS: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<String, McpProc>>> =
+    std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+
+fn mcp_send_receive(proc: &mut McpProc, method: &str, params: serde_json::Value) -> Result<serde_json::Value, String> {
+    use std::io::{BufRead, Write};
+
+    proc.next_id += 1;
+    let id = proc.next_id;
+    let req = serde_json::json!({
+        "jsonrpc": "2.0",
+        "id": id,
+        "method": method,
+        "params": params,
+    });
+    writeln!(proc.stdin, "{}", req).map_err(|e| format!("write: {e}"))?;
+    proc.stdin.flush().map_err(|e| format!("flush: {e}"))?;
+
+    // Read stdout line-by-line until we see a response with our id.
+    for _ in 0..400 {
+        let mut line = String::new();
+        let n = proc.reader.read_line(&mut line).map_err(|e| format!("read: {e}"))?;
+        if n == 0 {
+            return Err("MCP 服务进程已退出".into());
+        }
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if let Ok(v) = serde_json::from_str::<serde_json::Value>(trimmed) {
+            if v.get("id").and_then(|x| x.as_u64()) == Some(id) {
+                if let Some(err) = v.get("error") {
+                    return Err(format!("MCP 错误: {err}"));
+                }
+                return Ok(v.get("result").cloned().unwrap_or(serde_json::Value::Null));
+            }
+            // notification (no id) — keep reading
+        }
+    }
+    Err("MCP 响应超时".into())
+}
+
+/// Spawn an MCP server and perform the initialize handshake.
+#[tauri::command]
+async fn mcp_connect(
+    id: String,
+    command: String,
+    args: Vec<String>,
+    env: std::collections::HashMap<String, String>,
+) -> Result<String, String> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let mut map = MCP_PROCS.lock().map_err(|e| e.to_string())?;
+    if map.contains_key(&id) {
+        return Ok("已连接".into());
+    }
+
+    let mut cmd = Command::new(&command);
+    cmd.args(&args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    for (k, v) in env.iter() {
+        if !v.is_empty() {
+            cmd.env(k, v);
+        }
+    }
+    let mut child = cmd.spawn().map_err(|e| format!("启动 MCP 服务失败: {e}"))?;
+    let stdin = child.stdin.take().ok_or("MCP stdin 不可用")?;
+    let stdout = child.stdout.take().ok_or("MCP stdout 不可用")?;
+
+    let reader = std::io::BufReader::new(stdout);
+    let mut proc = McpProc {
+        child,
+        stdin,
+        reader,
+        next_id: 0,
+    };
+
+    // initialize handshake
+    let result = mcp_send_receive(
+        &mut proc,
+        "initialize",
+        serde_json::json!({
+            "protocolVersion": "2024-11-05",
+            "capabilities": {},
+            "clientInfo": { "name": "MintMD", "version": "0.1.0" },
+        }),
+    );
+    match result {
+        Ok(info) => {
+            // fire-and-forget initialized notification
+            let _ = writeln!(proc.stdin, "{{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}}");
+            let _ = proc.stdin.flush();
+            map.insert(id, proc);
+            Ok(info.to_string())
+        }
+        Err(e) => {
+            let _ = proc.child.kill();
+            Err(e)
+        }
+    }
+}
+
+/// Send a JSON-RPC request to a connected MCP server.
+#[tauri::command]
+async fn mcp_request(id: String, method: String, params: serde_json::Value) -> Result<serde_json::Value, String> {
+    let mut map = MCP_PROCS.lock().map_err(|e| e.to_string())?;
+    let proc = map.get_mut(&id).ok_or("MCP 服务未连接")?;
+    mcp_send_receive(proc, &method, params)
+}
+
+/// Disconnect and kill an MCP server process.
+#[tauri::command]
+fn mcp_disconnect(id: String) -> Result<(), String> {
+    let mut map = MCP_PROCS.lock().map_err(|e| e.to_string())?;
+    if let Some(mut proc) = map.remove(&id) {
+        let _ = proc.child.kill();
+    }
+    Ok(())
+}
+
 /// The first CLI argument that points at an existing file (Windows/Linux
 /// pass the double-clicked document as argv[1]).
 fn file_from_args() -> Option<String> {
@@ -685,6 +822,9 @@ pub fn run() {
             open_clipper_window,
             clip_capture,
             clip_fullscreen,
+            mcp_connect,
+            mcp_request,
+            mcp_disconnect,
         ])
         .build(tauri::generate_context!())
         .expect("error while running MintMD");
