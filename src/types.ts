@@ -66,25 +66,54 @@ export const DEFAULT_SETTINGS: AppSettings = {
 
 export type LlmProtocol = "openai" | "anthropic";
 
+/** One real model id under a provider config. */
+export interface ModelEntry {
+  /** Stable id inside the profile. */
+  id: string;
+  /** Model id sent to the API, e.g. "gpt-4o". */
+  model: string;
+  /** Optional display label; falls back to `model`. */
+  label?: string;
+}
+
+/**
+ * A provider config ("our name"): endpoint + key, holding a list of models.
+ * The chat picker shows `name` first, then `models`.
+ */
 export interface ModelProfile {
   id: string;
-  /** User-facing name, e.g. "GPT-4o 主力". */
+  /** User-facing name, e.g. "OpenAI 兼容" / "公司网关". */
   name: string;
   protocol: LlmProtocol;
   /** OpenAI: https://api.openai.com/v1 · Anthropic: https://api.anthropic.com */
   baseUrl: string;
   apiKey: string;
-  /** Model id, e.g. "gpt-4o" / "claude-sonnet-4-20250514". */
-  model: string;
   /** Display-only: last 4 chars of the key. The real key lives in the OS keychain. */
   apiKeyLast4?: string;
   /** Display-only: whether a key is configured. */
   hasKey?: boolean;
+  /** Models maintained under this config (manual or fetched from the API). */
+  models: ModelEntry[];
+  /** Currently selected entry in `models`. */
+  activeModelId: string;
   temperature: number;
   maxTokens: number;
   /** Vision-capable — enables image attachments. */
   supportsVision: boolean;
   enabled: boolean;
+}
+
+/** The model id actually sent to the API for this profile. */
+export function activeModelOf(profile: ModelProfile): string {
+  return (
+    profile.models.find((m) => m.id === profile.activeModelId)?.model ??
+    profile.models[0]?.model ??
+    ""
+  );
+}
+
+export function modelLabelOf(entry: ModelEntry | undefined): string {
+  return entry?.label || entry?.model || "";
 }
 
 export const DEFAULT_MODEL_PROFILES: ModelProfile[] = [
@@ -94,7 +123,11 @@ export const DEFAULT_MODEL_PROFILES: ModelProfile[] = [
     protocol: "openai",
     baseUrl: "https://api.openai.com/v1",
     apiKey: "",
-    model: "gpt-4o-mini",
+    models: [
+      { id: "m-gpt-4o-mini", model: "gpt-4o-mini" },
+      { id: "m-gpt-4o", model: "gpt-4o" },
+    ],
+    activeModelId: "m-gpt-4o-mini",
     temperature: 0.7,
     maxTokens: 4096,
     supportsVision: true,
@@ -106,7 +139,11 @@ export const DEFAULT_MODEL_PROFILES: ModelProfile[] = [
     protocol: "anthropic",
     baseUrl: "https://api.anthropic.com",
     apiKey: "",
-    model: "claude-sonnet-4-20250514",
+    models: [
+      { id: "m-claude-sonnet", model: "claude-sonnet-4-20250514" },
+      { id: "m-claude-haiku", model: "claude-3-5-haiku-latest" },
+    ],
+    activeModelId: "m-claude-sonnet",
     temperature: 0.7,
     maxTokens: 4096,
     supportsVision: true,

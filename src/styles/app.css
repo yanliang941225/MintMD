@@ -3480,6 +3480,61 @@
   max-width: 240px;
 }
 
+.ai-model-group + .ai-model-group {
+  border-top: 1px solid var(--border);
+  margin-top: 4px;
+  padding-top: 4px;
+}
+
+.ai-model-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px 3px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--fg-muted);
+}
+
+.ai-model-group-meta {
+  font-weight: 550;
+  opacity: 0.8;
+}
+
+/* Settings: model list under one provider config */
+.model-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.model-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.model-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.model-row .model-label-input {
+  flex: 0.7;
+}
+
+.model-row .icon-btn {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+}
+
+.model-list-actions {
+  display: flex;
+  gap: 8px;
+}
+
 .ai-send-btn {
   appearance: none;
   border: none;

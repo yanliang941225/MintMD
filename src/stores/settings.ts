@@ -14,7 +14,7 @@ import {
   secretGet,
   secretSet,
 } from "../lib/secrets";
-import type { ModelProfile } from "../types";
+import type { ModelEntry, ModelProfile } from "../types";
 
 const SETTINGS_KEY = "settings";
 const AI_KEY = "ai";
@@ -45,6 +45,32 @@ function applyTheme(theme: "light" | "dark") {
   document.documentElement.setAttribute("data-theme", theme);
 }
 
+/** Upgrade legacy single-`model` profiles to the multi-model shape. */
+function upgradeProfile(raw: Partial<ModelProfile> & { model?: string }): ModelProfile {
+  const models: ModelEntry[] = raw.models?.length
+    ? raw.models.map((m) => ({ ...m }))
+    : [{ id: "m-default", model: raw.model ?? "" }];
+  const activeModelId =
+    raw.activeModelId && models.some((m) => m.id === raw.activeModelId)
+      ? raw.activeModelId
+      : models[0].id;
+  return {
+    id: raw.id ?? `p-${Math.random().toString(36).slice(2, 8)}`,
+    name: raw.name ?? "模型配置",
+    protocol: raw.protocol ?? "openai",
+    baseUrl: raw.baseUrl ?? "https://api.openai.com/v1",
+    apiKey: raw.apiKey ?? "",
+    apiKeyLast4: raw.apiKeyLast4,
+    hasKey: raw.hasKey,
+    models,
+    activeModelId,
+    temperature: raw.temperature ?? 0.7,
+    maxTokens: raw.maxTokens ?? 4096,
+    supportsVision: raw.supportsVision ?? true,
+    enabled: raw.enabled ?? true,
+  };
+}
+
 export const useSettings = create<SettingsState>((set, get) => ({
   ready: false,
   settings: DEFAULT_SETTINGS,
@@ -62,9 +88,9 @@ export const useSettings = create<SettingsState>((set, get) => ({
     const ai: AiSettings = {
       ...DEFAULT_AI_SETTINGS,
       ...savedAi,
-      profiles: savedAi?.profiles?.length
-        ? savedAi.profiles
-        : DEFAULT_AI_SETTINGS.profiles.map((p) => ({ ...p })),
+      profiles: (savedAi?.profiles?.length
+        ? savedAi.profiles.map(upgradeProfile)
+        : DEFAULT_AI_SETTINGS.profiles.map((p) => ({ ...p, models: p.models.map((m) => ({ ...m })) }))),
       permissions: {
         ...DEFAULT_AI_SETTINGS.permissions,
         ...(savedAi?.permissions ?? {}),

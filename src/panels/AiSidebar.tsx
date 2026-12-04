@@ -31,6 +31,7 @@ import {
 } from "../ai/agent";
 import { chatToWire } from "../ai/providers";
 import type { ChatAttachment, ChatImage, ChatMessage, ToolCallRecord } from "../types";
+import { activeModelOf, modelLabelOf } from "../types";
 import {
   attachmentsToPromptText,
   filesToAttachments,
@@ -1107,7 +1108,7 @@ export function AiSidebar() {
             <button
               type="button"
               className={`ai-model-chip${showModel ? " is-open" : ""}`}
-              title={t("ai.switchModel")}
+              title={`${profile?.name ?? ""} — ${profile ? activeModelOf(profile) || t("ai.switchModel") : t("ai.switchModel")}`}
               aria-label={t("ai.switchModel")}
               aria-haspopup="listbox"
               aria-expanded={showModel}
@@ -1118,27 +1119,56 @@ export function AiSidebar() {
             >
               <Icon name="ai" size={13} />
               <span className="ai-model-chip-name">
-                {profile?.model || profile?.name || t("ai.switchModel")}
+                {profile
+                  ? modelLabelOf(
+                      profile.models.find((m) => m.id === profile.activeModelId),
+                    ) || profile.name
+                  : t("ai.switchModel")}
               </span>
               <Icon name="chevronDown" size={12} />
             </button>
             {showModel && (
               <div className="ai-model-menu" role="listbox">
                 {ai.profiles.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    role="option"
-                    aria-selected={p.id === ai.activeProfileId}
-                    className={`ai-model-item${p.id === ai.activeProfileId ? " is-active" : ""}`}
-                    onClick={() => {
-                      setAi({ activeProfileId: p.id });
-                      setShowModel(false);
-                    }}
-                  >
-                    <span className="ai-model-item-name">{p.model || p.name}</span>
-                    <span className="ai-model-item-meta">{p.name} · {p.baseUrl}</span>
-                  </button>
+                  <div key={p.id} className="ai-model-group">
+                    <div className="ai-model-group-head">
+                      <span>{p.name}</span>
+                      <span className="ai-model-group-meta">
+                        {p.protocol === "anthropic" ? "Anthropic" : "OpenAI"}
+                      </span>
+                    </div>
+                    {p.models.map((m) => {
+                      const isActive =
+                        p.id === ai.activeProfileId && m.id === p.activeModelId;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          role="option"
+                          aria-selected={isActive}
+                          className={`ai-model-item${isActive ? " is-active" : ""}`}
+                          onClick={() => {
+                            setAi({
+                              activeProfileId: p.id,
+                              profiles: ai.profiles.map((x) =>
+                                x.id === p.id
+                                  ? { ...x, activeModelId: m.id }
+                                  : x,
+                              ),
+                            });
+                            setShowModel(false);
+                          }}
+                        >
+                          <span className="ai-model-item-name">
+                            {modelLabelOf(m)}
+                          </span>
+                          {m.label ? (
+                            <span className="ai-model-item-meta">{m.model}</span>
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                  </div>
                 ))}
               </div>
             )}

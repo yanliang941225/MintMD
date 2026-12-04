@@ -4,6 +4,7 @@ import type {
   LlmProtocol,
   ModelProfile,
 } from "../types";
+import { activeModelOf } from "../types";
 
 /* ===================== Tool schemas (shared) ===================== */
 
@@ -86,6 +87,20 @@ async function httpPost(
   });
 }
 
+async function httpGet(
+  url: string,
+  headers: Record<string, string>,
+): Promise<HttpResult> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<HttpResult>("http_request", {
+    url,
+    method: "GET",
+    headers,
+    body: "",
+    timeoutSec: 30,
+  });
+}
+
 /* ===================== OpenAI-compatible ===================== */
 
 function toOpenAiMessages(msgs: WireMessage[]): unknown[] {
@@ -139,7 +154,7 @@ async function chatOpenAi(
 ): Promise<void> {
   const url = `${profile.baseUrl.replace(/\/$/, "")}/chat/completions`;
   const payload: Record<string, unknown> = {
-    model: profile.model,
+    model: activeModelOf(profile),
     temperature: profile.temperature,
     max_tokens: profile.maxTokens,
     messages: toOpenAiMessages(msgs),
@@ -312,7 +327,7 @@ async function chatAnthropic(
     .map((m) => m.content)
     .join("\n\n");
   const payload: Record<string, unknown> = {
-    model: profile.model,
+    model: activeModelOf(profile),
     max_tokens: profile.maxTokens,
     temperature: profile.temperature,
     messages: toAnthropicMessages(msgs),
@@ -474,6 +489,35 @@ export async function testProfile(profile: ModelProfile): Promise<string> {
   );
   if (err) throw new Error(err);
   return result.trim() || "(无回复)";
+}
+
+/**
+ * List model ids from the provider endpoint (`GET /models`).
+ * Used by Settings to auto-fill the model list under a config.
+ */
+export async function listModels(profile: ModelProfile): Promise<string[]> {
+  const base = profile.baseUrl.replace(/\/$/, "");
+  const headers: Record<string, string> =
+    profile.protocol === "anthropic"
+      ? {
+          "x-api-key": profile.apiKey,
+          "anthropic-version": "2023-06-01",
+        }
+      : { Authorization: `Bearer ${profile.apiKey}` };
+  const url =
+    profile.protocol === "anthropic"
+      ? "https://api.anthropic.com/v1/models"
+      : `${base}/models`;
+  const res = await httpGet(url, headers);
+  if (res.status >= 400) {
+    throw new Error(`HTTP ${res.status}: ${res.body.slice(0, 120)}`);
+  }
+  const parsed = JSON.parse(res.body) as {
+    data?: { id?: string }[];
+  };
+  return (parsed.data ?? [])
+    .map((d) => d.id)
+    .filter((id): id is string => typeof id === "string" && id.length > 0);
 }
 
 export function protocolLabel(p: LlmProtocol): string {

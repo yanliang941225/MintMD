@@ -11,12 +11,14 @@ import { useUi } from "../stores/ui";
 import {
   DEFAULT_MODEL_PROFILES,
   WRITING_STYLES,
+  activeModelOf,
   type LlmProtocol,
+  type ModelEntry,
   type ModelProfile,
   type PermissionMode,
 } from "../types";
 import { ShortcutsSettings } from "./ShortcutsSettings";
-import { testProfile } from "../ai/providers";
+import { listModels, testProfile } from "../ai/providers";
 import { clearSessionGrants } from "../ai/permissions";
 import {
   RECOMMENDED_MCP,
@@ -81,6 +83,7 @@ function ModelEditor({
   onTest,
   onSaveKey,
   onClearKey,
+  onFetchModels,
 }: {
   profile: ModelProfile;
   onChange: (patch: Partial<ModelProfile>) => void;
@@ -88,6 +91,7 @@ function ModelEditor({
   onTest: () => void;
   onSaveKey: (value: string) => void;
   onClearKey: () => void;
+  onFetchModels: () => void;
 }) {
   const { t } = useI18n();
   const [keyDraft, setKeyDraft] = useState("");
@@ -168,12 +172,83 @@ function ModelEditor({
             )}
           </div>
         </Field>
-        <Field label={t("models.modelId")}>
-          <input
-            value={profile.model}
-            onChange={(e) => onChange({ model: e.target.value })}
-            placeholder="gpt-4o / claude-sonnet-4-…"
-          />
+        <Field label={t("models.modelList")}>
+          <div className="model-list">
+            {profile.models.map((m, i) => (
+              <div key={m.id} className="model-row">
+                <input
+                  value={m.model}
+                  placeholder="gpt-4o / claude-sonnet-4-…"
+                  onChange={(e) => {
+                    const models = profile.models.map((x, j) =>
+                      j === i ? { ...x, model: e.target.value } : x,
+                    );
+                    onChange({ models });
+                  }}
+                />
+                <input
+                  className="model-label-input"
+                  value={m.label ?? ""}
+                  placeholder={t("models.labelOptional")}
+                  onChange={(e) => {
+                    const models = profile.models.map((x, j) =>
+                      j === i ? { ...x, label: e.target.value || undefined } : x,
+                    );
+                    onChange({ models });
+                  }}
+                />
+                <button
+                  type="button"
+                  className="icon-btn"
+                  title={t("models.setDefault")}
+                  aria-label={t("models.setDefault")}
+                  disabled={profile.activeModelId === m.id}
+                  onClick={() => onChange({ activeModelId: m.id })}
+                >
+                  <Icon name="target" size={13} />
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  title={t("models.removeModel")}
+                  aria-label={t("models.removeModel")}
+                  disabled={profile.models.length <= 1}
+                  onClick={() => {
+                    const models = profile.models.filter((_, j) => j !== i);
+                    const activeModelId =
+                      profile.activeModelId === m.id
+                        ? models[0].id
+                        : profile.activeModelId;
+                    onChange({ models, activeModelId });
+                  }}
+                >
+                  <Icon name="close" size={13} />
+                </button>
+              </div>
+            ))}
+            <div className="model-list-actions">
+              <button
+                type="button"
+                className="ghost-btn"
+                onClick={() => {
+                  const entry: ModelEntry = {
+                    id: `m-${Math.random().toString(36).slice(2, 8)}`,
+                    model: "",
+                  };
+                  onChange({ models: [...profile.models, entry] });
+                }}
+              >
+                {t("models.addModel")}
+              </button>
+              <button
+                type="button"
+                className="ghost-btn"
+                onClick={onFetchModels}
+              >
+                {t("models.fetchModels")}
+              </button>
+            </div>
+          </div>
         </Field>
         <Field label={t("models.temperature", { value: profile.temperature })}>
           <input
@@ -233,7 +308,7 @@ function ModelsSection() {
               {p.protocol === "anthropic"
                 ? t("models.anthropic")
                 : t("models.openai")}{" "}
-              · {p.model || t("models.notSet")}）
+              · {activeModelOf(p) || t("models.notSet")}）
             </option>
           ))}
         </select>
@@ -277,6 +352,33 @@ function ModelsSection() {
             void clearProfileKey(p.id).then(() =>
               showToast(t("toast.keyCleared")),
             );
+          }}
+          onFetchModels={() => {
+            setBusyId(p.id);
+            void listModels(p)
+              .then((ids) => {
+                if (!ids.length) {
+                  showToast(t("models.fetchEmpty"));
+                  return;
+                }
+                const seen = new Set(p.models.map((m) => m.model));
+                const added = ids
+                  .filter((id) => !seen.has(id))
+                  .map<ModelEntry>((id) => ({
+                    id: `m-${Math.random().toString(36).slice(2, 8)}`,
+                    model: id,
+                  }));
+                if (!added.length) {
+                  showToast(t("models.fetchUpToDate"));
+                  return;
+                }
+                updateProfile(p.id, { models: [...p.models, ...added] });
+                showToast(t("models.fetchOk", { n: added.length }));
+              })
+              .catch((e) =>
+                showToast(t("toast.testConnFail", { error: String(e) })),
+              )
+              .finally(() => setBusyId(null));
           }}
         />
       ))}
