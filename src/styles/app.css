@@ -1265,6 +1265,57 @@
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
+/* Quick writing-style switcher on the status bar */
+.status-style {
+  position: relative;
+  margin-left: auto;
+}
+
+.status-style .status-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.status-style-menu {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0;
+  min-width: 120px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  z-index: 80;
+}
+
+.status-style-item {
+  appearance: none;
+  border: none;
+  background: transparent;
+  text-align: left;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--fg);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.status-style-item:hover {
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+}
+
+.status-style-item.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 650;
+}
+
 /* ===== AI prominence ===== */
 .ai-cta-btn {
   appearance: none;

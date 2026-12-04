@@ -70,6 +70,8 @@ function AppInner() {
   const [leftTab, setLeftTab] = useState<"files" | "outline" | "history">("files");
   const [exporting, setExporting] = useState(false);
   const [styleOpen, setStyleOpen] = useState(false);
+  const [statusStyleOpen, setStatusStyleOpen] = useState(false);
+  const statusStyleRef = useRef<HTMLDivElement>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
@@ -231,6 +233,18 @@ function AppInner() {
     }
     el.textContent = settings.customCss || "";
   }, [settings.customCss]);
+
+  // Click outside the status style menu closes it
+  useEffect(() => {
+    if (!statusStyleOpen) return;
+    const onDoc = (e: MouseEvent) => {
+      if (statusStyleRef.current && !statusStyleRef.current.contains(e.target as Node)) {
+        setStatusStyleOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [statusStyleOpen]);
 
   // Open a blank document on first launch (guard StrictMode double-run)
   const bootstrapped = useRef(false);
@@ -948,6 +962,39 @@ function AppInner() {
             >
               {settings.autoSave ? k("status.autoSaveOn") : k("status.autoSaveOff")}
             </button>
+            <div className="status-style" ref={statusStyleRef}>
+              <button
+                type="button"
+                className={`status-toggle${statusStyleOpen ? " is-on" : ""}`}
+                title={k("settings.writingStyle")}
+                aria-label={k("settings.writingStyle")}
+                onClick={() => setStatusStyleOpen((v) => !v)}
+              >
+                {WRITING_STYLES.find((s) => s.id === settings.writingStyle)?.label ??
+                  k("settings.writingStyle")}
+                <Icon name="chevronDown" size={11} />
+              </button>
+              {statusStyleOpen && (
+                <div className="status-style-menu" role="menu">
+                  {WRITING_STYLES.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      role="menuitem"
+                      className={`status-style-item${
+                        settings.writingStyle === s.id ? " is-active" : ""
+                      }`}
+                      onClick={() => {
+                        useSettings.getState().setSetting("writingStyle", s.id);
+                        setStatusStyleOpen(false);
+                      }}
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
             {exporting && <span>{k("status.exporting")}</span>}
           </footer>
         </section>
