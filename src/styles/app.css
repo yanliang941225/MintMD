@@ -467,6 +467,12 @@
   margin-top: 8px;
 }
 
+.ai-msg-actions .ghost-btn {
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 7px;
+}
+
 
 
 
@@ -1016,6 +1022,55 @@
   background: transparent;
   color: inherit;
   cursor: pointer;
+}
+
+/* Live editor selection chip — chat will target this excerpt */
+.ai-sel-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 12px 8px;
+  padding: 5px 8px 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  font-size: 11px;
+  color: var(--fg-muted);
+  min-width: 0;
+}
+
+.ai-sel-label {
+  font-weight: 700;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.ai-sel-preview {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg);
+  font-weight: 550;
+}
+
+.ai-sel-clear {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--fg-muted);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.ai-sel-clear:hover {
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+  color: var(--fg);
 }
 
 

@@ -103,6 +103,11 @@ export function AiSidebar() {
   const [showPerms, setShowPerms] = useState(false);
   const [showModel, setShowModel] = useState(false);
   const modelRef = useRef<HTMLDivElement>(null);
+  /** Live editor selection — chat targets this when non-null. */
+  const [sel, setSel] = useState<{ from: number; to: number; text: string } | null>(null);
+  const selIgnored = useRef(false);
+  /** Assistant message id → captured replace range. */
+  const [selTargets, setSelTargets] = useState<Record<string, { from: number; to: number }>>({});
   const ai = useSettings((s) => s.ai);
   const setAi = useSettings((s) => s.setAi);
   const aiSidebarWidth = useSettings((s) => s.settings.aiSidebarWidth);
@@ -156,6 +161,39 @@ export function AiSidebar() {
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
   }, [showPerms, showModel]);
+
+  // Track the editor selection so chat can target it
+  useEffect(() => {
+    let timer = 0;
+    const onSel = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (selIgnored.current) return;
+        const ed = getLiveEditor();
+        if (!ed) {
+          setSel(null);
+          return;
+        }
+        const { from, to, empty } = ed.state.selection;
+        if (empty || from === to) {
+          setSel(null);
+          return;
+        }
+        const text = ed.state.doc.textBetween(from, to, " ");
+        if (!text.trim()) {
+          setSel(null);
+          return;
+        }
+        setSel({ from, to, text });
+      }, 40);
+    };
+    document.addEventListener("selectionchange", onSel);
+    return () => {
+      document.removeEventListener("selectionchange", onSel);
+      window.clearTimeout(timer);
+    };
+  }, []);
+
   const fileRef = useRef<HTMLInputElement>(null);
 
   const profile = useMemo(
@@ -298,6 +336,11 @@ export function AiSidebar() {
     // @mentions → pull referenced files into context
     const resolved = await resolveMentions(text);
     text = resolved.text;
+    // selection present → the reply should rewrite that excerpt
+    const selNow = sel;
+    if (selNow) {
+      text = `${text}\n\n【选区内容】\n${selNow.text}`;
+    }
     // record the user's words first — never lose them to a config error
     const images: ChatImage[] = attachments
       .filter((a) => a.kind === "image")
@@ -321,6 +364,9 @@ export function AiSidebar() {
     setBusy(true);
 
     const asstId = uid();
+    if (selNow) {
+      setSelTargets((m) => ({ ...m, [asstId]: { from: selNow.from, to: selNow.to } }));
+    }
     appendMessage({
       id: asstId,
       role: "assistant",
@@ -418,16 +464,26 @@ export function AiSidebar() {
     // Insert mode: write the answer into the document as well
     if (ai.chatQueue?.mode === "insert" && acc.trim()) {
       const ed = getLiveEditor();
-      const block = `\n\n${acc.trim()}\n\n`;
+      const block = acc.trim();
+      const target = selNow
+        ? { from: selNow.from, to: selNow.to }
+        : selTargets[asstId];
       if (ed && useUi.getState().viewMode === "write") {
-        ed.chain().focus().insertContentAt(ed.state.doc.content.size, block).run();
+        if (target) {
+          ed.chain().focus().deleteRange(target).insertContent(block).run();
+        } else {
+          ed.chain()
+            .focus()
+            .insertContentAt(ed.state.doc.content.size, `\n\n${block}\n\n`)
+            .run();
+        }
       } else {
         useWorkspace.getState().getActive() &&
           useWorkspace
             .getState()
             .setContent(
               useWorkspace.getState().getActive()!.id,
-              `${useWorkspace.getState().getActive()!.content}${block}`,
+              `${useWorkspace.getState().getActive()!.content}\n\n${block}\n\n`,
             );
       }
     }
@@ -449,6 +505,45 @@ export function AiSidebar() {
     void filesToAttachments(files).then((list) => {
       setAttachments((prev) => [...prev, ...list]);
     });
+  };
+
+  /** Put the assistant answer back over the captured selection. */
+  const replaceSel = (asstId: string) => {
+    const msg = messages.find((m) => m.id === asstId);
+    const target = selTargets[asstId];
+    if (!msg?.content.trim() || !target) return;
+    const ed = getLiveEditor();
+    if (!ed) return;
+    selIgnored.current = true;
+    ed
+      .chain()
+      .focus()
+      .deleteRange({ from: target.from, to: target.to })
+      .insertContent(msg.content.trim())
+      .run();
+    setSel(null);
+    setSelTargets((m) => {
+      const next = { ...m };
+      delete next[asstId];
+      return next;
+    });
+    showToast(t("toast.aiReplace"));
+    window.setTimeout(() => {
+      selIgnored.current = false;
+    }, 300);
+  };
+
+  const insertAnswer = (asstId: string) => {
+    const msg = messages.find((m) => m.id === asstId);
+    if (!msg?.content.trim()) return;
+    const ed = getLiveEditor();
+    if (!ed) return;
+    ed
+      .chain()
+      .focus()
+      .insertContentAt(ed.state.doc.content.size, `\n\n${msg.content.trim()}\n\n`)
+      .run();
+    showToast(t("toast.aiInsert"));
   };
 
   return (
@@ -672,6 +767,26 @@ export function AiSidebar() {
               ))}
               {m.error && <span className="ai-error">{m.error}</span>}
               </div>
+              {m.role === "assistant" && !m.streaming && m.content.trim() && (
+                <div className="ai-msg-actions">
+                  {selTargets[m.id] && (
+                    <button
+                      type="button"
+                      className="ghost-btn"
+                      onClick={() => replaceSel(m.id)}
+                    >
+                      {t("ai.replaceSelection")}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="ghost-btn"
+                    onClick={() => insertAnswer(m.id)}
+                  >
+                    {t("ai.insertToDoc")}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
           ),
@@ -755,6 +870,31 @@ export function AiSidebar() {
               </button>
             ))}
           </div>
+        </div>
+      )}
+
+      {sel && (
+        <div className="ai-sel-chip" title={t("ai.selChipHint")}>
+          <Icon name="edit" size={11} />
+          <span className="ai-sel-label">{t("ai.selChip")} · {sel.text.length} 字</span>
+          <span className="ai-sel-preview">
+            {sel.text.length > 36 ? `${sel.text.slice(0, 36)}…` : sel.text}
+          </span>
+          <button
+            type="button"
+            className="ai-sel-clear"
+            title={t("ai.selClear")}
+            aria-label={t("ai.selClear")}
+            onClick={() => {
+              selIgnored.current = true;
+              setSel(null);
+              window.setTimeout(() => {
+                selIgnored.current = false;
+              }, 300);
+            }}
+          >
+            ×
+          </button>
         </div>
       )}
 
