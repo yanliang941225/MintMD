@@ -516,6 +516,21 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
         });
       }
 
+      // Reading mode = pure preview: no tool bar, no resize grip, no
+      // click-to-edit — just the rendered figure.
+      const syncChrome = () => {
+        const reading = useUi.getState().viewMode === "read";
+        bar.style.display = reading ? "none" : "";
+        if (reading) {
+          grip.style.display = "none";
+          figure.style.cursor = "default";
+        } else if (isBoard) {
+          figure.style.cursor = "pointer";
+        }
+      };
+      syncChrome();
+      const unsubscribeUi = useUi.subscribe(() => syncChrome());
+
       // Initial layout — prefer the node attr, fall back to a `height:` line
       // in the source so the size survives markdown export/import.
       codeArea.value = node.textContent;
@@ -563,6 +578,7 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
         destroy: () => {
           cancelled = true;
           themeObserver.disconnect();
+          unsubscribeUi();
           dispose?.();
         },
         stopEvent: (event) => dom.contains(event.target as globalThis.Node),
