@@ -434,11 +434,13 @@
 /* AI sidebar */
 .ai-sidebar {
   width: 320px;
+  flex: 0 0 auto;
   border-left: 1px solid var(--border);
   background: var(--bg-elevated);
   display: flex;
   flex-direction: column;
   min-height: 0;
+  position: relative;
 }
 
 
@@ -993,12 +995,25 @@
 
 .ai-model-select {
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: 10px;
   background: var(--bg);
   color: var(--fg);
-  font-size: 11px;
-  padding: 4px 6px;
-  max-width: 110px;
+  font-size: 12px;
+  padding: 7px 10px;
+  min-width: 0;
+}
+
+/* Model picker sits directly under the composer input */
+.ai-model-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--fg-muted);
+}
+
+.ai-model-row .ai-model-select {
+  flex: 1;
+  max-width: none;
 }
 
 .ai-attachments {
@@ -1786,6 +1801,40 @@
   position: relative;
 }
 
+/* Draggable width handle on the AI sidebar's left edge */
+.panel-resize-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -3px;
+  width: 7px;
+  cursor: col-resize;
+  z-index: 30;
+  touch-action: none;
+}
+
+.panel-resize-handle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 1px;
+  background: transparent;
+  transition: background 120ms ease, width 120ms ease;
+}
+
+.panel-resize-handle:hover::after,
+.panel-resize-handle.is-active::after {
+  background: var(--accent);
+  width: 2px;
+}
+
+.ai-sidebar.is-resizing {
+  user-select: none;
+  cursor: col-resize;
+}
+
 /* AI sidebar drag & drop affordance */
 .ai-sidebar.is-dragover {
   outline: 2px dashed var(--accent);
@@ -2354,17 +2403,7 @@
   bottom: calc(100% + 6px);
 }
 
-/* Bottom input row: model + permissions + agent, left of the send button */
-
-
-.ai-input-actions .ai-model-select {
-  max-width: 150px;
-  min-width: 96px;
-  flex: 1;
-  font-size: 11px;
-  padding: 5px 6px;
-}
-
+/* Bottom input row: permissions + agent + attach, left of the send button */
 .ai-input-actions .perm-quick {
   position: relative;
   display: inline-flex;

@@ -215,6 +215,7 @@ export const zhCN = {
   "ai.permAlways": "总是允许",
   "ai.permDeny": "拒绝",
   "ai.switchModel": "切换模型",
+  "ai.resizeHint": "拖拽调节宽度（双击复位）",
   "ai.toggleAgent": "切换 Agent 模式",
 
   /* ---------- selection AI ---------- */

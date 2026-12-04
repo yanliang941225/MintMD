@@ -25,6 +25,7 @@ import {
   formatSize,
 } from "../ai/attachments";
 import { Icon } from "../ui/Icon";
+import { usePanelResize } from "../ui/use-panel-resize";
 
 function uid() {
   return Math.random().toString(36).slice(2, 10);
@@ -60,6 +61,16 @@ export function AiSidebar() {
   const [showPerms, setShowPerms] = useState(false);
   const ai = useSettings((s) => s.ai);
   const setAi = useSettings((s) => s.setAi);
+  const aiSidebarWidth = useSettings((s) => s.settings.aiSidebarWidth);
+  const setSetting = useSettings((s) => s.setSetting);
+  const panelResize = usePanelResize({
+    side: "right",
+    width: aiSidebarWidth,
+    setWidth: (w) => setSetting("aiSidebarWidth", w),
+    min: 300,
+    max: 860,
+    defaultWidth: 320,
+  });
   const perms = ai.permissions;
   const patchPerms = (patch: Partial<typeof perms>) =>
     setAi({ permissions: { ...perms, ...patch } });
@@ -395,7 +406,8 @@ export function AiSidebar() {
 
   return (
     <aside
-      className={`ai-sidebar${dragOver ? " is-dragover" : ""}`}
+      className={`ai-sidebar${dragOver ? " is-dragover" : ""}${panelResize.resizing ? " is-resizing" : ""}`}
+      style={{ width: panelResize.displayWidth }}
       onDragOver={(e) => {
         e.preventDefault();
         setDragOver(true);
@@ -408,6 +420,17 @@ export function AiSidebar() {
         if (dt?.files?.length) addFiles(dt.files);
       }}
     >
+      <div
+        className={`panel-resize-handle${panelResize.resizing ? " is-active" : ""}`}
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={t("ai.resizeHint")}
+        title={t("ai.resizeHint")}
+        onPointerDown={panelResize.onPointerDown}
+        onPointerMove={panelResize.onPointerMove}
+        onPointerUp={panelResize.onPointerUp}
+        onDoubleClick={panelResize.onDoubleClick}
+      />
       <div className="panel-header">
         <span className="panel-title">{t("ai.title")}</span>
         <div className="panel-actions">
@@ -835,12 +858,14 @@ export function AiSidebar() {
             }
           }}
         />
-        <div className="ai-input-actions">
+        <div className="ai-model-row">
+          <Icon name="ai" size={13} />
           <select
             className="ai-model-select"
             value={ai.activeProfileId}
             onChange={(e) => setAi({ activeProfileId: e.target.value })}
             title={`${t("ai.switchModel")} — ${profile?.name ?? ""}（${profile?.baseUrl ?? ""}）`}
+            aria-label={t("ai.switchModel")}
           >
             {ai.profiles.map((p) => (
               <option key={p.id} value={p.id}>
@@ -848,6 +873,8 @@ export function AiSidebar() {
               </option>
             ))}
           </select>
+        </div>
+        <div className="ai-input-actions">
           <span className="perm-quick" ref={permRef}>
             <button
               type="button"

@@ -214,6 +214,7 @@ export const enUS: Record<MessageKey, string> = {
   "ai.permAlways": "Always allow",
   "ai.permDeny": "Deny",
   "ai.switchModel": "Switch model",
+  "ai.resizeHint": "Drag to resize (double-click to reset)",
   "ai.toggleAgent": "Toggle agent mode",
 
   /* ---------- selection AI ---------- */
