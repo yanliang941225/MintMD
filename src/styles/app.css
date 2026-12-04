@@ -24,6 +24,11 @@
   border-bottom: 1px solid var(--border);
 }
 
+/* collapse button sits at the far right of the tab row */
+.sidebar-tabs > .icon-btn {
+  margin-left: auto;
+}
+
 .sidebar-tab {
   appearance: none;
   border: none;
