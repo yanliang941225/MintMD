@@ -21,6 +21,7 @@ import { useChatSessions } from "./stores/chat-sessions";
 import { isTauri } from "./lib/tauri";
 import { exportDocument } from "./export/export";
 import { pickAndStoreImage, saveImageBytes } from "./lib/image-store";
+import { outlineFromMarkdown } from "./lib/outline-tree";
 import { createSnapshot, docKeyFor } from "./lib/versions";
 import {
   onImageEditRequest,
@@ -211,6 +212,13 @@ function AppInner() {
       setPreviewContent(active.content);
     }, 150);
     return () => window.clearTimeout(timer);
+  }, [viewMode, active?.id, active?.content]);
+
+  // Source/split mode has no ProseMirror to walk — parse headings from text.
+  useEffect(() => {
+    if (viewMode === "write" || !active) return;
+    ui.setOutline(outlineFromMarkdown(active.content));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewMode, active?.id, active?.content]);
 
   // Keep the status-bar counts honest while editing source (split/源码).

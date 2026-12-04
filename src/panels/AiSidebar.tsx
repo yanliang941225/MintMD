@@ -7,6 +7,8 @@ import { useChatSessions } from "../stores/chat-sessions";
 import { SessionDrawer } from "./SessionDrawer";
 import { getLiveEditor } from "../editor/bridge";
 import { createSnapshot, docKeyFor } from "../lib/versions";
+import { AI_COMMANDS, filterCommands, type AiCommand } from "../ai/writing-commands";
+import { collectMentionItems, resolveMentions, type MentionItem } from "../ai/mentions";
 import { editorToMarkdown } from "../editor/MintEditor";
 import {
   buildSystemPrompt,
@@ -64,6 +66,12 @@ export function AiSidebar() {
   const [pendingPerm, setPendingPerm] = useState<PermissionPrompt | null>(null);
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
   const [dragOver, setDragOver] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [cmdQuery, setCmdQuery] = useState("");
+  const [mentionOpen, setMentionOpen] = useState(false);
+  const [mentionQuery, setMentionQuery] = useState("");
+  const [mentionItems, setMentionItems] = useState<MentionItem[]>([]);
+  const [acIndex, setAcIndex] = useState(0);
   const diagramCtx = useUi((s) => s.diagramAiContext);
   const setDiagramCtx = useUi((s) => s.setDiagramAiContext);
   const listRef = useRef<HTMLDivElement>(null);
@@ -204,8 +212,20 @@ export function AiSidebar() {
   };
 
   const send = async () => {
-    const text = input.trim();
-    if ((!text && attachments.length === 0) || busy) return;
+    const raw = input.trim();
+    if ((!raw && attachments.length === 0) || busy) return;
+
+    // /command → expand into a structured prompt
+    let text = raw;
+    const cmdMatch = /^\/([\w\u4e00-\u9fa5]+)\s*([\s\S]*)$/.exec(raw);
+    if (cmdMatch) {
+      const cmd = AI_COMMANDS.find((c) => c.id === cmdMatch[1] || c.label === cmdMatch[1]);
+      if (cmd) text = cmd.build(cmdMatch[2].trim());
+    }
+
+    // @mentions → pull referenced files into context
+    const resolved = await resolveMentions(text);
+    text = resolved.text;
     // record the user's words first — never lose them to a config error
     const images: ChatImage[] = attachments
       .filter((a) => a.kind === "image")
@@ -269,7 +289,10 @@ export function AiSidebar() {
     await runAgentTurn({
       profile,
       wire: chatToWire(history),
-      systemPrompt: buildSystemPrompt(host, diagramHint),
+      systemPrompt: buildSystemPrompt(
+        host,
+        [diagramHint, resolved.context].filter(Boolean).join("\n\n"),
+      ),
       permissions: ai.permissions,
       host,
       useTools: ai.agentMode,
@@ -561,6 +584,52 @@ export function AiSidebar() {
         </div>
       )}
 
+      {(cmdOpen || mentionOpen) && (
+        <div className="ai-ac">
+          {cmdOpen &&
+            filterCommands(cmdQuery)
+              .slice(0, 8)
+              .map((c, i) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className={`ai-ac-item${i === acIndex ? " is-active" : ""}`}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    setInput(`/${c.id} `);
+                    setCmdOpen(false);
+                  }}
+                >
+                  <span className="ai-ac-title">{c.label}</span>
+                  <span className="ai-ac-hint">{c.hint}</span>
+                </button>
+              ))}
+          {mentionOpen &&
+            mentionItems
+              .filter((m) => m.label.toLowerCase().includes(mentionQuery.toLowerCase()))
+              .slice(0, 8)
+              .map((m, i) => (
+                <button
+                  key={m.token + i}
+                  type="button"
+                  className={`ai-ac-item${i === acIndex ? " is-active" : ""}`}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    setInput((prev) => prev.replace(/@[^@\s]*$/, `${m.token} `));
+                    setMentionOpen(false);
+                  }}
+                >
+                  <span className="ai-ac-title">
+                    <Icon name="fileNew" size={12} /> {m.label}
+                  </span>
+                  <span className="ai-ac-hint">
+                    {m.kind === "current" ? "当前文档" : m.kind === "open" ? "已打开" : "工作区"}
+                  </span>
+                </button>
+              ))}
+        </div>
+      )}
+
       <div className="ai-input-row">
         <textarea
           className="ai-input"
@@ -571,7 +640,6 @@ export function AiSidebar() {
               : t("ai.placeholderChat")
           }
           value={input}
-          onChange={(e) => setInput(e.target.value)}
           onPaste={(e) => {
             const items = e.clipboardData?.items ?? [];
             const files: File[] = [];
@@ -587,9 +655,71 @@ export function AiSidebar() {
             }
           }}
           onKeyDown={(e) => {
+            const list = cmdOpen
+              ? filterCommands(cmdQuery)
+              : mentionOpen
+                ? mentionItems.filter((m) =>
+                    m.label.toLowerCase().includes(mentionQuery.toLowerCase()),
+                  )
+                : [];
+            if ((cmdOpen || mentionOpen) && list.length) {
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                setAcIndex((i) => (i + 1) % list.length);
+                return;
+              }
+              if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setAcIndex((i) => (i - 1 + list.length) % list.length);
+                return;
+              }
+              if (e.key === "Enter" || e.key === "Tab") {
+                e.preventDefault();
+                if (cmdOpen) {
+                  const cmd = list[acIndex] as AiCommand;
+                  setInput(`/${cmd.id} `);
+                  setCmdOpen(false);
+                } else {
+                  const m = list[acIndex] as MentionItem;
+                  // replace the trailing @query with the token
+                  setInput((prev) =>
+                    prev.replace(/@[^@\s]*$/, `${m.token} `),
+                  );
+                  setMentionOpen(false);
+                }
+                setAcIndex(0);
+                return;
+              }
+              if (e.key === "Escape") {
+                setCmdOpen(false);
+                setMentionOpen(false);
+                return;
+              }
+            }
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
               void send();
+            }
+          }}
+          onChange={(e) => {
+            const v = e.target.value;
+            setInput(v);
+            const slash = /^\/([^\s]*)$/.exec(v);
+            const at = /@([^@\s]*)$/.exec(v);
+            if (slash) {
+              setCmdOpen(true);
+              setMentionOpen(false);
+              setCmdQuery(slash[1]);
+              setAcIndex(0);
+            } else if (at) {
+              setMentionOpen(true);
+              setCmdOpen(false);
+              setMentionQuery(at[1]);
+              setAcIndex(0);
+              void collectMentionItems().then(setMentionItems);
+            } else {
+              setCmdOpen(false);
+              setMentionOpen(false);
             }
           }}
         />

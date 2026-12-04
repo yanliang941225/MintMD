@@ -161,6 +161,12 @@ export const enUS: Record<MessageKey, string> = {
   "files.allFiles": "All files",
 
   /* ---------- outline ---------- */
+  "outline.depth": "Depth",
+  "outline.allLevels": "All",
+  "outline.collapseAll": "Collapse all",
+  "outline.expandAll": "Expand all",
+  "outline.collapseNode": "Collapse",
+  "outline.expandNode": "Expand",
   "outline.title": "Outline",
   "outline.empty": "Use headings (H1–H6) to build an outline",
   "outline.emptyHeading": "(empty heading)",

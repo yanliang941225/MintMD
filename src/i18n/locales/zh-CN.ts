@@ -162,6 +162,12 @@ export const zhCN = {
   "files.allFiles": "所有文件",
 
   /* ---------- outline ---------- */
+  "outline.depth": "显示级别",
+  "outline.allLevels": "全部",
+  "outline.collapseAll": "全部折叠",
+  "outline.expandAll": "全部展开",
+  "outline.collapseNode": "折叠",
+  "outline.expandNode": "展开",
   "outline.title": "大纲",
   "outline.empty": "使用标题（H1–H6）生成大纲",
   "outline.emptyHeading": "（空标题）",
