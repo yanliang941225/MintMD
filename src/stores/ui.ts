@@ -8,6 +8,8 @@ interface UiState {
   diagramAiContext: { language: string; source: string } | null;
   settingsOpen: boolean;
   viewMode: ViewMode;
+  /** History version being compared against the live document (editor-surface diff). */
+  compareTarget: { id: string; content: string; label: string } | null;
   findOpen: boolean;
   findQuery: string;
   replaceQuery: string;
@@ -21,6 +23,7 @@ interface UiState {
   setDiagramAiContext: (c: { language: string; source: string } | null) => void;
   setSettingsOpen: (open: boolean) => void;
   setViewMode: (mode: ViewMode) => void;
+  setCompareTarget: (t: UiState["compareTarget"]) => void;
   setFindOpen: (open: boolean) => void;
   setFindQuery: (q: string) => void;
   setReplaceQuery: (q: string) => void;
@@ -35,6 +38,7 @@ export const useUi = create<UiState>((set) => ({
   diagramAiContext: null,
   settingsOpen: false,
   viewMode: "write",
+  compareTarget: null,
   findOpen: false,
   findQuery: "",
   replaceQuery: "",
@@ -48,6 +52,7 @@ export const useUi = create<UiState>((set) => ({
   setDiagramAiContext: (c) => set({ diagramAiContext: c, aiOpen: true }),
   setSettingsOpen: (open) => set({ settingsOpen: open }),
   setViewMode: (mode) => set({ viewMode: mode }),
+  setCompareTarget: (t) => set({ compareTarget: t }),
   setFindOpen: (open) => set({ findOpen: open }),
   setFindQuery: (q) => set({ findQuery: q }),
   setReplaceQuery: (q) => set({ replaceQuery: q }),

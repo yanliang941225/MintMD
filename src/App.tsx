@@ -14,6 +14,7 @@ import { FindReplace } from "./panels/FindReplace";
 import { AiSidebar } from "./panels/AiSidebar";
 import { SettingsPage } from "./panels/SettingsPage";
 import { SelectionAiToolbar } from "./panels/SelectionAiToolbar";
+import { DiffEditor } from "./panels/DiffEditor";
 import { useSettings } from "./stores/settings";
 import { useWorkspace } from "./stores/workspace";
 import { useUi } from "./stores/ui";
@@ -90,6 +91,8 @@ function AppInner() {
 
   const active = ws.getActive();
   const viewMode = settings.viewMode;
+  const compareTarget = useUi((s) => s.compareTarget);
+  const setCompareTarget = useUi((s) => s.setCompareTarget);
   const toolbarVisible = settings.toolbarVisible;
 
   const setViewMode = (mode: ViewMode) => {
@@ -812,7 +815,36 @@ function AppInner() {
           )}
           <FindReplace />
 
-          {viewMode === "read" ? (
+          {compareTarget && active ? (
+            <DiffEditor
+              oldText={compareTarget.content}
+              newText={active.content}
+              label={compareTarget.label}
+              onClose={() => setCompareTarget(null)}
+              onApply={(merged) => {
+                void createSnapshot({
+                  docKey: docKeyFor(active.path, active.id),
+                  content: active.content,
+                  source: "restore",
+                  label: "对比合并前",
+                });
+                useWorkspace.getState().setContent(active.id, merged);
+                setCompareTarget(null);
+                ui.showToast(k("history.appliedSelection"));
+              }}
+              onUseAllOld={() => {
+                void createSnapshot({
+                  docKey: docKeyFor(active.path, active.id),
+                  content: active.content,
+                  source: "restore",
+                  label: "恢复前状态",
+                });
+                useWorkspace.getState().setContent(active.id, compareTarget.content);
+                setCompareTarget(null);
+                ui.showToast(k("history.restored"));
+              }}
+            />
+          ) : viewMode === "read" ? (
             <div className="editor-surface">
               {active ? (
                 <MintEditor

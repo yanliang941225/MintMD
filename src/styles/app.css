@@ -3641,3 +3641,166 @@
   border-radius: 999px;
   padding: 3px 9px;
 }
+
+/* ===== History version compare (inline in the editor surface) ===== */
+.diff-editor {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  background: var(--bg);
+}
+
+.diff-editor-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elevated);
+  flex-wrap: wrap;
+}
+
+.diff-editor-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--fg);
+}
+
+.diff-editor-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 24px 80px;
+}
+
+.diff-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 0 4px;
+  font-family: var(--editor-font-family, var(--font-ui));
+  font-size: var(--editor-font-size, 17px);
+  line-height: 1.55;
+  border-radius: 4px;
+}
+
+.diff-gutter {
+  width: 14px;
+  flex-shrink: 0;
+  text-align: center;
+  color: var(--fg-muted);
+  user-select: none;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.75;
+}
+
+.diff-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+  min-width: 0;
+  flex: 1;
+}
+
+.diff-row.is-ctx {
+  color: var(--fg);
+}
+
+.diff-row.is-old {
+  background: color-mix(in srgb, #ef4444 7%, transparent);
+  color: var(--fg-muted);
+}
+
+.diff-row.is-new {
+  background: color-mix(in srgb, #10b981 8%, transparent);
+}
+
+.diff-row.is-taken.is-old {
+  background: color-mix(in srgb, #ef4444 16%, transparent);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.diff-row.is-taken.is-new {
+  background: color-mix(in srgb, #10b981 18%, transparent);
+  font-weight: 600;
+}
+
+.diff-pick {
+  display: inline-flex;
+  gap: 4px;
+  flex-shrink: 0;
+  margin-left: 8px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.diff-row:hover .diff-pick,
+.diff-pick-btn.is-active {
+  opacity: 1;
+}
+
+.diff-pick-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--fg-muted);
+  font-size: 10.5px;
+  font-weight: 650;
+  padding: 2px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.diff-pick-btn.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  opacity: 1;
+}
+
+.diff-gap {
+  display: block;
+  width: 100%;
+  appearance: none;
+  border: none;
+  border-top: 1px dashed var(--border);
+  border-bottom: 1px dashed var(--border);
+  background: color-mix(in srgb, var(--fg) 3%, transparent);
+  color: var(--fg-muted);
+  font-size: 11.5px;
+  padding: 5px 12px;
+  margin: 4px 0;
+  cursor: pointer;
+  text-align: center;
+  border-radius: 4px;
+}
+
+.diff-gap:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.diff-summary {
+  font-size: 11.5px;
+  color: var(--fg-muted);
+}
+
+.diff-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.diff-actions .ghost-btn,
+.diff-actions .primary-btn {
+  font-size: 11.5px;
+  padding: 5px 11px;
+  border-radius: 8px;
+}

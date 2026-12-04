@@ -26,6 +26,7 @@ export function HistoryPanel() {
   const [versions, setVersions] = useState<DocVersion[]>([]);
   const [selected, setSelected] = useState<DocVersion | null>(null);
   const showToast = useUi((s) => s.showToast);
+  const setCompareTarget = useUi((s) => s.setCompareTarget);
 
   const docKey = active ? docKeyFor(active.path, active.id) : null;
 
@@ -104,6 +105,22 @@ export function HistoryPanel() {
                   {v.content.length.toLocaleString()} {t("history.chars")}
                 </div>
               </div>
+              <button
+                type="button"
+                className="ghost-btn history-restore"
+                title={t("history.compare")}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelected(v);
+                  setCompareTarget({
+                    id: v.id,
+                    content: v.content,
+                    label: `${SOURCE_LABEL[v.source] ?? v.source} · ${formatVersionTime(v.timestamp)}`,
+                  });
+                }}
+              >
+                {t("history.compare")}
+              </button>
               <button
                 type="button"
                 className="ghost-btn history-restore"

@@ -597,6 +597,17 @@ export const enUS: Record<MessageKey, string> = {
   "history.restore": "Restore",
   "history.restored": "Version restored",
   "history.chars": "chars",
+  "history.compare": "Compare",
+  "history.compareTitle": "Version compare",
+  "history.diffSame": "Identical to the current document",
+  "history.useHistory": "Use history",
+  "history.keepCurrent": "Keep current",
+  "history.allHistory": "All history",
+  "history.allCurrent": "All current",
+  "history.applySelection": "Apply selection",
+  "history.appliedSelection": "Merged as selected",
+  "history.diffSummary": "{n} changes · {m} using history",
+  "history.expandContext": "Show {n} context lines",
 
   /* ---------- image insert ---------- */
   "insert.image": "Insert image",

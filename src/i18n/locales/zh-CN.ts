@@ -593,6 +593,17 @@ export const zhCN = {
   "history.restore": "恢复",
   "history.restored": "已恢复该版本",
   "history.chars": "字",
+  "history.compare": "对比",
+  "history.compareTitle": "版本对比",
+  "history.diffSame": "与当前内容一致，没有差异",
+  "history.useHistory": "用历史版",
+  "history.keepCurrent": "保留当前",
+  "history.allHistory": "全部用历史",
+  "history.allCurrent": "全部用当前",
+  "history.applySelection": "应用所选",
+  "history.appliedSelection": "已按所选合并",
+  "history.diffSummary": "{n} 处改动 · {m} 处采用历史",
+  "history.expandContext": "展开 {n} 行上下文",
 
   /* ---------- image insert ---------- */
   "insert.image": "插入图片",
