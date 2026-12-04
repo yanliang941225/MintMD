@@ -538,9 +538,6 @@ function AppInner() {
           <button type="button" className="menu-btn" onClick={() => setImportOpen(true)}>
             {k("menu.import")}
           </button>
-          <button type="button" className="menu-btn" onClick={() => setHelpOpen(true)}>
-            {k("help.title")}
-          </button>
           <div className="menu-dropdown">
             <button type="button" className="menu-btn">
               {k("menu.export")} ▾
