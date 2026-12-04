@@ -2929,6 +2929,9 @@ select:focus {
   display: flex;
   flex-direction: column;
   gap: 1px;
+  /* command menu is a control, not prose — never show text selection */
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .ai-ac-item {
@@ -2942,6 +2945,8 @@ select:focus {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .ai-ac-item.is-active,
@@ -2965,6 +2970,9 @@ select:focus {
 .ai-ac-hint {
   font-size: 10.5px;
   color: var(--fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* MCP / Skills extension cards */
