@@ -126,8 +126,7 @@ export function FileTree() {
 
   return (
     <div className="panel file-tree">
-      <div className="panel-header">
-        <span className="panel-title">{t("files.title")}</span>
+      <div className="panel-header is-actions-only">
         <div className="panel-actions">
           <button
             type="button"

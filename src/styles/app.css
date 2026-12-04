@@ -358,7 +358,7 @@
   border: none;
   background: transparent;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   width: 100%;
   text-align: left;
@@ -366,18 +366,43 @@
   font-size: 13px;
   color: var(--fg);
   cursor: pointer;
-  border-radius: 6px;
+  border-radius: 7px;
 }
 
 .outline-item:hover {
   background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
+.outline-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Level badge gets visual weight by depth */
 .outline-level {
-  font-size: 10px;
+  font-size: 9.5px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  min-width: 28px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  text-align: center;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+  color: var(--fg);
+}
+
+.outline-row[data-level="2"] .outline-level {
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
   color: var(--fg-muted);
-  font-weight: 700;
-  min-width: 18px;
+}
+
+.outline-row[data-level="3"] .outline-level,
+.outline-row[data-level="4"] .outline-level,
+.outline-row[data-level="5"] .outline-level,
+.outline-row[data-level="6"] .outline-level {
+  background: transparent;
+  color: var(--fg-muted);
 }
 
 .outline-text {
@@ -2774,15 +2799,83 @@ select:focus {
   color: var(--fg);
 }
 
-/* Outline tree */
+/* Outline tree — single action row (the tab already names the panel) */
+.outline-head {
+  gap: 8px;
+  padding: 8px 12px;
+  justify-content: space-between;
+}
+
+.outline-head .outline-depth {
+  flex: 1;
+  min-width: 0;
+  max-width: 170px;
+}
+
+/* Panel headers that only host actions: push them to the right */
+.panel-header.is-actions-only {
+  justify-content: flex-end;
+  padding: 6px 10px;
+}
+
 .outline-depth {
   border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
+  border-radius: 7px;
+  background-color: var(--bg);
   color: var(--fg);
+  font-size: 11.5px;
+  font-weight: 600;
+  height: 26px;
+  padding: 0 28px 0 10px;
+}
+
+/* Two-up segmented control for collapse / expand */
+.seg-group {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.seg-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  width: 30px;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-muted);
+  cursor: pointer;
+  padding: 0;
+  transition: background 100ms ease, color 100ms ease;
+}
+
+.seg-btn + .seg-btn {
+  border-left: 1px solid var(--border);
+}
+
+.seg-btn:hover {
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  color: var(--fg);
+}
+
+.seg-btn:active {
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+}
+
+/* icon + word — unambiguous, e.g. 收起 / 展开 */
+.seg-btn.is-label {
+  width: auto;
+  gap: 4px;
+  padding: 0 10px;
   font-size: 11px;
-  padding: 3px 5px;
-  max-width: 76px;
+  font-weight: 650;
+  white-space: nowrap;
 }
 
 .outline-tree {

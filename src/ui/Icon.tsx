@@ -44,6 +44,8 @@ export type IconName =
   | "chevronLeft"
   | "chevronDown"
   | "chevronRight"
+  | "collapseAll"
+  | "expandAll"
   | "copy"
   | "delete"
   | "edit"
@@ -112,6 +114,8 @@ const P: Record<IconName, string> = {
   chevronLeft: '<path d="m15 18-6-6 6-6"/>',
   chevronDown: '<path d="m6 9 6 6 6-6"/>',
   chevronRight: '<path d="m9 18 6-6-6-6"/>',
+  collapseAll: '<path d="m7 12 5-5 5 5"/><path d="m7 19 5-5 5 5"/>',
+  expandAll: '<path d="m7 5 5 5 5-5"/><path d="m7 12 5 5 5-5"/>',
   copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
   delete: '<path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>',
   edit: '<path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/>',

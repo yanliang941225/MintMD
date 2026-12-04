@@ -164,10 +164,13 @@ export const enUS: Record<MessageKey, string> = {
   "files.allFiles": "All files",
 
   /* ---------- outline ---------- */
-  "outline.depth": "Depth",
-  "outline.allLevels": "All",
-  "outline.collapseAll": "Collapse all",
-  "outline.expandAll": "Expand all",
+  "outline.depth": "Show depth",
+  "outline.allLevels": "All levels",
+  "outline.upToLevel": "Up to level {n}",
+  "outline.collapseAll": "Collapse all headings",
+  "outline.expandAll": "Expand all headings",
+  "outline.collapseShort": "Collapse",
+  "outline.expandShort": "Expand",
   "outline.collapseNode": "Collapse",
   "outline.expandNode": "Expand",
   "outline.title": "Outline",

@@ -50,40 +50,41 @@ export function Outline() {
 
   return (
     <div className="panel outline-panel">
-      <div className="panel-header">
-        <span className="panel-title">{t("outline.title")}</span>
-        <div className="panel-actions">
-          <select
-            className="outline-depth"
-            value={maxLevel}
-            title={t("outline.depth")}
-            aria-label={t("outline.depth")}
-            onChange={(e) => setMaxLevel(Number(e.target.value))}
-          >
-            {LEVEL_OPTIONS.map((n) => (
-              <option key={n} value={n}>
-                H1–H{n}
-              </option>
-            ))}
-            <option value={99}>{t("outline.allLevels")}</option>
-          </select>
+      <div className="panel-header outline-head">
+        <select
+          className="outline-depth"
+          value={maxLevel}
+          title={t("outline.depth")}
+          aria-label={t("outline.depth")}
+          onChange={(e) => setMaxLevel(Number(e.target.value))}
+        >
+          <option value={99}>{t("outline.allLevels")}</option>
+          {LEVEL_OPTIONS.map((n) => (
+            <option key={n} value={n}>
+              {t("outline.upToLevel", { n })}
+            </option>
+          ))}
+        </select>
+        <div className="seg-group" role="group" aria-label={t("outline.title")}>
           <button
             type="button"
-            className="icon-btn"
+            className="seg-btn is-label"
             title={t("outline.collapseAll")}
             aria-label={t("outline.collapseAll")}
             onClick={collapseAll}
           >
-            <Icon name="chevronRight" size={13} />
+            <Icon name="collapseAll" size={12} />
+            {t("outline.collapseShort")}
           </button>
           <button
             type="button"
-            className="icon-btn"
+            className="seg-btn is-label"
             title={t("outline.expandAll")}
             aria-label={t("outline.expandAll")}
             onClick={expandAll}
           >
-            <Icon name="chevronDown" size={13} />
+            <Icon name="expandAll" size={12} />
+            {t("outline.expandShort")}
           </button>
         </div>
       </div>
@@ -96,6 +97,7 @@ export function Outline() {
             <div
               key={node.id}
               className="outline-row"
+              data-level={node.level}
               style={{ paddingLeft: 6 + depth * 14 }}
             >
               <button

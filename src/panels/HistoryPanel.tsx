@@ -59,8 +59,7 @@ export function HistoryPanel() {
 
   return (
     <div className="panel history-panel">
-      <div className="panel-header">
-        <span className="panel-title">{t("history.title")}</span>
+      <div className="panel-header is-actions-only">
         <div className="panel-actions">
           <button
             type="button"

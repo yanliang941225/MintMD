@@ -165,10 +165,13 @@ export const zhCN = {
   "files.allFiles": "所有文件",
 
   /* ---------- outline ---------- */
-  "outline.depth": "显示级别",
-  "outline.allLevels": "全部",
-  "outline.collapseAll": "全部折叠",
-  "outline.expandAll": "全部展开",
+  "outline.depth": "显示层级",
+  "outline.allLevels": "全部层级",
+  "outline.upToLevel": "显示到 {n} 级",
+  "outline.collapseAll": "收起全部标题",
+  "outline.expandAll": "展开全部标题",
+  "outline.collapseShort": "收起",
+  "outline.expandShort": "展开",
   "outline.collapseNode": "折叠",
   "outline.expandNode": "展开",
   "outline.title": "大纲",
