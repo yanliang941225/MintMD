@@ -6,6 +6,7 @@ import { useUi } from "../stores/ui";
 import { useChatSessions } from "../stores/chat-sessions";
 import { SessionDrawer } from "./SessionDrawer";
 import { getLiveEditor } from "../editor/bridge";
+import { createSnapshot, docKeyFor } from "../lib/versions";
 import { editorToMarkdown } from "../editor/MintEditor";
 import {
   buildSystemPrompt,
@@ -86,6 +87,15 @@ export function AiSidebar() {
       const ed = getLiveEditor();
       const ws = useWorkspace.getState();
       const active = ws.getActive();
+      // Version history: snapshot BEFORE the AI touches the document.
+      if (active) {
+        void createSnapshot({
+          docKey: docKeyFor(active.path, active.id),
+          content: active.content,
+          source: "ai",
+          label: `AI ${operation === "replace" ? "替换" : operation === "insert" ? "插入" : "追加"}前`,
+        });
+      }
       if (ed) {
         if (operation === "replace") {
           ed.commands.setContent(content, true);
@@ -111,6 +121,15 @@ export function AiSidebar() {
     },
     replaceDiagram: (language, source) => {
       const ed = getLiveEditor();
+      const active = useWorkspace.getState().getActive();
+      if (active) {
+        void createSnapshot({
+          docKey: docKeyFor(active.path, active.id),
+          content: active.content,
+          source: "ai",
+          label: `AI 修改 ${language} 图形前`,
+        });
+      }
       if (!ed) return false;
       const ctx = useUi.getState().diagramAiContext;
       let replaced = false;

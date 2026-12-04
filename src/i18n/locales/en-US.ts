@@ -522,6 +522,15 @@ export const enUS: Record<MessageKey, string> = {
   "slash.dateHint": "Today's date",
   "slash.noResults": "No matching elements",
 
+  /* ---------- history ---------- */
+  "history.title": "History",
+  "history.current": "Current",
+  "history.empty": "No saved versions yet",
+  "history.noDoc": "No document open",
+  "history.restore": "Restore",
+  "history.restored": "Version restored",
+  "history.chars": "chars",
+
   /* ---------- image insert ---------- */
   "insert.image": "Insert image",
   "insert.pickFile": "Choose file…",

@@ -9,6 +9,7 @@ import { ViewModeSwitch } from "./editor/ViewModeSwitch";
 import { getLiveEditor } from "./editor/bridge";
 import { FileTree } from "./panels/FileTree";
 import { Outline } from "./panels/Outline";
+import { HistoryPanel } from "./panels/HistoryPanel";
 import { FindReplace } from "./panels/FindReplace";
 import { AiSidebar } from "./panels/AiSidebar";
 import { SettingsPage } from "./panels/SettingsPage";
@@ -20,6 +21,7 @@ import { useChatSessions } from "./stores/chat-sessions";
 import { isTauri } from "./lib/tauri";
 import { exportDocument } from "./export/export";
 import { pickAndStoreImage, saveImageBytes } from "./lib/image-store";
+import { createSnapshot, docKeyFor } from "./lib/versions";
 import {
   onImageEditRequest,
   type ImageEditRequest,
@@ -60,9 +62,10 @@ function AppInner() {
   const resolvedTheme = useSettings((s) => s.resolvedTheme);
   const ws = useWorkspace();
   const ui = useUi();
-  const [leftTab, setLeftTab] = useState<"files" | "outline">("files");
+  const [leftTab, setLeftTab] = useState<"files" | "outline" | "history">("files");
   const [exporting, setExporting] = useState(false);
   const saveTimers = useRef<Map<string, number>>(new Map());
+  const lastAutoSnapshot = useRef<Map<string, number>>(new Map());
   const sourceRef = useRef<SourceEditorHandle>(null);
   const [imageEdit, setImageEdit] = useState<ImageEditorSource | null>(null);
   const [clipOpen, setClipOpen] = useState(false);
@@ -176,6 +179,20 @@ function AppInner() {
         window.setTimeout(() => {
           timers.delete(id);
           void useWorkspace.getState().saveFile(id);
+          const f = useWorkspace.getState().files.find((x) => x.id === id);
+          if (f) {
+            const now = Date.now();
+            const last = lastAutoSnapshot.current.get(id) ?? 0;
+            if (now - last > 45_000) {
+              lastAutoSnapshot.current.set(id, now);
+              void createSnapshot({
+                docKey: docKeyFor(f.path, f.id),
+                content: f.content,
+                source: "auto",
+                label: "自动保存",
+              });
+            }
+          }
         }, 500),
       );
     }
@@ -276,6 +293,14 @@ function AppInner() {
       return;
     }
     const ok = await ws.saveFile(file.id);
+    if (ok) {
+      void createSnapshot({
+        docKey: docKeyFor(file.path, file.id),
+        content: file.content,
+        source: "manual",
+        label: "手动保存",
+      });
+    }
     ui.showToast(ok ? k("toast.saved") : k("toast.saveFailed"));
   };
 
@@ -525,6 +550,14 @@ function AppInner() {
               </button>
               <button
                 type="button"
+                className={`sidebar-tab${leftTab === "history" ? " is-active" : ""}`}
+                title={k("history.title")}
+                onClick={() => setLeftTab("history")}
+              >
+                {k("history.title")}
+              </button>
+              <button
+                type="button"
                 className="icon-btn"
                 title={k("action.hideSidebar", { shortcut: "⌘\\" })}
                 aria-label={k("action.hideSidebar", { shortcut: "" })}
@@ -533,7 +566,13 @@ function AppInner() {
                 <Icon name="chevronLeft" size={16} />
               </button>
             </div>
-            {leftTab === "files" ? <FileTree /> : <Outline />}
+            {leftTab === "files" ? (
+              <FileTree />
+            ) : leftTab === "history" ? (
+              <HistoryPanel />
+            ) : (
+              <Outline />
+            )}
           </aside>
         )}
 
@@ -714,6 +753,12 @@ function AppInner() {
             const id = useWorkspace.getState().openNew();
             useWorkspace.getState().setContent(id, result.markdown);
             useWorkspace.getState().renameFile(id, `${result.title}.md`);
+            void createSnapshot({
+              docKey: `untitled:${id}`,
+              content: result.markdown,
+              source: "import",
+              label: `导入 ${result.title}`,
+            });
             ui.showToast(k("toast.imported", { title: result.title }));
           }}
         />
