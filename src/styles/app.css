@@ -107,7 +107,9 @@
   z-index: 50;
 }
 
-.menu-dropdown:hover .menu-dropdown-content {
+.menu-dropdown:hover .menu-dropdown-content,
+.menu-dropdown:focus-within .menu-dropdown-content,
+.menu-dropdown.is-open .menu-dropdown-content {
   display: flex;
   flex-direction: column;
 }

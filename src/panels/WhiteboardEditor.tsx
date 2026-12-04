@@ -8,7 +8,7 @@ import { ShapePalette } from "./ShapePalette";
 import { ClassEditor, type ClassSpec } from "./ClassEditor";
 import {
   classBoxCustom,
-  nextDropPosition,
+  scaleSymbol,
   type PaletteItem,
 } from "./whiteboard-palette";
 
@@ -96,6 +96,7 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
     y: number;
   } | null>(null);
   const modalRef = useRef<HTMLDivElement>(null);
+  const dropCascade = useRef(0);
   const excalidrawApi = useRef<{
     getSceneElements: () => unknown[];
     getAppState: () => Record<string, unknown>;
@@ -131,6 +132,38 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
     setDirty(true);
   };
 
+  /** Scene-space center of the current viewport (where new symbols land). */
+  const getViewportCenter = useCallback((): { x: number; y: number } => {
+    const api = excalidrawApi.current as unknown as {
+      getAppState: () => {
+        zoom?: { value: number };
+        scrollX?: number;
+        scrollY?: number;
+        offsetLeft?: number;
+        offsetTop?: number;
+        width?: number;
+        height?: number;
+      };
+    } | null;
+    if (!api) return { x: 240, y: 200 };
+    const s = api.getAppState();
+    const zoom = s.zoom?.value ?? 1;
+    const w = s.width ?? 800;
+    const h = s.height ?? 600;
+    return {
+      x: w / 2 / zoom - (s.scrollX ?? 0),
+      y: h / 2 / zoom - (s.scrollY ?? 0),
+    };
+  }, []);
+
+  /** Small cascade so consecutive drops don't stack exactly on top. */
+  const dropPos = useCallback(() => {
+    const c = getViewportCenter();
+    dropCascade.current = (dropCascade.current + 1) % 5;
+    const k = dropCascade.current;
+    return { x: c.x - 60 + k * 18, y: c.y - 40 + k * 18 };
+  }, [getViewportCenter]);
+
   /** Drop a palette symbol onto the canvas at a cascading position. */
   const insertPaletteItem = (item: PaletteItem) => {
     if (item.needsEdit === "class") {
@@ -139,10 +172,24 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
       setClassEditorOpen(true);
       return;
     }
-    const { x, y } = nextDropPosition();
-    const els = item.build(x, y);
+    const { x, y } = dropPos();
+    const els = scaleSymbol(item.build(x, y));
     if (item.isConnector) autoBindConnectors(els);
     appendElements(els);
+    // keep the fresh symbols in view
+    window.setTimeout(() => {
+      const api = excalidrawApi.current as unknown as {
+        scrollToContent?: (els: unknown[], opts?: Record<string, unknown>) => void;
+        getSceneElements: () => unknown[];
+      } | null;
+      if (api?.scrollToContent && els[0]) {
+        try {
+          api.scrollToContent(els, { fitToViewport: false, animate: true });
+        } catch {
+          /* older API shape */
+        }
+      }
+    }, 30);
   };
 
   /**
@@ -222,20 +269,122 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
     }
   };
 
-  /** One-click: switch to the arrow tool so hovering shapes shows anchors. */
+  /**
+   * Bind arrows whose endpoints sit near a shape (snap-to-element).
+   * Covers arrows the user draws by hand, not just palette connectors.
+   */
+  const snapUnboundArrows = useCallback((els: unknown[]): unknown[] => {
+    type E = {
+      type: string;
+      id: string;
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      points?: number[][];
+      startBinding?: { elementId: string } | null;
+      endBinding?: { elementId: string } | null;
+      boundElements?: unknown[] | null;
+      isDeleted?: boolean;
+    };
+    const list = els as E[];
+    const shapes = list.filter(
+      (e) =>
+        !e.isDeleted &&
+        (e.type === "rectangle" || e.type === "ellipse" || e.type === "diamond"),
+    );
+    if (!shapes.length) return els;
+    let changed = false;
+    const patched = new Map<string, E>();
+    const getShape = (s: E) => {
+      let p = patched.get(s.id);
+      if (!p) {
+        p = { ...s };
+        patched.set(s.id, p);
+      }
+      return p;
+    };
+
+    const nearest = (px_: number, py: number, exclude: string) => {
+      let best: E | null = null;
+      let bestD = 90; // snap radius (scene units)
+      for (const s of shapes) {
+        if (s.id === exclude) continue;
+        const cx = s.x + s.width / 2;
+        const cy = s.y + s.height / 2;
+        const d = Math.hypot(cx - px_, cy - py);
+        // also accept if the endpoint is inside the shape
+        const inside =
+          px_ >= s.x && px_ <= s.x + s.width && py >= s.y && py <= s.y + s.height;
+        if (inside || d < bestD) {
+          bestD = inside ? 0 : d;
+          best = s;
+        }
+      }
+      return best;
+    };
+
+    const out = list.map((e) => {
+      if (e.isDeleted || e.type !== "arrow") return e;
+      const pts = e.points ?? [
+        [0, 0],
+        [e.width, e.height],
+      ];
+      const s0 = { x: e.x + pts[0][0], y: e.y + pts[0][1] };
+      const s1 = {
+        x: e.x + pts[pts.length - 1][0],
+        y: e.y + pts[pts.length - 1][1],
+      };
+      const copy = { ...e };
+      if (!copy.startBinding) {
+        const n = nearest(s0.x, s0.y, e.id);
+        if (n) {
+          copy.startBinding = { elementId: n.id, focus: 0, gap: 4 } as never;
+          const target = getShape(n);
+          target.boundElements = [
+            ...(target.boundElements ?? []),
+            { id: e.id, type: "arrow" },
+          ];
+          changed = true;
+        }
+      }
+      if (!copy.endBinding) {
+        const n = nearest(s1.x, s1.y, e.id);
+        if (n && n.id !== (copy.startBinding as { elementId?: string } | null)?.elementId) {
+          copy.endBinding = { elementId: n.id, focus: 0, gap: 4 } as never;
+          const target = getShape(n);
+          target.boundElements = [
+            ...(target.boundElements ?? []),
+            { id: e.id, type: "arrow" },
+          ];
+          changed = true;
+        }
+      }
+      return copy;
+    });
+    if (!changed) return els;
+    // merge patched shapes back into the result
+    return out.map((e) => patched.get((e as E).id) ?? e);
+  }, []);
+  /** One-click: switch to the arrow tool so dragging from a shape edge connects. */
   const activateConnectTool = () => {
     const api = excalidrawApi.current as unknown as {
       setAppState?: (s: Record<string, unknown>) => void;
       setActiveTool?: (t: { type: string }) => void;
     } | null;
-    setConnectActive((v) => !v);
-    if (!api) return;
-    // Excalidraw API exposes setActiveTool on the app instance in 0.18
-    if (typeof api.setActiveTool === "function") {
-      api.setActiveTool({ type: "arrow" });
-    } else if (typeof api.setAppState === "function") {
-      api.setAppState({ activeTool: { type: "arrow" } });
-    }
+    setConnectActive((v) => {
+      const next = !v;
+      if (api) {
+        if (typeof api.setActiveTool === "function") {
+          api.setActiveTool({ type: next ? "arrow" : "selection" });
+        } else if (typeof api.setAppState === "function") {
+          api.setAppState({
+            activeTool: { type: next ? "arrow" : "selection" },
+          });
+        }
+      }
+      return next;
+    });
   };
 
   const insertCustomClass = (spec: ClassSpec) => {
@@ -262,8 +411,8 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
         return;
       }
     }
-    const { x, y } = nextDropPosition();
-    appendElements(classBoxCustom(x, y, spec.name, spec.attributes, spec.methods));
+    const { x, y } = dropPos();
+    appendElements(scaleSymbol(classBoxCustom(x, y, spec.name, spec.attributes, spec.methods)));
     setEditingClass(null);
   };
 
@@ -422,10 +571,15 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
               excalidrawApi.current = api as unknown as typeof excalidrawApi.current;
             }}
             onChange={(elements, appState, files) => {
+              const drawing = (appState as { newElement?: unknown; draggingElement?: unknown }).newElement
+                || (appState as { draggingElement?: unknown }).draggingElement;
+              // Snap-to-shape only once the arrow is released
+              const source = elements as unknown as unknown[];
+              const snapped = drawing ? source : snapUnboundArrows(source);
               latest.current = {
                 type: "excalidraw",
                 version: 2,
-                elements: elements as unknown[],
+                elements: snapped as unknown[],
                 appState: appState as unknown as Record<string, unknown>,
                 files: files as unknown as Record<string, unknown>,
               };

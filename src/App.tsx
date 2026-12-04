@@ -678,7 +678,7 @@ function AppInner() {
           >
             <Icon name="ai" size={15} /> AI
           </button>
-          <span className="menu-dropdown" style={{ position: "relative", display: "inline-flex" }}>
+          <span className={`menu-dropdown${styleOpen ? " is-open" : ""}`} style={{ position: "relative", display: "inline-flex" }}>
             <button
               type="button"
               className="icon-btn"

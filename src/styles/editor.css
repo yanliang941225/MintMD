@@ -285,7 +285,10 @@
   scrollbar-width: thin;
 }
 
-/* Popover menus must escape the toolbar's scroll clip */
+/* Popover menus must escape the toolbar's scroll clip.
+   :hover/:focus-within cover all browsers; :has() is progressive. */
+.editor-toolbar:hover,
+.editor-toolbar:focus-within,
 .editor-toolbar:has(.table-picker),
 .editor-toolbar:has(.menu-dropdown-content),
 .editor-toolbar:has(.diagram-menu) {

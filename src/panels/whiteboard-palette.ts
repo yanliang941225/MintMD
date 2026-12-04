@@ -12,6 +12,9 @@
 
 export type El = Record<string, any>;
 
+/** Palette symbols are authored at full size then scaled down for comfort. */
+const Z = 0.72;
+
 let seq = 0;
 function uid(): string {
   seq += 1;
@@ -589,6 +592,30 @@ export function flowSubprocess(x = 80, y = 80): El[] {
 
 /* ==================== Common ==================== */
 
+/**
+ * Scale a built symbol group uniformly around its top-left.
+ * Keeps relative layout (text vs box vs lines) while shrinking to `Z`.
+ */
+export function scaleSymbol(els: El[], z: number = Z): El[] {
+  if (!els.length || z === 1) return els;
+  const ox = Math.min(...els.map((e) => e.x ?? 0));
+  const oy = Math.min(...els.map((e) => e.y ?? 0));
+  return els.map((e) => {
+    const copy: El = { ...e };
+    copy.x = ox + ((e.x ?? 0) - ox) * z;
+    copy.y = oy + ((e.y ?? 0) - oy) * z;
+    copy.width = (e.width ?? 0) * z;
+    copy.height = (e.height ?? 0) * z;
+    if (typeof e.fontSize === "number") {
+      copy.fontSize = Math.max(10, Math.round(e.fontSize * z));
+    }
+    if (Array.isArray(e.points)) {
+      copy.points = e.points.map(([px_, py]: number[]) => [px_ * z, py * z]);
+    }
+    return copy;
+  });
+}
+
 export function stickyNote(x = 80, y = 80): El[] {
   const g = uid();
   const w = 200;
@@ -880,10 +907,12 @@ export function basicElbow(x = 80, y = 80): El[] {
 
 /**
  * Give a shape empty boundElements so Excalidraw offers connection
- * anchors when the arrow tool hovers it.
+ * anchors when the arrow tool hovers it. Unfilled shapes stay clickable
+ * in their interior thanks to a white (invisible on white canvas) fill.
  */
 function bindable(el: El): El {
   if (el.boundElements === null) el.boundElements = [];
+  if (el.backgroundColor === "transparent") el.backgroundColor = "#ffffff";
   return el;
 }
 

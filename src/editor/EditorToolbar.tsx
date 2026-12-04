@@ -81,7 +81,7 @@ function OverflowMenu({ children }: { children: React.ReactNode }) {
   }, [open]);
 
   return (
-    <span className="menu-dropdown tb-overflow" ref={ref}>
+    <span className={`menu-dropdown tb-overflow${open ? " is-open" : ""}`} ref={ref}>
       <button
         type="button"
         className={`tb-btn${open ? " is-active" : ""}`}
@@ -149,7 +149,7 @@ function ImageMenu({ onInsert }: { onInsert: () => void }) {
   };
 
   return (
-    <span className="menu-dropdown" style={{ position: "relative", display: "inline-flex" }}>
+    <span className={`menu-dropdown${open ? " is-open" : ""}`} style={{ position: "relative", display: "inline-flex" }}>
       <button
         type="button"
         className={`tb-btn${open ? " is-active" : ""}`}
@@ -189,7 +189,7 @@ function TableMenu({ onInsert }: { onInsert: (spec: TableSpec) => void }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   return (
-    <span className="menu-dropdown" style={{ position: "relative", display: "inline-flex" }}>
+    <span className={`menu-dropdown${open ? " is-open" : ""}`} style={{ position: "relative", display: "inline-flex" }}>
       <button
         type="button"
         className={`tb-btn${open ? " is-active" : ""}`}
@@ -238,7 +238,7 @@ function DiagramMenu({
   const items = diagramInsertItems();
 
   return (
-    <div className="menu-dropdown" ref={ref} style={{ position: "relative" }}>
+    <div className={`menu-dropdown${open ? " is-open" : ""}`} ref={ref} style={{ position: "relative" }}>
       <button
         type="button"
         className={`tb-btn${open ? " is-active" : ""}`}
