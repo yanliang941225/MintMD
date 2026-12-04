@@ -3,7 +3,7 @@ import type { Editor } from "@tiptap/react";
 import { subscribeLiveEditor, getLiveEditor } from "./bridge";
 import type { SourceEditorHandle } from "./SourceEditor";
 import type { ViewMode } from "../types";
-import { diagramInsertItems } from "../diagrams";
+import { diagramInsertItems, installBuiltinDiagrams } from "../diagrams";
 import { useI18n } from "../i18n";
 import { Icon, TextMark, type IconName } from "../ui/Icon";
 import { TableActions, TablePicker, type TableSpec } from "./TablePicker";
@@ -234,6 +234,7 @@ function DiagramMenu({
     return () => document.removeEventListener("mousedown", onDoc);
   }, [open]);
 
+  installBuiltinDiagrams();
   const items = diagramInsertItems();
 
   return (
