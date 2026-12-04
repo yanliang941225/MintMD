@@ -1,0 +1,139 @@
+/**
+ * Writing styles (Typora-like themes) for the document surface.
+ * Each preset is a set of CSS variables scoped by
+ * `documentElement[data-writing-style]`. Dark app theme still applies
+ * its own palette on top.
+ */
+
+/* ===== default: modern sans (baseline already in editor.css) ===== */
+
+/* ===== GitHub ===== */
+[data-writing-style="github"] .mint-prose {
+  --font-editor: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans",
+    "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-family: var(--font-editor);
+  font-size: 16px;
+  line-height: 1.75;
+  color: #24292f;
+}
+[data-writing-style="github"] .mint-prose h1 {
+  border-bottom: 1px solid #d0d7de;
+  padding-bottom: 0.3em;
+}
+[data-writing-style="github"] .mint-prose h2 {
+  border-bottom: 1px solid #d0d7de;
+  padding-bottom: 0.3em;
+}
+[data-writing-style="github"] .mint-prose pre {
+  background: #f6f8fa;
+  border: 1px solid #d0d7de;
+}
+[data-writing-style="github"] .mint-prose code {
+  color: #0550ae;
+}
+[data-writing-style="github"] .mint-prose blockquote {
+  border-left: 4px solid #d0d7de;
+  background: transparent;
+}
+
+/* ===== Newsprint: serif, warm paper ===== */
+[data-writing-style="newsprint"] .mint-prose {
+  --font-editor: Georgia, "Source Han Serif SC", "Songti SC", "Times New Roman",
+    serif;
+  font-family: var(--font-editor);
+  font-size: 18px;
+  line-height: 1.85;
+  color: #3a3226;
+}
+[data-writing-style="newsprint"] .mint-prose h1,
+[data-writing-style="newsprint"] .mint-prose h2,
+[data-writing-style="newsprint"] .mint-prose h3 {
+  font-family: Georgia, "Source Han Serif SC", "Songti SC", serif;
+  font-weight: 700;
+  color: #2b2117;
+  letter-spacing: 0.01em;
+}
+[data-writing-style="newsprint"] .mint-prose blockquote {
+  border-left-color: #c8a96e;
+  background: #fbf7ef;
+}
+[data-writing-style="newsprint"] .mint-prose pre {
+  background: #f4efe4;
+  border-color: #e2d8c3;
+}
+
+/* ===== Pixyll: elegant serif, big headings ===== */
+[data-writing-style="pixyll"] .mint-prose {
+  --font-editor: "Iowan Old Style", "Source Han Serif SC", Georgia, serif;
+  font-family: var(--font-editor);
+  font-size: 19px;
+  line-height: 1.9;
+  color: #222;
+}
+[data-writing-style="pixyll"] .mint-prose h1 {
+  font-size: 2.35em;
+  letter-spacing: -0.02em;
+}
+[data-writing-style="pixyll"] .mint-prose h2 {
+  font-size: 1.75em;
+}
+[data-writing-style="pixyll"] .mint-prose blockquote {
+  border-left-width: 4px;
+  font-style: italic;
+}
+
+/* ===== Night: dark writing surface ===== */
+[data-writing-style="night"] .mint-prose {
+  color: #c9d1d9;
+}
+[data-writing-style="night"] .mint-prose h1,
+[data-writing-style="night"] .mint-prose h2,
+[data-writing-style="night"] .mint-prose h3,
+[data-writing-style="night"] .mint-prose h4 {
+  color: #e6edf3;
+}
+[data-writing-style="night"] .mint-prose code {
+  background: #161b22;
+  color: #79c0ff;
+}
+[data-writing-style="night"] .mint-prose pre {
+  background: #161b22;
+  border-color: #30363d;
+}
+[data-writing-style="night"] .mint-prose blockquote {
+  border-left-color: #4b5563;
+  background: #161b22;
+  color: #9ca3af;
+}
+[data-writing-style="night"] .mint-prose table th {
+  background: #21262d;
+}
+[data-writing-style="night"] .mint-prose a {
+  color: #58a6ff;
+}
+
+/* ===== Minimal: high whitespace, no decoration ===== */
+[data-writing-style="minimal"] .mint-prose {
+  font-family: "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 16px;
+  line-height: 1.95;
+  letter-spacing: 0.01em;
+}
+[data-writing-style="minimal"] .mint-prose h1,
+[data-writing-style="minimal"] .mint-prose h2,
+[data-writing-style="minimal"] .mint-prose h3 {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+[data-writing-style="minimal"] .mint-prose pre {
+  border: none;
+  background: #f4f4f5;
+}
+[data-writing-style="minimal"] .mint-prose blockquote {
+  border-left: 2px solid #10b981;
+  background: transparent;
+}
+[data-writing-style="minimal"] .mint-prose hr {
+  border: none;
+  border-top: 1px solid #e4e4e7;
+}

@@ -336,6 +336,8 @@ export const zhCN = {
   "settings.autoSave": "自动保存",
   "settings.spellcheck": "拼写检查",
   "settings.restoreView": "启动时恢复上次视图模式",
+  "settings.writingStyle": "写作样式",
+  "toast.renamed": "已重命名为 {name}",
   "settings.theme": "主题",
   "settings.themeSystem": "跟随系统（当前 {mode}）",
   "settings.themeLight": "浅色",

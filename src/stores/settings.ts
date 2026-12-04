@@ -152,6 +152,9 @@ export const useSettings = create<SettingsState>((set, get) => ({
       applyTheme(t);
       set({ resolvedTheme: t });
     }
+    if (key === "writingStyle") {
+      document.documentElement.setAttribute("data-writing-style", String(value));
+    }
     if (key === "fontSize") {
       document.documentElement.style.setProperty(
         "--editor-font-size",

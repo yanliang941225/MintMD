@@ -35,6 +35,7 @@ import { ImportDialog } from "./panels/ImportDialog";
 import { WhiteboardEditor } from "./panels/WhiteboardEditor";
 import { onWhiteboardEdit } from "./editor/whiteboard-bus";
 import { Icon } from "./ui/Icon";
+import { WRITING_STYLES } from "./types";
 import {
   I18nProvider,
   detectLocale,
@@ -64,6 +65,9 @@ function AppInner() {
   const ui = useUi();
   const [leftTab, setLeftTab] = useState<"files" | "outline" | "history">("files");
   const [exporting, setExporting] = useState(false);
+  const [styleOpen, setStyleOpen] = useState(false);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
   const saveTimers = useRef<Map<string, number>>(new Map());
   const lastAutoSnapshot = useRef<Map<string, number>>(new Map());
   const sourceRef = useRef<SourceEditorHandle>(null);
@@ -359,6 +363,33 @@ function AppInner() {
     }
   };
 
+  /** Rename a tab; also renames the file on disk when it is saved. */
+  const commitRename = async (id: string) => {
+    setRenamingId(null);
+    const next = renameDraft.trim();
+    const file = useWorkspace.getState().files.find((f) => f.id === id);
+    if (!file || !next || next === file.name) return;
+    const name = /\.md$/i.test(next) ? next : `${next}.md`;
+    if (file.path) {
+      try {
+        const newPath = file.path.replace(/[^/\\]+$/, name);
+        const { rename } = await import("@tauri-apps/plugin-fs");
+        await rename(file.path, newPath);
+        useWorkspace.setState((s) => ({
+          files: s.files.map((f) =>
+            f.id === id ? { ...f, name, path: newPath } : f,
+          ),
+        }));
+        ui.showToast(k("toast.renamed", { name }));
+        return;
+      } catch (e) {
+        ui.showToast(String(e));
+        return;
+      }
+    }
+    useWorkspace.getState().renameFile(id, name);
+  };
+
   const toggleTheme = () => {
     const next = resolvedTheme === "dark" ? "light" : "dark";
     useSettings.getState().setTheme(next);
@@ -429,11 +460,35 @@ function AppInner() {
               type="button"
               className={`tab${f.id === ws.activeId ? " is-active" : ""}`}
               onClick={() => ws.setActive(f.id)}
+              onDoubleClick={() => {
+                setRenamingId(f.id);
+                setRenameDraft(f.name);
+              }}
+              title={f.name}
             >
-              <span className="tab-name">
-                {f.dirty ? "● " : ""}
-                {f.name}
-              </span>
+              {renamingId === f.id ? (
+                <input
+                  className="tab-rename"
+                  value={renameDraft}
+                  autoFocus
+                  onChange={(e) => setRenameDraft(e.target.value)}
+                  onBlur={() => void commitRename(f.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void commitRename(f.id);
+                    } else if (e.key === "Escape") {
+                      setRenamingId(null);
+                    }
+                  }}
+                  onClick={(e) => e.stopPropagation()}
+                />
+              ) : (
+                <span className="tab-name">
+                  {f.dirty ? "● " : ""}
+                  {f.name}
+                </span>
+              )}
               <span
                 className="tab-close"
                 onClick={(e) => {
@@ -512,6 +567,42 @@ function AppInner() {
           >
             <Icon name="ai" size={15} /> AI
           </button>
+          <span className="menu-dropdown" style={{ position: "relative", display: "inline-flex" }}>
+            <button
+              type="button"
+              className="icon-btn"
+              title={k("settings.writingStyle")}
+              aria-label={k("settings.writingStyle")}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setStyleOpen((v) => !v)}
+            >
+              <Icon name="edit" size={16} />
+            </button>
+            {styleOpen && (
+              <div
+                className="menu-dropdown-content"
+                style={{ right: 0, left: "auto", minWidth: 140 }}
+              >
+                {WRITING_STYLES.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => {
+                      useSettings.getState().setSetting("writingStyle", s.id);
+                      setStyleOpen(false);
+                    }}
+                    style={
+                      settings.writingStyle === s.id
+                        ? { color: "var(--accent)", fontWeight: 700 }
+                        : undefined
+                    }
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </span>
           <button
             type="button"
             className="icon-btn"

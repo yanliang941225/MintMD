@@ -335,6 +335,8 @@ export const enUS: Record<MessageKey, string> = {
   "settings.autoSave": "Auto-save",
   "settings.spellcheck": "Spell check",
   "settings.restoreView": "Restore last view mode on launch",
+  "settings.writingStyle": "Writing style",
+  "toast.renamed": "Renamed to {name}",
   "settings.theme": "Theme",
   "settings.themeSystem": "Follow system (currently {mode})",
   "settings.themeLight": "Light",

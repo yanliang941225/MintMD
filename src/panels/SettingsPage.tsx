@@ -10,6 +10,7 @@ import { useSettings } from "../stores/settings";
 import { useUi } from "../stores/ui";
 import {
   DEFAULT_MODEL_PROFILES,
+  WRITING_STYLES,
   type LlmProtocol,
   type ModelProfile,
   type PermissionMode,
@@ -658,6 +659,25 @@ export function SettingsPage() {
       case "appearance":
         return (
           <>
+            <Field label={t("settings.writingStyle")}>
+              <div className="style-grid">
+                {WRITING_STYLES.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    className={`style-card${settings.writingStyle === s.id ? " is-active" : ""}`}
+                    data-style={s.id}
+                    onClick={() => setSetting("writingStyle", s.id)}
+                  >
+                    <span className="style-card-preview">
+                      <span className="style-card-h">H1 标题</span>
+                      <span className="style-card-p">正文文字 Aa 文字</span>
+                    </span>
+                    <span className="style-card-name">{s.label}</span>
+                  </button>
+                ))}
+              </div>
+            </Field>
             <Field label={t("settings.theme")}>
               <select
                 value={settings.theme}

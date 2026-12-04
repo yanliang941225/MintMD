@@ -2575,3 +2575,81 @@
   background: color-mix(in srgb, var(--fg) 5%, transparent);
   text-align: center;
 }
+
+/* Writing style picker */
+.style-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.style-card {
+  appearance: none;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  padding: 12px;
+  cursor: pointer;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.style-card.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.style-card-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border-radius: 8px;
+  background: #fff;
+  color: #222;
+  min-height: 72px;
+}
+
+.style-card-h {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.style-card-p {
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.style-card-name {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* per-card font hints */
+.style-card[data-style="newsprint"] .style-card-preview,
+.style-card[data-style="pixyll"] .style-card-preview {
+  font-family: Georgia, "Songti SC", serif;
+}
+
+.style-card[data-style="night"] .style-card-preview {
+  background: #161b22;
+  color: #c9d1d9;
+}
+
+.style-card[data-style="minimal"] .style-card-preview {
+  background: #fff;
+  letter-spacing: 0.02em;
+}
+
+/* tab rename input */
+.tab-rename {
+  width: 110px;
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+  padding: 2px 6px;
+  font-size: 12px;
+  background: var(--bg);
+  color: var(--fg);
+}

@@ -1,5 +1,23 @@
 export type ThemeMode = "system" | "light" | "dark";
 
+/** Writing style preset for the document surface (Typora-like themes). */
+export type WritingStyle =
+  | "default"
+  | "github"
+  | "newsprint"
+  | "pixyll"
+  | "night"
+  | "minimal";
+
+export const WRITING_STYLES: { id: WritingStyle; label: string }[] = [
+  { id: "default", label: "默认" },
+  { id: "github", label: "GitHub" },
+  { id: "newsprint", label: "Newsprint" },
+  { id: "pixyll", label: "Pixyll" },
+  { id: "night", label: "夜读" },
+  { id: "minimal", label: "极简" },
+];
+
 /** Editor surface mode: WYSIWYG / markdown source / source+preview split. */
 export type ViewMode = "write" | "source" | "split";
 
@@ -21,6 +39,8 @@ export interface AppSettings {
   viewMode: ViewMode;
   /** User shortcut overrides keyed by action id (null = unbound). */
   keymapOverrides: Record<string, string | null>;
+  /** Writing style preset for the document surface. */
+  writingStyle: WritingStyle;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -39,6 +59,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   toolbarVisible: true,
   viewMode: "write",
   keymapOverrides: {},
+  writingStyle: "default",
 };
 
 /* ===================== AI models & providers ===================== */
