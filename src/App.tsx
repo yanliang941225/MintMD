@@ -50,6 +50,7 @@ import type { ViewMode } from "./types";
 import { useShortcuts } from "./app/use-shortcuts";
 
 const MODE_LABEL: Record<ViewMode, MessageKey> = {
+  read: "mode.read",
   write: "mode.write",
   source: "mode.source",
   split: "mode.split",
@@ -123,6 +124,7 @@ function AppInner() {
             void useWorkspace
               .getState()
               .openPath(path)
+              .then(() => setViewMode("read"))
               .catch(() => undefined);
           }
         });
@@ -135,7 +137,73 @@ function AppInner() {
     };
   }, []);
 
-  // Load saved chat sessions
+  // Drag & drop .md files onto the window → open in reading mode
+  useEffect(() => {
+    const openPaths = (paths: string[]) => {
+      const md = paths.filter((p) => /\.(md|markdown|txt)$/i.test(p));
+      if (!md.length) return;
+      void (async () => {
+        for (const p of md) {
+          await useWorkspace.getState().openPath(p).catch(() => undefined);
+        }
+        setViewMode("read");
+      })();
+    };
+
+    const openDroppedFiles = (files: File[]) => {
+      const md = files.filter((f) => /\.(md|markdown|txt)$/i.test(f.name));
+      if (!md.length) return;
+      void (async () => {
+        for (const f of md) {
+          const path = (f as File & { path?: string }).path;
+          if (path) {
+            await useWorkspace.getState().openPath(path).catch(() => undefined);
+            continue;
+          }
+          const text = await f.text().catch(() => "");
+          const id = useWorkspace.getState().openNew();
+          useWorkspace.getState().setContent(id, text);
+          useWorkspace.getState().renameFile(id, f.name);
+        }
+        setViewMode("read");
+      })();
+    };
+
+    if (!isTauri()) {
+      const onDrop = (e: DragEvent) => {
+        const files = Array.from(e.dataTransfer?.files ?? []);
+        if (!files.length) return;
+        e.preventDefault();
+        openDroppedFiles(files);
+      };
+      const onOver = (e: DragEvent) => {
+        if (e.dataTransfer?.types?.includes("Files")) e.preventDefault();
+      };
+      window.addEventListener("drop", onDrop);
+      window.addEventListener("dragover", onOver);
+      return () => {
+        window.removeEventListener("drop", onDrop);
+        window.removeEventListener("dragover", onOver);
+      };
+    }
+
+    let unlisten: (() => void) | undefined;
+    void (async () => {
+      try {
+        const { getCurrentWebview } = await import("@tauri-apps/api/webview");
+        unlisten = await getCurrentWebview().onDragDropEvent((event) => {
+          if (event.payload.type === "drop") {
+            openPaths(event.payload.paths);
+          }
+        });
+      } catch {
+        /* older tauri / browser */
+      }
+    })();
+    return () => {
+      unlisten?.();
+    };
+  }, []);
   useEffect(() => {
     void useChatSessions.getState().init();
   }, []);
@@ -168,6 +236,7 @@ function AppInner() {
     bootstrapped.current = true;
     if (useWorkspace.getState().files.length === 0) {
       useWorkspace.getState().openNew();
+      setViewMode("write");
     }
   }, []);
 
@@ -218,7 +287,8 @@ function AppInner() {
 
   // Source/split mode has no ProseMirror to walk — parse headings from text.
   useEffect(() => {
-    if (viewMode === "write" || !active) return;
+    if (viewMode !== "source" && viewMode !== "split") return;
+    if (!active) return;
     ui.setOutline(outlineFromMarkdown(active.content));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewMode, active?.id, active?.content]);
@@ -228,7 +298,8 @@ function AppInner() {
   // itself, or the store write re-triggers this effect forever.
   const setCounts = useUi((s) => s.setCounts);
   useEffect(() => {
-    if (viewMode === "write" || !active) return;
+    if (viewMode !== "source" && viewMode !== "split") return;
+    if (!active) return;
     const text = active.content.replace(/```[\s\S]*?```/g, " ");
     const latin = text.match(/[A-Za-z0-9]+/g)?.length ?? 0;
     const cjk = text.match(/[぀-ヿ一-鿿]/g)?.length ?? 0;
@@ -264,7 +335,10 @@ function AppInner() {
   // Keyboard shortcuts — data-driven registry (editable in Settings)
   useShortcuts(
     {
-      newDoc: () => ws.openNew(),
+      newDoc: () => {
+        ws.openNew();
+        setViewMode("write");
+      },
       openDoc: () => void handleOpen(),
       save: () => void handleSave(),
       saveAs: () => void handleSaveAs(),
@@ -294,7 +368,10 @@ function AppInner() {
       toggleAi: () => ui.toggleAi(),
       insertImage: () => void handleInsertImage(),
       getSource: () => sourceRef.current,
-      isSourceMode: () => useUi.getState().viewMode !== "write",
+      isSourceMode: () => {
+        const m = useUi.getState().viewMode;
+        return m === "source" || m === "split";
+      },
     },
     settings.keymapOverrides ?? {},
   );
@@ -349,7 +426,10 @@ function AppInner() {
       title: k("menu.open"),
       filters: [{ name: "Markdown", extensions: ["md", "markdown", "txt"] }],
     });
-    if (typeof path === "string") await ws.openPath(path);
+    if (typeof path === "string") {
+      await ws.openPath(path);
+      setViewMode("read");
+    }
   };
 
   const handleExport = async (format: "html" | "pdf" | "docx" | "md") => {
@@ -427,7 +507,7 @@ function AppInner() {
         </div>
 
         <nav className="menu-bar">
-          <button type="button" className="menu-btn" onClick={() => ws.openNew()}>
+          <button type="button" className="menu-btn" onClick={() => { ws.openNew(); setViewMode("write"); }}>
             {k("menu.new")}
           </button>
           <button type="button" className="menu-btn" onClick={() => void handleOpen()}>
@@ -561,6 +641,21 @@ function AppInner() {
           >
             <Icon name="typewriter" size={15} />
             <span className="tb-label">{k("act.viewTypewriterShort")}</span>
+          </button>
+          <button
+            type="button"
+            className={`icon-btn${settings.eyeCare ? " is-on" : ""}`}
+            title={
+              settings.eyeCare ? k("action.eyeCareOn") : k("action.eyeCareOff")
+            }
+            aria-label={k("settings.eyeCare")}
+            onClick={() =>
+              useSettings
+                .getState()
+                .setSetting("eyeCare", !useSettings.getState().settings.eyeCare)
+            }
+          >
+            <Icon name="eye" size={15} />
           </button>
           <button
             type="button"
@@ -704,7 +799,7 @@ function AppInner() {
         )}
 
         <section className="center-pane">
-          {toolbarVisible && (
+          {toolbarVisible && viewMode !== "read" && (
             <EditorToolbar
               viewMode={viewMode}
               source={sourceRef}
@@ -717,7 +812,19 @@ function AppInner() {
           )}
           <FindReplace />
 
-          {viewMode === "split" ? (
+          {viewMode === "read" ? (
+            <div className="editor-surface">
+              {active ? (
+                <MintEditor
+                  key={`read-${active.id}`}
+                  content={active.content}
+                  editable={false}
+                />
+              ) : (
+                <div className="app-hint">{k("status.noDoc")}</div>
+              )}
+            </div>
+          ) : viewMode === "split" ? (
             <div className="split-pane">
               <div className="split-col split-source">
                 <div className="split-label">{k("mode.source")}</div>
@@ -880,6 +987,7 @@ function AppInner() {
             const id = useWorkspace.getState().openNew();
             useWorkspace.getState().setContent(id, result.markdown);
             useWorkspace.getState().renameFile(id, `${result.title}.md`);
+            setViewMode("write");
             void createSnapshot({
               docKey: `untitled:${id}`,
               content: result.markdown,

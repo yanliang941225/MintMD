@@ -613,3 +613,31 @@
   font-size: 12px;
   color: var(--fg-muted);
 }
+
+/* ===== Eye care: warm paper tone on the reading / writing surface ===== */
+[data-eye-care="on"] .editor-surface,
+[data-eye-care="on"] .preview-surface {
+  background: #f4ecd8;
+}
+
+[data-eye-care="on"] .mint-prose,
+[data-eye-care="on"] .source-editor {
+  background: #f4ecd8;
+}
+
+[data-eye-care="on"] .mint-prose pre,
+[data-eye-care="on"] .mint-prose code {
+  background: color-mix(in srgb, #8b7355 10%, transparent);
+}
+
+[data-theme="dark"][data-eye-care="on"] .editor-surface,
+[data-theme="dark"][data-eye-care="on"] .preview-surface,
+[data-theme="dark"][data-eye-care="on"] .mint-prose,
+[data-theme="dark"][data-eye-care="on"] .source-editor {
+  background: #1c1712;
+}
+
+[data-theme="dark"][data-eye-care="on"] .mint-prose pre,
+[data-theme="dark"][data-eye-care="on"] .mint-prose code {
+  background: color-mix(in srgb, #e8d5b0 8%, transparent);
+}

@@ -99,6 +99,8 @@ export function useShortcuts(handlers: ShortcutHandlers, overrides: KeymapOverri
             return h.find();
           case "edit.replace":
             return h.replace();
+          case "view.read":
+            return h.setViewMode("read");
           case "view.write":
             return h.setViewMode("write");
           case "view.source":

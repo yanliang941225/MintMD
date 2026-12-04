@@ -1003,6 +1003,13 @@ export function SettingsPage() {
                 <option value="dark">{t("settings.themeDark")}</option>
               </select>
             </Field>
+            <Field label={t("settings.eyeCare")} checkbox>
+              <input
+                type="checkbox"
+                checked={settings.eyeCare}
+                onChange={(e) => setSetting("eyeCare", e.target.checked)}
+              />
+            </Field>
             <Field
               label={t("settings.fontSize", { size: settings.fontSize })}
             >

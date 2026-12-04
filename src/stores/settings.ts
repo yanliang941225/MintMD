@@ -45,6 +45,10 @@ function applyTheme(theme: "light" | "dark") {
   document.documentElement.setAttribute("data-theme", theme);
 }
 
+function applyEyeCare(on: boolean) {
+  document.documentElement.setAttribute("data-eye-care", on ? "on" : "off");
+}
+
 /** Upgrade legacy single-`model` profiles to the multi-model shape. */
 function upgradeProfile(raw: Partial<ModelProfile> & { model?: string }): ModelProfile {
   const models: ModelEntry[] = raw.models?.length
@@ -150,6 +154,8 @@ export const useSettings = create<SettingsState>((set, get) => ({
     void saveJson(AI_KEY, scrubAiForDisk(ai));
     const resolvedTheme = resolveTheme(settings.theme);
     applyTheme(resolvedTheme);
+    applyEyeCare(settings.eyeCare);
+    document.documentElement.setAttribute("data-writing-style", String(settings.writingStyle));
     document.documentElement.style.setProperty(
       "--editor-font-size",
       `${settings.fontSize}px`,
@@ -186,6 +192,9 @@ export const useSettings = create<SettingsState>((set, get) => ({
     }
     if (key === "writingStyle") {
       document.documentElement.setAttribute("data-writing-style", String(value));
+    }
+    if (key === "eyeCare") {
+      applyEyeCare(value as boolean);
     }
     if (key === "fontSize") {
       document.documentElement.style.setProperty(

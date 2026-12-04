@@ -18,8 +18,8 @@ export const WRITING_STYLES: { id: WritingStyle; label: string }[] = [
   { id: "minimal", label: "极简" },
 ];
 
-/** Editor surface mode: WYSIWYG / markdown source / source+preview split. */
-export type ViewMode = "write" | "source" | "split";
+/** Editor surface mode: reading / WYSIWYG / markdown source / source+preview split. */
+export type ViewMode = "read" | "write" | "source" | "split";
 
 export interface AppSettings {
   theme: ThemeMode;
@@ -30,6 +30,8 @@ export interface AppSettings {
   spellcheck: boolean;
   focusMode: boolean;
   typewriterMode: boolean;
+  /** Warm-tinted reading surface to reduce eye strain. */
+  eyeCare: boolean;
   customCss: string;
   sidebarWidth: number;
   aiSidebarWidth: number;
@@ -53,11 +55,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
   spellcheck: false,
   focusMode: false,
   typewriterMode: false,
+  eyeCare: false,
   customCss: "",
   sidebarWidth: 240,
   aiSidebarWidth: 320,
   toolbarVisible: true,
-  viewMode: "write",
+  viewMode: "read",
   keymapOverrides: {},
   writingStyle: "default",
 };

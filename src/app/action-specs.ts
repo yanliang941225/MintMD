@@ -58,6 +58,7 @@ export const ACTION_SPECS: ActionSpec[] = [
   { id: "insert.diagram", label: "act.insertDiagram", group: "group.insert", defaultBinding: "Mod+Shift+D" },
 
   // ---- 视图 ----
+  { id: "view.read", label: "act.viewRead", group: "group.view", defaultBinding: "Mod+Shift+R" },
   { id: "view.write", label: "act.viewWrite", group: "group.view", defaultBinding: "Mod+Shift+E" },
   { id: "view.source", label: "act.viewSource", group: "group.view", defaultBinding: "Mod+Shift+P" },
   { id: "view.split", label: "act.viewSplit", group: "group.view", defaultBinding: "Mod+Shift+\\" },
