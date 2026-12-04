@@ -38,3 +38,9 @@ dist-types
 
 # build artifacts
 release/
+
+# screenshots
+shot-*.png
+tb-*.png
+strip-*.png
+user-*.png
