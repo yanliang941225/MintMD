@@ -549,7 +549,11 @@ function AppInner() {
           </div>
         </nav>
 
-        <div className="titlebar-tabs">
+        <div
+          className={`titlebar-tabs${
+            ws.files.length >= 6 ? " is-compact" : ""
+          }${ws.files.length >= 11 ? " is-tight" : ""}`}
+        >
           {ws.files.map((f) => (
             <button
               key={f.id}
