@@ -1,4 +1,5 @@
 import StarterKit from "@tiptap/starter-kit";
+import { Extension } from "@tiptap/core";
 import Link from "@tiptap/extension-link";
 import { PortableImage } from "./portable-image";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -18,6 +19,36 @@ import { ActiveBlock } from "./active-block";
 import { SlashCommands } from "./slash-extension";
 import { DiagramCodeBlock } from "./diagram-code-block";
 import { t } from "../i18n";
+
+/**
+ * Escaping a block by typing: pressing Enter on an empty line inside a
+ * quote drops back to a plain paragraph instead of dragging the quote
+ * style into the next line. Backspace at the very start of an empty
+ * quoted line does the same.
+ */
+const ExitEmptyBlock = Extension.create({
+  name: "exitEmptyBlock",
+  addKeyboardShortcuts() {
+    return {
+      Enter: ({ editor }) => {
+        const { $from, empty } = editor.state.selection;
+        if (!empty) return false;
+        const parent = $from.parent;
+        if (parent.type.name !== "paragraph" || parent.content.size > 0) return false;
+        if (!editor.isActive("blockquote")) return false;
+        return editor.commands.clearNodes();
+      },
+      Backspace: ({ editor }) => {
+        const { $from, empty } = editor.state.selection;
+        if (!empty || $from.parentOffset !== 0) return false;
+        const parent = $from.parent;
+        if (parent.type.name !== "paragraph" || parent.content.size > 0) return false;
+        if (!editor.isActive("blockquote")) return false;
+        return editor.commands.clearNodes();
+      },
+    };
+  },
+});
 
 export function createExtensions() {
   return [
@@ -56,6 +87,7 @@ export function createExtensions() {
     MathBlock,
     ActiveBlock,
     SlashCommands,
+    ExitEmptyBlock,
     Markdown.configure({
       html: true,
       linkify: true,

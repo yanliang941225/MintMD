@@ -409,6 +409,17 @@ export function EditorToolbar({
             <span className="tb-heading">H{lvl}</span>
           </Btn>
         ))}
+        <Btn
+          title={t("edit.paragraph")}
+          active={
+            !editor.isActive("heading") &&
+            !editor.isActive("blockquote") &&
+            !editor.isActive("codeBlock")
+          }
+          onClick={() => editor.chain().focus().setParagraph().run()}
+        >
+          <span className="tb-heading">¶</span>
+        </Btn>
         <span className="tb-secondary">
           <Btn
             title={t("edit.heading", { level: 4, shortcut: "⌘4" })}

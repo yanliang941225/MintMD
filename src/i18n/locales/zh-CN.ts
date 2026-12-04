@@ -54,6 +54,7 @@ export const zhCN = {
   "edit.undo": "撤销 {shortcut}",
   "edit.redo": "重做 {shortcut}",
   "edit.heading": "{level} 级标题 {shortcut}",
+  "edit.paragraph": "正文段落（清除标题/引用等块样式，⌘0）",
   "edit.bold": "加粗 {shortcut}",
   "edit.italic": "斜体 {shortcut}",
   "edit.underline": "下划线 {shortcut}",

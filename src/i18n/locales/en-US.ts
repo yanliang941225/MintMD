@@ -53,6 +53,7 @@ export const enUS: Record<MessageKey, string> = {
   "edit.undo": "Undo {shortcut}",
   "edit.redo": "Redo {shortcut}",
   "edit.heading": "Heading {level} {shortcut}",
+  "edit.paragraph": "Paragraph (clears heading/quote style, ⌘0)",
   "edit.bold": "Bold {shortcut}",
   "edit.italic": "Italic {shortcut}",
   "edit.underline": "Underline {shortcut}",
