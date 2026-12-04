@@ -3,6 +3,7 @@ import { completeOnce } from "../ai/client";
 import { useI18n, type MessageKey } from "../i18n";
 import { useSettings } from "../stores/settings";
 import { useUi } from "../stores/ui";
+import { useWorkspace } from "../stores/workspace";
 import { getLiveEditor } from "../editor/bridge";
 import { SelectionAiAction } from "../types";
 
@@ -23,7 +24,17 @@ export function SelectionAiToolbar() {
   const [selectedText, setSelectedText] = useState("");
   const [busy, setBusy] = useState(false);
   const showToast = useUi((s) => s.showToast);
+  const settingsOpen = useUi((s) => s.settingsOpen);
+  const compareTarget = useUi((s) => s.compareTarget);
+  const viewMode = useSettings((s) => s.settings.viewMode);
+  const activeId = useWorkspace((s) => s.activeId);
   const hideTimer = useRef<number>(0);
+
+  // Switching context must dismiss the floating bar — a stale selection in
+  // the editor state is not visible any more, so keep showing it is a bug.
+  useEffect(() => {
+    setRect(null);
+  }, [viewMode, activeId, settingsOpen, compareTarget]);
 
   useEffect(() => {
     const onSel = () => {
@@ -31,6 +42,12 @@ export function SelectionAiToolbar() {
       hideTimer.current = window.setTimeout(() => {
         const ed = getLiveEditor();
         if (!ed) return;
+        // the editing surface must actually be on screen
+        const host = ed.view.dom as HTMLElement;
+        if (!host.isConnected || host.offsetParent === null) {
+          setRect(null);
+          return;
+        }
         const { from, to, empty } = ed.state.selection;
         if (empty) {
           setRect(null);
