@@ -16,7 +16,9 @@ import {
   type ModelEntry,
   type ModelProfile,
   type PermissionMode,
+  type SkillConfig,
 } from "../types";
+import { McpEditor, SkillEditor } from "./ExtensionEditors";
 import { ShortcutsSettings } from "./ShortcutsSettings";
 import { listModels, testProfile } from "../ai/providers";
 import { clearSessionGrants } from "../ai/permissions";
@@ -731,83 +733,92 @@ function ExtensionsSection() {
   const setAi = useSettings((s) => s.setAi);
   const showToast = useUi((s) => s.showToast);
   const [testing, setTesting] = useState<string | null>(null);
+  const [editingServer, setEditingServer] = useState<McpServerConfig | null | "new">(null);
+  const [editingSkill, setEditingSkill] = useState<SkillConfig | null | "new">(null);
   const ext = ai.extensions;
 
   const setServers = (mcpServers: McpServerConfig[]) =>
     setAi({ extensions: { ...ext, mcpServers } });
 
-  const installRecommended = () => {
-    const existing = new Set(ext.mcpServers.map((s) => s.id));
-    const add = RECOMMENDED_MCP.filter((r) => !existing.has(r.id)).map((r) => ({
-      ...r,
-    }));
-    if (!add.length) {
-      showToast("推荐项都已安装");
-      return;
-    }
-    setServers([...ext.mcpServers, ...add]);
-    showToast(`已安装 ${add.length} 个推荐 MCP`);
+  /** Catalog entries not yet installed. */
+  const mcpCatalog = RECOMMENDED_MCP.filter(
+    (r) => !ext.mcpServers.some((s) => s.id === r.id),
+  );
+  const skillCatalog = BUILTIN_SKILLS.filter(
+    (r) => !ext.skills.some((s) => s.id === r.id),
+  );
+
+  const installMcp = (spec: McpServerConfig) => {
+    setServers([...ext.mcpServers, { ...spec }]);
+    showToast(t("ext.installedN", { n: 1 }));
   };
 
-  const installBuiltinSkills = () => {
-    const existing = new Set(ext.skills.map((s) => s.id));
-    const add = BUILTIN_SKILLS.filter((r) => !existing.has(r.id)).map((r) => ({
-      ...r,
-    }));
-    setAi({ extensions: { ...ext, skills: [...ext.skills, ...add] } });
-    showToast(`已安装 ${add.length} 个内置技能`);
+  const installSkill = (spec: SkillConfig) => {
+    setAi({ extensions: { ...ext, skills: [...ext.skills, { ...spec }] } });
+    showToast(t("ext.installedN", { n: 1 }));
   };
+
+  const toggleServer = (id: string, on: boolean) => {
+    if (!on) void mcpDisconnect(id).catch(() => undefined);
+    setServers(ext.mcpServers.map((x) => (x.id === id ? { ...x, enabled: on } : x)));
+    showToast(on ? t("ext.enabled") : t("ext.disabled"));
+  };
+
+  const toggleSkill = (id: string, on: boolean) => {
+    setAi({
+      extensions: {
+        ...ext,
+        skills: ext.skills.map((x) => (x.id === id ? { ...x, enabled: on } : x)),
+      },
+    });
+    showToast(on ? t("ext.enabled") : t("ext.disabled"));
+  };
+
+  const installedCount = ext.mcpServers.length + ext.skills.length;
 
   return (
     <>
       <p className="about-text">{t("ext.intro")}</p>
 
       <div className="ext-head">
-        <h3>{t("ext.mcp")}</h3>
+        <h3>
+          {t("ext.installed")}（{installedCount}）
+        </h3>
         <div className="ext-actions">
-          <button type="button" className="ghost-btn" onClick={installRecommended}>
-            {t("ext.installRecommended")}
+          <button
+            type="button"
+            className="primary-btn"
+            onClick={() => setEditingServer("new")}
+          >
+            {t("ext.addServer")}
           </button>
           <button
             type="button"
             className="primary-btn"
-            onClick={() => {
-              const id = `mcp-${Date.now().toString(36)}`;
-              setServers([
-                ...ext.mcpServers,
-                {
-                  id,
-                  name: "自定义服务",
-                  command: "npx",
-                  args: ["-y", "@modelcontextprotocol/server-"],
-                  env: {},
-                  enabled: false,
-                  description: "编辑命令行与环境变量",
-                },
-              ]);
-            }}
+            onClick={() => setEditingSkill("new")}
           >
-            {t("ext.addServer")}
+            {t("ext.addSkill")}
           </button>
         </div>
       </div>
 
+      {installedCount === 0 && (
+        <p className="field-hint">{t("ext.noneInstalled")}</p>
+      )}
+
       {ext.mcpServers.map((s) => (
-        <div key={s.id} className="ext-card">
+        <div key={s.id} className={`ext-card${s.enabled ? "" : " is-off"}`}>
           <div className="ext-card-main">
             <label className="ext-toggle">
               <input
                 type="checkbox"
                 checked={s.enabled}
-                onChange={(e) =>
-                  setServers(
-                    ext.mcpServers.map((x) =>
-                      x.id === s.id ? { ...x, enabled: e.target.checked } : x,
-                    ),
-                  )
-                }
+                onChange={(e) => toggleServer(s.id, e.target.checked)}
               />
               <b>{s.name}</b>
+              <span className={`ext-state${s.enabled ? " is-on" : ""}`}>
+                {s.enabled ? t("ext.on") : t("ext.off")}
+              </span>
             </label>
             {s.description && <small className="field-hint">{s.description}</small>}
             <code className="ext-cmd">
@@ -825,9 +836,9 @@ function ExtensionsSection() {
                   try {
                     await mcpConnect(s);
                     const tools = await mcpListTools(s.id);
-                    showToast(`${s.name}：${tools.length} 个工具`);
+                    showToast(t("ext.testOk", { n: tools.length }));
                   } catch (e) {
-                    showToast(`${s.name}：${e}`);
+                    showToast(String(e));
                   } finally {
                     setTesting(null);
                   }
@@ -835,6 +846,13 @@ function ExtensionsSection() {
               }}
             >
               {testing === s.id ? t("ext.testing") : t("ext.test")}
+            </button>
+            <button
+              type="button"
+              className="ghost-btn"
+              onClick={() => setEditingServer(s)}
+            >
+              {t("common.edit")}
             </button>
             <button
               type="button"
@@ -850,40 +868,130 @@ function ExtensionsSection() {
         </div>
       ))}
 
-      <div className="ext-head">
-        <h3>{t("ext.skills")}</h3>
-        <div className="ext-actions">
-          <button type="button" className="ghost-btn" onClick={installBuiltinSkills}>
-            {t("ext.installSkills")}
-          </button>
-        </div>
-      </div>
-
       {ext.skills.map((s) => (
-        <div key={s.id} className="ext-card">
+        <div key={s.id} className={`ext-card${s.enabled ? "" : " is-off"}`}>
           <div className="ext-card-main">
             <label className="ext-toggle">
               <input
                 type="checkbox"
                 checked={s.enabled}
-                onChange={(e) =>
-                  setAi({
-                    extensions: {
-                      ...ext,
-                      skills: ext.skills.map((x) =>
-                        x.id === s.id ? { ...x, enabled: e.target.checked } : x,
-                      ),
-                    },
-                  })
-                }
+                onChange={(e) => toggleSkill(s.id, e.target.checked)}
               />
               <b>{s.name}</b>
-              {s.builtin && <span className="ext-badge">{t("ext.builtin")}</span>}
+              <span className={`ext-state${s.enabled ? " is-on" : ""}`}>
+                {s.enabled ? t("ext.on") : t("ext.off")}
+              </span>
             </label>
             <small className="field-hint">{s.description}</small>
           </div>
+          <div className="ext-card-actions">
+            <button
+              type="button"
+              className="ghost-btn"
+              onClick={() => setEditingSkill(s)}
+            >
+              {t("common.edit")}
+            </button>
+            <button
+              type="button"
+              className="ghost-btn"
+              onClick={() =>
+                setAi({
+                  extensions: {
+                    ...ext,
+                    skills: ext.skills.filter((x) => x.id !== s.id),
+                  },
+                })
+              }
+            >
+              {t("common.delete")}
+            </button>
+          </div>
         </div>
       ))}
+
+      {(mcpCatalog.length > 0 || skillCatalog.length > 0) && (
+        <div className="ext-head">
+          <h3>{t("ext.catalog")}</h3>
+        </div>
+      )}
+      <p className="field-hint">{t("ext.catalogHint")}</p>
+
+      {mcpCatalog.map((s) => (
+        <div key={s.id} className="ext-card ext-catalog-item">
+          <div className="ext-card-main">
+            <div className="ext-toggle">
+              <b>{s.name}</b>
+            </div>
+            <small className="field-hint">{s.description}</small>
+            <code className="ext-cmd">
+              {s.command} {s.args.join(" ")}
+            </code>
+          </div>
+          <div className="ext-card-actions">
+            <button
+              type="button"
+              className="primary-btn"
+              onClick={() => installMcp(s)}
+            >
+              {t("ext.install")}
+            </button>
+          </div>
+        </div>
+      ))}
+
+      {skillCatalog.map((s) => (
+        <div key={s.id} className="ext-card ext-catalog-item">
+          <div className="ext-card-main">
+            <div className="ext-toggle">
+              <b>{s.name}</b>
+              <span className="ext-badge">{t("ext.builtin")}</span>
+            </div>
+            <small className="field-hint">{s.description}</small>
+          </div>
+          <div className="ext-card-actions">
+            <button
+              type="button"
+              className="primary-btn"
+              onClick={() => installSkill(s)}
+            >
+              {t("ext.install")}
+            </button>
+          </div>
+        </div>
+      ))}
+
+      {editingServer && (
+        <McpEditor
+          initial={editingServer === "new" ? undefined : editingServer}
+          onClose={() => setEditingServer(null)}
+          onConfirm={(spec) => {
+            const exists = ext.mcpServers.some((x) => x.id === spec.id);
+            setServers(
+              exists
+                ? ext.mcpServers.map((x) => (x.id === spec.id ? spec : x))
+                : [...ext.mcpServers, spec],
+            );
+          }}
+        />
+      )}
+      {editingSkill && (
+        <SkillEditor
+          initial={editingSkill === "new" ? undefined : editingSkill}
+          onClose={() => setEditingSkill(null)}
+          onConfirm={(spec) => {
+            const exists = ext.skills.some((x) => x.id === spec.id);
+            setAi({
+              extensions: {
+                ...ext,
+                skills: exists
+                  ? ext.skills.map((x) => (x.id === spec.id ? spec : x))
+                  : [...ext.skills, spec],
+              },
+            });
+          }}
+        />
+      )}
     </>
   );
 }

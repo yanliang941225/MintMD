@@ -2911,6 +2911,52 @@
   flex-shrink: 0;
 }
 
+.ext-card.is-off {
+  opacity: 0.72;
+}
+
+.ext-catalog-item {
+  background: transparent;
+  border-style: dashed;
+}
+
+.ext-catalog-item .primary-btn {
+  font-size: 11.5px;
+  padding: 5px 12px;
+  border-radius: 8px;
+}
+
+.ext-state {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+  color: var(--fg-muted);
+}
+
+.ext-state.is-on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.ext-editor {
+  width: min(560px, calc(100vw - 32px));
+}
+
+.ext-editor .field {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.ext-editor textarea {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 /* Help / usage guide */
 .help-modal {
   width: min(720px, calc(100vw - 32px));

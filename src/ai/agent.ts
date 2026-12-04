@@ -58,6 +58,8 @@ export async function runAgentTurn(opts: {
   useTools: boolean;
   /** Extra tools (e.g. from MCP servers) merged into the tool list. */
   extraTools?: { schema: ToolSchema }[];
+  /** tool name → real MCP server/tool (third-party names may contain "_"). */
+  toolRoutes?: Record<string, { serverId: string; toolName: string }>;
 }): Promise<void> {
   const { profile, systemPrompt, permissions, host, callbacks, useTools } = opts;
   const wire: WireMessage[] = [
@@ -148,7 +150,7 @@ export async function runAgentTurn(opts: {
       record.status = "running";
       callbacks.onToolUpdate(record);
       try {
-        const result = await executeTool(call, host);
+        const result = await executeTool(call, host, opts.toolRoutes);
         record.status = "done";
         record.result = result;
         callbacks.onToolUpdate(record);
@@ -170,6 +172,7 @@ export async function runAgentTurn(opts: {
 async function executeTool(
   call: ToolRequest,
   host: AgentHostContext,
+  toolRoutes?: Record<string, { serverId: string; toolName: string }>,
 ): Promise<string> {
   switch (call.name) {
     case "edit_diagram": {
@@ -230,7 +233,14 @@ async function executeTool(
       return (out || "(无输出)").slice(0, 4000) + `\n[exit ${res.code ?? 0}]`;
     }
     default: {
-      // MCP tool: mcp_<serverId>_<toolName> → tools/call on that server
+      // MCP tool — resolved via the route table (handles third-party ids
+      // and tool names containing "_"); falls back to legacy prefix parse.
+      const route = toolRoutes?.[call.name];
+      if (route) {
+        const { mcpCallTool } = await import("./mcp");
+        const result = await mcpCallTool(route.serverId, route.toolName, call.args);
+        return JSON.stringify(result).slice(0, 4000);
+      }
       if (call.name.startsWith("mcp_")) {
         const { mcpCallTool } = await import("./mcp");
         const rest = call.name.slice(4);

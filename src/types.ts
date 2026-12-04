@@ -329,6 +329,42 @@ export const RECOMMENDED_MCP: McpServerConfig[] = [
     enabled: false,
     description: "读写仓库与 Issue（需配置 Token）",
   },
+  {
+    id: "mcp-puppeteer",
+    name: "浏览器自动化",
+    command: "npx",
+    args: ["-y", "@modelcontextprotocol/server-puppeteer"],
+    env: {},
+    enabled: false,
+    description: "打开网页、截图、点击填表（第三方标准件）",
+  },
+  {
+    id: "mcp-brave-search",
+    name: "Brave 搜索",
+    command: "npx",
+    args: ["-y", "@modelcontextprotocol/server-brave-search"],
+    env: { BRAVE_API_KEY: "" },
+    enabled: false,
+    description: "联网搜索（需 Brave API Key）",
+  },
+  {
+    id: "mcp-postgres",
+    name: "PostgreSQL",
+    command: "npx",
+    args: ["-y", "@modelcontextprotocol/server-postgres", "postgresql://localhost:5432/mydb"],
+    env: {},
+    enabled: false,
+    description: "只读查询 Postgres 数据库",
+  },
+  {
+    id: "mcp-sequential-thinking",
+    name: "结构化思考",
+    command: "npx",
+    args: ["-y", "@modelcontextprotocol/server-sequential-thinking"],
+    env: {},
+    enabled: false,
+    description: "把复杂问题拆成可验证的推理链（第三方标准件）",
+  },
 ];
 
 export const BUILTIN_SKILLS: SkillConfig[] = [
@@ -423,8 +459,10 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
   agentMode: true,
   chatQueue: { enabled: true, mode: "chat" },
   extensions: {
-    mcpServers: RECOMMENDED_MCP.filter((s) => s.enabled).map((s) => ({ ...s })),
-    skills: BUILTIN_SKILLS.map((s) => ({ ...s })),
+    // Start clean — nothing is installed until the user opts in
+    // from the recommended catalog in Settings → Agent 扩展.
+    mcpServers: [],
+    skills: [],
   },
   imageHost: {
     active: "local",

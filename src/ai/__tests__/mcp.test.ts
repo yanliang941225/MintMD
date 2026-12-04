@@ -12,6 +12,15 @@ describe("skills prompt injection", () => {
     expect(prompt).not.toContain("规则二");
   });
 
+  it("separates skills with real newlines", () => {
+    const prompt = skillsToPrompt([
+      { id: "a", name: "A", description: "", content: "规则一", enabled: true, builtin: true },
+      { id: "b", name: "B", description: "", content: "规则二", enabled: true, builtin: true },
+    ]);
+    expect(prompt).toBe("规则一\n\n规则二");
+    expect(prompt).not.toContain("\\n");
+  });
+
   it("returns empty when nothing enabled", () => {
     expect(skillsToPrompt(BUILTIN_SKILLS.map((s) => ({ ...s, enabled: false })))).toBe("");
   });

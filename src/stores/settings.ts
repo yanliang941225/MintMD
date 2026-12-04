@@ -2,8 +2,10 @@ import { create } from "zustand";
 import {
   AiSettings,
   AppSettings,
+  BUILTIN_SKILLS,
   DEFAULT_AI_SETTINGS,
   DEFAULT_SETTINGS,
+  RECOMMENDED_MCP,
   ThemeMode,
 } from "../types";
 import { loadJson, saveJson } from "../lib/persist";
@@ -119,6 +121,23 @@ export const useSettings = create<SettingsState>((set, get) => ({
     if (!migrations.has("agent-mode-default-on")) {
       if (savedAi && savedAi.agentMode === false) ai.agentMode = true;
       migrations.add("agent-mode-default-on");
+    }
+    if (!migrations.has("extensions-start-clean")) {
+      // Older builds auto-seeded the catalog on first run, which made the
+      // page look pre-installed. Drop those seeds once — the user installs
+      // from the catalog on purpose. Custom entries (other ids) are kept.
+      if (savedAi) {
+        const seedMcp = new Set(RECOMMENDED_MCP.map((s) => s.id));
+        const seedSkills = new Set(BUILTIN_SKILLS.map((s) => s.id));
+        ai.extensions = {
+          ...ai.extensions,
+          mcpServers: ai.extensions.mcpServers.filter((s) => !seedMcp.has(s.id)),
+          skills: ai.extensions.skills.filter((s) => !seedSkills.has(s.id)),
+        };
+      }
+      migrations.add("extensions-start-clean");
+    }
+    if (migrations.size !== (ai.migrations?.length ?? 0)) {
       ai.migrations = [...migrations];
     }
 

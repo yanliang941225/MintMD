@@ -64,12 +64,21 @@ export interface AgentToolSpec {
 /**
  * Connect every enabled MCP server and gather its tools as agent tools.
  * Failures on individual servers are reported, not fatal.
+ * `routes` maps the exposed tool name to its real server/tool pair —
+ * third-party ids and tool names may contain underscores, so the name
+ * alone cannot be parsed reliably.
  */
 export async function loadMcpTools(
   servers: McpServerConfig[],
-): Promise<{ tools: AgentToolSpec[]; errors: string[] }> {
+): Promise<{
+  tools: AgentToolSpec[];
+  routes: Record<string, { serverId: string; toolName: string }>;
+  errors: string[];
+}> {
   const tools: AgentToolSpec[] = [];
+  const routes: Record<string, { serverId: string; toolName: string }> = {};
   const errors: string[] = [];
+  const used = new Set<string>();
 
   for (const s of servers) {
     if (!s.enabled) continue;
@@ -77,9 +86,13 @@ export async function loadMcpTools(
       await mcpConnect(s);
       const list = await mcpListTools(s.id);
       for (const tool of list) {
-        const safe = tool.name.replace(/[^\\w-]/g, "_");
+        const safe = tool.name.replace(/[^\w-]/g, "_");
+        let name = `mcp_${s.id}_${safe}`.slice(0, 60);
+        let n = 1;
+        while (used.has(name)) name = `${name.slice(0, 56)}_${++n}`;
+        used.add(name);
         tools.push({
-          name: `mcp_${s.id}_${safe}`.slice(0, 60),
+          name,
           description: `[MCP:${s.name}] ${tool.description ?? tool.name}`,
           parameters: tool.inputSchema ?? {
             type: "object",
@@ -88,17 +101,18 @@ export async function loadMcpTools(
           mcpServerId: s.id,
           mcpToolName: tool.name,
         });
+        routes[name] = { serverId: s.id, toolName: tool.name };
       }
     } catch (e) {
       errors.push(`${s.name}: ${e}`);
     }
   }
-  return { tools, errors };
+  return { tools, routes, errors };
 }
 
 /** Markdown block for all enabled skills — injected into the system prompt. */
 export function skillsToPrompt(skills: SkillConfig[]): string {
   const enabled = skills.filter((s) => s.enabled && s.content.trim());
   if (!enabled.length) return "";
-  return enabled.map((s) => s.content.trim()).join("\\n\\n");
+  return enabled.map((s) => s.content.trim()).join("\n\n");
 }

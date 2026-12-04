@@ -403,6 +403,7 @@ export function AiSidebar() {
 
     // MCP tools from enabled servers + enabled skills as prompt context
     let extraTools: { schema: ToolSchema }[] = [];
+    let toolRoutes: Record<string, { serverId: string; toolName: string }> = {};
     if (ai.agentMode && ai.extensions?.mcpServers?.some((s) => s.enabled)) {
       const mcp = await loadMcpTools(ai.extensions.mcpServers);
       extraTools = mcp.tools.map((tool) => ({
@@ -412,6 +413,7 @@ export function AiSidebar() {
           parameters: tool.parameters,
         } as ToolSchema,
       }));
+      toolRoutes = mcp.routes;
     }
     const skillsHint = skillsToPrompt(ai.extensions?.skills ?? []);
 
@@ -419,6 +421,7 @@ export function AiSidebar() {
       profile,
       wire: chatToWire(history),
       extraTools,
+      toolRoutes,
       systemPrompt: buildSystemPrompt(
         host,
         [skillsHint, diagramHint, resolved.context].filter(Boolean).join("\n\n"),
