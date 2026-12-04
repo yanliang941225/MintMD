@@ -443,6 +443,205 @@ async fn capture_screenshot(mode: String) -> Result<String, String> {
     }
 }
 
+
+use tauri::Manager;
+
+/// Selection script injected into the clipper webview. Highlights
+/// block-level elements and supports rectangle selection. The capture
+/// step is driven from the main window via `clip_capture` (eval + callback)
+/// so no remote IPC is required.
+const CLIPPER_INIT: &str = r#"
+(function () {
+  if (window.__mintClipInstalled) return;
+  window.__mintClipInstalled = true;
+
+  const css = `
+    .mint-clip-sel { outline: 2px solid #10b981 !important; outline-offset: 2px; background: rgb(16 185 129 / 0.12) !important; cursor: pointer; }
+    .mint-clip-hover { outline: 1.5px dashed rgb(16 185 129 / 0.7) !important; outline-offset: 2px; cursor: pointer; }
+    .mint-clip-rect { position: fixed; border: 1.5px solid #10b981; background: rgb(16 185 129 / 0.14); z-index: 2147483646; pointer-events: none; border-radius: 2px; }
+    .mint-clip-bar {
+      position: fixed; top: 12px; right: 12px; z-index: 2147483647;
+      display: flex; gap: 6px; padding: 8px; border-radius: 12px;
+      background: rgba(20,20,20,0.92); color: #fff;
+      font: 12px/1.2 -apple-system, sans-serif; box-shadow: 0 8px 30px rgba(0,0,0,0.35);
+    }
+    .mint-clip-bar button { border: none; border-radius: 8px; padding: 7px 12px; cursor: pointer; background: #2a2a2a; color: #fff; font-weight: 600; }
+    .mint-clip-bar button:hover { background: #3a3a3a; }
+    .mint-clip-bar button.on { background: #10b981; color: #042f2e; }
+    .mint-clip-hint { opacity: 0.8; padding: 7px 4px; }
+  `;
+  const style = document.createElement('style');
+  style.textContent = css;
+  document.documentElement.appendChild(style);
+
+  const bar = document.createElement('div');
+  bar.className = 'mint-clip-bar';
+  const mk = (label, cls, fn) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    if (cls) b.className = cls;
+    b.addEventListener('click', fn);
+    bar.appendChild(b);
+    return b;
+  };
+  let mode = true;
+  const modeBtn = mk('选择', 'on', () => {
+    mode = !mode;
+    modeBtn.classList.toggle('on', mode);
+    modeBtn.textContent = mode ? '选择' : '浏览';
+  });
+  mk('全选', '', () => {
+    document.querySelectorAll('[data-mint-id]').forEach((el) => el.classList.add('mint-clip-sel'));
+  });
+  mk('清空', '', () => {
+    document.querySelectorAll('.mint-clip-sel').forEach((el) => el.classList.remove('mint-clip-sel'));
+  });
+  mk('全屏', '', () => {
+    try {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen?.();
+    } catch (e) {}
+  });
+  const hint = document.createElement('span');
+  hint.className = 'mint-clip-hint';
+  hint.textContent = '点击/框选内容';
+  bar.appendChild(hint);
+  document.body.appendChild(bar);
+
+  const SEL = 'h1,h2,h3,h4,h5,h6,p,li,pre,blockquote,figure,table,img,ul,ol';
+  const blocks = Array.from(document.querySelectorAll(SEL));
+  blocks.forEach((el, i) => {
+    el.setAttribute('data-mint-id', 'b' + i);
+    el.addEventListener('mouseenter', () => mode && el.classList.add('mint-clip-hover'));
+    el.addEventListener('mouseleave', () => el.classList.remove('mint-clip-hover'));
+    el.addEventListener('click', (ev) => {
+      if (!mode) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      el.classList.toggle('mint-clip-sel');
+    });
+  });
+
+  let start = null;
+  let rectEl = null;
+  document.addEventListener('mousedown', (e) => {
+    if (!mode || e.button !== 0) return;
+    if (e.target.closest('.mint-clip-bar')) return;
+    start = { x: e.clientX, y: e.clientY };
+    rectEl = document.createElement('div');
+    rectEl.className = 'mint-clip-rect';
+    document.body.appendChild(rectEl);
+  });
+  document.addEventListener('mousemove', (e) => {
+    if (!start || !rectEl) return;
+    rectEl.style.left = Math.min(start.x, e.clientX) + 'px';
+    rectEl.style.top = Math.min(start.y, e.clientY) + 'px';
+    rectEl.style.width = Math.abs(e.clientX - start.x) + 'px';
+    rectEl.style.height = Math.abs(e.clientY - start.y) + 'px';
+  });
+  document.addEventListener('mouseup', (e) => {
+    if (!start || !rectEl) return;
+    const x1 = Math.min(start.x, e.clientX);
+    const y1 = Math.min(start.y, e.clientY);
+    const x2 = Math.max(start.x, e.clientX);
+    const y2 = Math.max(start.y, e.clientY);
+    rectEl.remove();
+    rectEl = null;
+    start = null;
+    if (x2 - x1 < 6 && y2 - y1 < 6) return;
+    blocks.forEach((el) => {
+      const r = el.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      if (cx >= x1 && cx <= x2 && cy >= y1 && cy <= y2) el.classList.add('mint-clip-sel');
+    });
+  });
+
+  // result collector — called from the main window via eval
+  window.__mintClipCollect = function () {
+    const parts = [];
+    document.querySelectorAll('.mint-clip-sel').forEach((el) => parts.push(el.outerHTML));
+    return {
+      html: parts.join('\\n'),
+      title: document.title,
+      url: location.href,
+      count: parts.length,
+    };
+  };
+})();
+"#;
+
+/// Open the web clipper as a real browser window (login / redirects work).
+#[tauri::command]
+fn open_clipper_window(app: tauri::AppHandle, url: String) -> Result<(), String> {
+    use tauri::{WebviewUrl, WebviewWindowBuilder};
+
+    // replace any previous clipper
+    if let Some(old) = app.get_webview_window("clipper") {
+        let _ = old.close();
+    }
+
+    let target = url.parse::<tauri::Url>().map_err(|e| format!("非法网址: {e}"))?;
+    WebviewWindowBuilder::new(&app, "clipper", WebviewUrl::External(target))
+        .title("网页剪藏 — 选择内容后点「剪藏所选」")
+        .inner_size(1280.0, 860.0)
+        .center()
+        .initialization_script(CLIPPER_INIT)
+        .build()
+        .map_err(|e| format!("打开剪藏窗口失败: {e}"))?;
+    Ok(())
+}
+
+
+/// Capture the current selection (HTML + cookie-authenticated images)
+/// from the clipper window.
+#[tauri::command]
+async fn clip_capture(app: tauri::AppHandle) -> Result<String, String> {
+    let window = app
+        .get_webview_window("clipper")
+        .ok_or("剪藏窗口未打开")?;
+
+    // kick off the async in-page collector (downloads images with cookies)
+    window
+        .eval("window.__mintClipRun && window.__mintClipRun()")
+        .map_err(|e| format!("触发抓取失败: {e}"))?;
+
+    // poll for the result (eval_with_callback cannot return async values)
+    for _ in 0..300 {
+        let (tx, rx) = std::sync::mpsc::channel::<String>();
+        window
+            .eval_with_callback(
+                "JSON.stringify(window.__mintClipResult || null)",
+                move |result| {
+                    let _ = tx.send(result);
+                },
+            )
+            .map_err(|e| format!("读取页面失败: {e}"))?;
+
+        // wait briefly for the callback
+        for _ in 0..25 {
+            if let Ok(v) = rx.try_recv() {
+                if v != "null" && !v.is_empty() {
+                    return Ok(v);
+                }
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    Err("抓取超时：请确认已在页面中选中内容".into())
+}
+
+/// Force the clipper window fullscreen / unfullscreen.
+#[tauri::command]
+fn clip_fullscreen(app: tauri::AppHandle, enable: bool) -> Result<(), String> {
+    let window = app.get_webview_window("clipper").ok_or("剪藏窗口未打开")?;
+    window
+        .set_fullscreen(enable)
+        .map_err(|e| format!("全屏失败: {e}"))
+}
+
 /// The first CLI argument that points at an existing file (Windows/Linux
 /// pass the double-clicked document as argv[1]).
 fn file_from_args() -> Option<String> {
@@ -483,6 +682,9 @@ pub fn run() {
             set_default_markdown_app,
             capture_screenshot,
             read_binary_file,
+            open_clipper_window,
+            clip_capture,
+            clip_fullscreen,
         ])
         .build(tauri::generate_context!())
         .expect("error while running MintMD");

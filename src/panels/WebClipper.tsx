@@ -1,95 +1,32 @@
-import { useCallback, useRef, useState } from "react";
-import { useI18n } from "../i18n";
-import { clipToNote, htmlToMarkdown } from "../lib/html-to-md";
-import { useUi } from "../stores/ui";
+import { useState } from "react";
 import { Icon } from "../ui/Icon";
+import { useI18n } from "../i18n";
+import { useUi } from "../stores/ui";
+import { htmlToMarkdown, clipToNote } from "../lib/html-to-md";
+import { saveImageBytes } from "../lib/image-store";
+import { isTauri } from "../lib/tauri";
 
-const SELECTION_CSS = `
-  .mint-clip-select {
-    outline: 2px solid #10b981 !important;
-    outline-offset: 2px;
-    background: rgb(16 185 129 / 0.12) !important;
-    cursor: pointer;
-    transition: outline-color 80ms ease;
-  }
-  .mint-clip-hover {
-    outline: 1.5px dashed rgb(16 185 129 / 0.65) !important;
-    outline-offset: 2px;
-    cursor: pointer;
-  }
-  .mint-clip-rect {
-    position: fixed;
-    border: 1.5px solid #10b981;
-    background: rgb(16 185 129 / 0.14);
-    z-index: 2147483647;
-    pointer-events: none;
-    border-radius: 2px;
-  }
-  body { margin: 16px auto; max-width: 820px; font: 15px/1.7 -apple-system, "PingFang SC", sans-serif; color: #1c1917; }
-  img { max-width: 100%; height: auto; }
-  pre { background: #f5f5f4; padding: 12px; border-radius: 8px; overflow: auto; }
-  table { border-collapse: collapse; width: 100%; }
-  td, th { border: 1px solid #e7e5e4; padding: 6px 10px; }
-`;
-
-const BLOCK_SELECTOR =
-  "h1,h2,h3,h4,h5,h6,p,li,pre,blockquote,figure,table,img,ul,ol";
-
-/** Fetch a webpage's HTML through the Rust proxy (avoids CORS).
- *  Falls back to fetch() outside Tauri (vite dev). */
-async function fetchPageHtml(url: string): Promise<{ title: string; html: string }> {
-  let html = "";
-  try {
-    const { invoke } = await import("@tauri-apps/api/core");
-    const res = await invoke<{ status: number; body: string }>("http_request", {
-      url,
-      method: "GET",
-      headers: { "User-Agent": "MintMD/0.1 (web clipper)" },
-      body: "",
-      timeoutSec: 20,
-    });
-    if (res.status >= 400) throw new Error(`HTTP ${res.status}`);
-    html = res.body;
-  } catch {
-    // browser dev fallback (subject to page CORS)
-    const resp = await fetch(url, { mode: "cors" });
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    html = await resp.text();
-  }
-  const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
-  const title = titleMatch ? titleMatch[1].trim() : url;
-  return { title, html: sanitizeHtml(html, url) };
+interface ClipPayload {
+  html: string;
+  images: { url: string; dataUrl: string }[];
+  title: string;
+  url: string;
 }
 
-function sanitizeHtml(html: string, base: string): string {
-  // Strip scripts/styles-onload that could escape the sandbox-ish view.
-  let out = html
-    .replace(/<script[\s\S]*?<\/script>/gi, "")
-    .replace(/<noscript[\s\S]*?<\/noscript>/gi, "")
-    .replace(/\son\w+\s*=\s*"[^"]*"/gi, "")
-    .replace(/\son\w+\s*=\s*'[^']*'/gi, "");
+async function openClipperWindow(url: string): Promise<void> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  await invoke("open_clipper_window", { url });
+}
 
-  // Rewrite relative URLs so images/links resolve against the original page.
-  try {
-    const doc = new DOMParser().parseFromString(out, "text/html");
-    const absolutize = (attr: string) => {
-      doc.querySelectorAll(`[${attr}]`).forEach((el) => {
-        const v = el.getAttribute(attr) || "";
-        if (v && !/^(https?:|data:|#|javascript:)/i.test(v)) {
-          try {
-            el.setAttribute(attr, new URL(v, base).toString());
-          } catch {
-            /* keep as-is */
-          }
-        }
-      });
-    };
-    absolutize("src");
-    absolutize("href");
-    return doc.documentElement.outerHTML;
-  } catch {
-    return out;
-  }
+async function captureSelection(): Promise<ClipPayload> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  const raw = await invoke<string>("clip_capture");
+  return JSON.parse(raw) as ClipPayload;
+}
+
+async function setClipFullscreen(enable: boolean): Promise<void> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  await invoke("clip_fullscreen", { enable });
 }
 
 export interface WebClipperProps {
@@ -98,149 +35,86 @@ export interface WebClipperProps {
   onInsert: (markdown: string) => void;
 }
 
+/**
+ * Control panel for the external clipper window:
+ * open URL → select in the real browser (login/redirects work) →
+ * capture selection (images downloaded inside the page, cookie-aware) →
+ * insert Markdown with local image refs.
+ */
 export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
   const { t } = useI18n();
   const showToast = useUi((s) => s.showToast);
   const [url, setUrl] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [title, setTitle] = useState("");
-  const [pageHtml, setPageHtml] = useState("");
-  const [selected, setSelected] = useState<Map<string, string>>(new Map());
-  const [dragging, setDragging] = useState(false);
-  const frameRef = useRef<HTMLIFrameElement>(null);
-  const dragStart = useRef<{ x: number; y: number } | null>(null);
-  const rectEl = useRef<HTMLElement | null>(null);
+  const [result, setResult] = useState<ClipPayload | null>(null);
+  const [fullscreen, setFullscreen] = useState(false);
 
-  const load = useCallback(async (target?: string) => {
-    const u = (target ?? url).trim();
+  const openWindow = async () => {
+    const u = url.trim();
     if (!u) return;
     const normalized = /^https?:\/\//i.test(u) ? u : `https://${u}`;
-    setLoading(true);
+    setError(null);
+    if (!isTauri()) {
+      setError("网页剪藏需要桌面端（Tauri）环境");
+      return;
+    }
+    try {
+      await openClipperWindow(normalized);
+      setUrl(normalized);
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+
+  const capture = async () => {
+    setBusy(true);
     setError(null);
     try {
-      const { title: t, html } = await fetchPageHtml(normalized);
-      setTitle(t);
-      setPageHtml(html);
-      setUrl(normalized);
-      setSelected(new Map());
+      const payload = await captureSelection();
+      if (!payload || !payload.html) {
+        setError("没有选中任何内容——请在网页窗口中点击/框选");
+        return;
+      }
+      // Save downloaded images to local assets and rewrite to relative refs
+      let html = payload.html;
+      for (const img of payload.images ?? []) {
+        if (!img.dataUrl) continue;
+        try {
+          const res = await fetch(img.dataUrl);
+          const blob = await res.blob();
+          const file = new File(
+            [blob],
+            `clip-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.png`,
+            { type: blob.type || "image/png" },
+          );
+          const stored = await saveImageBytes(new Uint8Array(await file.arrayBuffer()), {
+            filePath: null,
+            ref: null,
+          });
+          if (stored?.ref) {
+            html = html.split(img.url).join(stored.ref);
+          }
+        } catch {
+          /* keep remote ref as fallback */
+        }
+      }
+      setResult({ ...payload, html });
     } catch (e) {
       setError(String(e));
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
-  }, [url]);
-
-  // Attach selection behaviors when the iframe loads
-  const onFrameLoad = () => {
-    const doc = frameRef.current?.contentDocument;
-    if (!doc) return;
-    const style = doc.createElement("style");
-    style.textContent = SELECTION_CSS;
-    doc.head?.appendChild(style);
-
-    const toggle = (el: Element) => {
-      const id = el.getAttribute("data-mint-id") || "";
-      if (!id) return;
-      setSelected((prev) => {
-        const next = new Map(prev);
-        if (next.has(id)) {
-          next.delete(id);
-          el.classList.remove("mint-clip-select");
-        } else {
-          next.set(id, (el as HTMLElement).outerHTML);
-          el.classList.add("mint-clip-select");
-        }
-        return next;
-      });
-    };
-
-    const blocks = Array.from(doc.querySelectorAll(BLOCK_SELECTOR));
-    blocks.forEach((el, i) => {
-      const id = `blk-${i}`;
-      el.setAttribute("data-mint-id", id);
-      el.addEventListener("mouseenter", () => el.classList.add("mint-clip-hover"));
-      el.addEventListener("mouseleave", () => el.classList.remove("mint-clip-hover"));
-      el.addEventListener("click", (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        toggle(el);
-      });
-    });
-
-    // Rectangle drag selection
-    const onMouseDown = (ev: MouseEvent) => {
-      if (ev.button !== 0) return;
-      dragStart.current = { x: ev.clientX, y: ev.clientY };
-      setDragging(true);
-      const rect = doc.createElement("div");
-      rect.className = "mint-clip-rect";
-      doc.body.appendChild(rect);
-      rectEl.current = rect;
-    };
-    const onMouseMove = (ev: MouseEvent) => {
-      const start = dragStart.current;
-      const rect = rectEl.current;
-      if (!start || !rect) return;
-      const x = Math.min(start.x, ev.clientX);
-      const y = Math.min(start.y, ev.clientY);
-      const w = Math.abs(ev.clientX - start.x);
-      const h = Math.abs(ev.clientY - start.y);
-      rect.style.left = `${x}px`;
-      rect.style.top = `${y}px`;
-      rect.style.width = `${w}px`;
-      rect.style.height = `${h}px`;
-    };
-    const onMouseUp = (ev: MouseEvent) => {
-      const start = dragStart.current;
-      const rect = rectEl.current;
-      rect?.remove();
-      rectEl.current = null;
-      dragStart.current = null;
-      setDragging(false);
-      if (!start) return;
-      const x1 = Math.min(start.x, ev.clientX);
-      const y1 = Math.min(start.y, ev.clientY);
-      const x2 = Math.max(start.x, ev.clientX);
-      const y2 = Math.max(start.y, ev.clientY);
-      // tiny drag → treat as click (already handled by element click)
-      if (x2 - x1 < 6 && y2 - y1 < 6) return;
-
-      setSelected((prev) => {
-        const next = new Map(prev);
-        blocks.forEach((el) => {
-          const r = el.getBoundingClientRect();
-          const cx = r.left + r.width / 2;
-          const cy = r.top + r.height / 2;
-          const inside = cx >= x1 && cx <= x2 && cy >= y1 && cy <= y2;
-          const id = el.getAttribute("data-mint-id") || "";
-          if (!id) return;
-          if (inside) {
-            if (!next.has(id)) {
-              next.set(id, (el as HTMLElement).outerHTML);
-              el.classList.add("mint-clip-select");
-            }
-          } else if (next.has(id)) {
-            // keep already-clicked items; drag only adds
-          }
-        });
-        return next;
-      });
-    };
-
-    doc.addEventListener("mousedown", onMouseDown);
-    doc.addEventListener("mousemove", onMouseMove);
-    doc.addEventListener("mouseup", onMouseUp);
   };
 
-  const selectedHtml = () => [...selected.values()].join("\n");
-
-  const buildNote = () =>
-    clipToNote({
-      title,
-      url,
-      markdown: htmlToMarkdown(selectedHtml()),
+  const buildNote = () => {
+    if (!result) return "";
+    return clipToNote({
+      title: result.title || "网页剪藏",
+      url: result.url,
+      markdown: htmlToMarkdown(result.html),
     });
+  };
 
   if (!open) return null;
 
@@ -248,9 +122,17 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal web-clipper" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h2>{t("clip.title")}</h2>
-          <button type="button" className="icon-btn" title={t("common.close")} aria-label={t("common.close")} onClick={onClose}>
-            <Icon name="close" size={16} />
+          <h2>
+            <Icon name="webClip" size={16} /> {t("clip.title")}
+          </h2>
+          <button
+            type="button"
+            className="icon-btn"
+            title={t("common.close")}
+            aria-label={t("common.close")}
+            onClick={onClose}
+          >
+            <Icon name="close" size={15} />
           </button>
         </div>
 
@@ -261,16 +143,35 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") void load();
+              if (e.key === "Enter") void openWindow();
             }}
           />
           <button
             type="button"
             className="primary-btn"
-            disabled={loading}
-            onClick={() => void load()}
+            disabled={busy}
+            onClick={() => void openWindow()}
           >
-            {loading ? t("clip.loading") : t("clip.load")}
+            {t("clip.load")}
+          </button>
+          <button
+            type="button"
+            className="ghost-btn"
+            disabled={busy}
+            onClick={() => void capture()}
+          >
+            {busy ? t("clip.capturing") : t("clip.capture")}
+          </button>
+          <button
+            type="button"
+            className={`ghost-btn${fullscreen ? " is-on" : ""}`}
+            onClick={() => {
+              void setClipFullscreen(!fullscreen);
+              setFullscreen(!fullscreen);
+            }}
+          >
+            <Icon name="target" size={13} />
+            {fullscreen ? t("whiteboard.exitFullscreen") : t("whiteboard.fullscreen")}
           </button>
         </div>
 
@@ -281,76 +182,38 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
         )}
 
         <div className="clip-body">
-          <div className="clip-stage">
-            <div className="clip-hint">
-              {t("clip.hint")}{" "}
-              <b>{t("clip.selectedCount", { count: selected.size })}</b>
-            </div>
-            <iframe
-              ref={frameRef}
-              title={t("clip.previewFrame")}
-              className="clip-frame"
-              srcDoc={pageHtml || `<p style='padding:24px;color:#888'>${t("clip.empty")}</p>`}
-              sandbox="allow-same-origin"
-              onLoad={onFrameLoad}
-            />
-          </div>
-
-          <div className="clip-preview">
-            <div className="clip-hint">{t("clip.previewTitle")}</div>
-            <pre className="clip-md-preview">
-              {selected.size
-                ? buildNote().slice(0, 4000)
-                : t("clip.previewEmpty")}
-            </pre>
+          <div className="clip-stage" style={{ flex: 1 }}>
+            <div className="clip-hint">{t("clip.hint2")}</div>
+            {result ? (
+              <pre className="clip-md-preview">{buildNote().slice(0, 4000)}</pre>
+            ) : (
+              <div className="panel-empty">{t("clip.previewEmpty")}</div>
+            )}
           </div>
         </div>
 
         <div className="ie-footer">
           <span className="about-text">
-            {title ? `《${title}》` : ""}
-            {dragging ? ` · ${t("clip.dragging")}` : ""}
+            {result
+              ? `${result.title} · ${result.images?.length ?? 0} ${t("clip.imagesSaved")}`
+              : t("clip.footNote2")}
           </span>
           <div className="ie-footer-actions">
-            <button
-              type="button"
-              className="ghost-btn"
-              onClick={() => {
-                setSelected(new Map());
-                frameRef.current?.contentDocument
-                  ?.querySelectorAll(".mint-clip-select")
-                  .forEach((el) => el.classList.remove("mint-clip-select"));
-              }}
-            >
-              {t("clip.clear")}
-            </button>
-            <button
-              type="button"
-              className="ghost-btn"
-              onClick={() => {
-                const doc = frameRef.current?.contentDocument;
-                if (!doc) return;
-                const map = new Map<string, string>();
-                doc.querySelectorAll(BLOCK_SELECTOR).forEach((el, i) => {
-                  map.set(`blk-${i}`, (el as HTMLElement).outerHTML);
-                  el.classList.add("mint-clip-select");
-                });
-                setSelected(map);
-              }}
-            >
-              {t("clip.selectAll")}
+            <button type="button" className="ghost-btn" onClick={onClose}>
+              {t("common.cancel")}
             </button>
             <button
               type="button"
               className="primary-btn"
-              disabled={!selected.size}
+              disabled={!result}
               onClick={() => {
+                if (!result) return;
                 onInsert(buildNote());
-                showToast(t("toast.clipInserted", { count: selected.size }));
+                showToast(t("toast.clipInserted", { count: 1 }));
                 onClose();
               }}
             >
-              {t("clip.insert", { count: selected.size })}
+              {t("import.openDoc")}
             </button>
           </div>
         </div>
