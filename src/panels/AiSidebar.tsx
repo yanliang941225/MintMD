@@ -67,6 +67,11 @@ export function AiSidebar() {
   const diagramCtx = useUi((s) => s.diagramAiContext);
   const setDiagramCtx = useUi((s) => s.setDiagramAiContext);
   const listRef = useRef<HTMLDivElement>(null);
+  const activeDocName = useWorkspace(
+    (s) => s.getActive()?.name ?? s.getActive()?.path?.split(/[/\\]/).pop() ?? null,
+  );
+  const activeDocId = useWorkspace((s) => s.getActive()?.id ?? null);
+  const prevDocId = useRef<string | null>(null);
   const permRef = useRef<HTMLSpanElement>(null);
 
   // click outside the permission popover closes it
@@ -90,6 +95,28 @@ export function AiSidebar() {
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
   }, [messages, pendingPerm]);
+
+  // Switching the document must NOT reset the conversation — just note it
+  // so the user knows the agent now targets the new file. Compare by id
+  // because two untitled docs can share the same display name.
+  useEffect(() => {
+    if (prevDocId.current === null) {
+      prevDocId.current = activeDocId;
+      return;
+    }
+    if (activeDocId && activeDocId !== prevDocId.current) {
+      const hasMessages =
+        (useChatSessions.getState().getActive()?.messages.length ?? 0) > 0;
+      if (hasMessages) {
+        appendMessage({
+          id: uid(),
+          role: "system",
+          content: `已切换文档 → ${activeDocName ?? "未命名"}（Agent 将操作此文档）`,
+        });
+      }
+      prevDocId.current = activeDocId;
+    }
+  }, [activeDocId, activeDocName, appendMessage]);
 
   if (!open) return null;
 
@@ -179,10 +206,7 @@ export function AiSidebar() {
   const send = async () => {
     const text = input.trim();
     if ((!text && attachments.length === 0) || busy) return;
-    if (!profile?.apiKey) {
-      showToast(t("toast.aiNeedKey"));
-      return;
-    }
+    // record the user's words first — never lose them to a config error
     const images: ChatImage[] = attachments
       .filter((a) => a.kind === "image")
       .map((a) => ({ dataUrl: a.dataUrl, mimeType: a.mimeType, name: a.name }));
@@ -198,6 +222,14 @@ export function AiSidebar() {
     appendMessage(userMsg);
     setInput("");
     setAttachments([]);
+    if (!profile?.apiKey) {
+      showToast(t("toast.aiNeedKey"));
+      return;
+    }
+    if (!profile?.apiKey) {
+      showToast(t("toast.aiNeedKey"));
+      return;
+    }
     setBusy(true);
 
     const asstId = uid();
@@ -343,6 +375,11 @@ export function AiSidebar() {
         <SessionDrawer onClose={() => setShowSessions(false)} />
       ) : (
         <>
+          <div className="ai-doc-chip" title={t("ai.currentDoc")}>
+            <Icon name="fileNew" size={11} />
+            <span className="ai-doc-chip-label">{t("ai.currentDoc")}：</span>
+            <span className="ai-doc-chip-name">{activeDocName ?? t("ai.noDoc")}</span>
+          </div>
           {activeSession && activeSession.title !== "新会话" && (
             <div className="ai-session-chip" title={activeSession.title}>
               <Icon name="edit" size={11} />
@@ -375,7 +412,12 @@ export function AiSidebar() {
             </div>
           </div>
         )}
-        {messages.map((m) => (
+        {messages.map((m) =>
+          m.role === "system" ? (
+            <div key={m.id} className="ai-sys-note">
+              {m.content}
+            </div>
+          ) : (
           <div key={m.id} className={`ai-msg ai-msg-${m.role}`}>
             <div className="ai-msg-role">
               {m.role === "user" ? t("ai.roleYou") : profile?.name ?? "AI"}

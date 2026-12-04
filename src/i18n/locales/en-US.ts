@@ -188,6 +188,8 @@ export const enUS: Record<MessageKey, string> = {
   "ai.agentModeOff": "Agent mode: off (chat only)",
   "ai.attachImage": "Attach image (vision-capable models)",
   "ai.attachFiles": "Attach files (images / text / any file — drag & drop supported)",
+  "ai.currentDoc": "Active doc",
+  "ai.noDoc": "None open",
   "ai.roleYou": "You",
   "ai.diagramCtx": "Current diagram · {lang}",
   "ai.diagramBeautify": "Beautify this diagram with clearer colors",

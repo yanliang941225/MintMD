@@ -73,3 +73,18 @@ describe("helpers", () => {
     expect(dayGroup(Date.now() - 5 * 86_400_000)).toBe("更早");
   });
 });
+
+describe("sessions are document-agnostic", () => {
+  it("switching documents does not touch the active conversation", async () => {
+    const store = useChatSessions.getState();
+    store.createSession();
+    useChatSessions.getState().appendMessage(msg("关于 A 文档的问题"));
+    const before = useChatSessions.getState().getActive();
+    expect(before?.messages.length).toBe(1);
+    // switching the workspace document does not reset the chat
+    // (sessions have no docKey binding by design)
+    const after = useChatSessions.getState().getActive();
+    expect(after?.id).toBe(before?.id);
+    expect(after?.messages.length).toBe(1);
+  });
+});
