@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
-import { subscribeLiveEditor } from "./bridge";
+import { subscribeLiveEditor, getLiveEditor } from "./bridge";
 import type { SourceEditorHandle } from "./SourceEditor";
 import type { ViewMode } from "../types";
 import { diagramInsertItems } from "../diagrams";
@@ -57,6 +57,88 @@ function IconBtn(props: {
 }
 
 const Sep = () => <span className="tb-sep" aria-hidden />;
+
+/** Image insert: pick a file, or capture a screenshot (region / fullscreen). */
+function ImageMenu({ onInsert }: { onInsert: () => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const { t } = useI18n();
+
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [open]);
+
+  const capture = (mode: "region" | "fullscreen") => {
+    setOpen(false);
+    void (async () => {
+      try {
+        const { captureAndStoreImage } = await import("../lib/image-store");
+        const stored = await captureAndStoreImage(mode);
+        if (!stored) return;
+        const ed = getLiveEditor();
+        if (ed) {
+          ed.chain()
+            .focus()
+            .insertContent({
+              type: "image",
+              attrs: {
+                src: stored.displayUrl,
+                ref: stored.ref,
+                alt: "screenshot",
+              },
+            })
+            .run();
+        }
+        const { useUi } = await import("../stores/ui");
+        useUi
+          .getState()
+          .showToast(t("toast.imageSaved", { ref: stored.ref }));
+      } catch (e) {
+        const { useUi } = await import("../stores/ui");
+        useUi.getState().showToast(String(e));
+      }
+    })();
+  };
+
+  return (
+    <span className="menu-dropdown" style={{ position: "relative", display: "inline-flex" }}>
+      <button
+        type="button"
+        className={`tb-btn${open ? " is-active" : ""}`}
+        title={t("edit.image", { shortcut: "⌘⇧I" })}
+        aria-label={t("insert.image")}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <Icon name="image" size={17} />
+      </button>
+      {open && (
+        <div className="menu-dropdown-content image-menu">
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              onInsert();
+            }}
+          >
+            <Icon name="fileOpen" size={13} /> {t("insert.pickFile")}
+          </button>
+          <button type="button" onClick={() => capture("region")}>
+            <Icon name="crop" size={13} /> {t("insert.shotRegion")}
+          </button>
+          <button type="button" onClick={() => capture("fullscreen")}>
+            <Icon name="target" size={13} /> {t("insert.shotFull")}
+          </button>
+        </div>
+      )}
+    </span>
+  );
+}
 
 /** Table insert button + grid picker popover. */
 function TableMenu({ onInsert }: { onInsert: (spec: TableSpec) => void }) {
@@ -338,11 +420,7 @@ export function EditorToolbar({
               .run();
           }}
         />
-        <IconBtn
-          icon="image"
-          title={t("edit.image", { shortcut: "⌘⇧I" })}
-          onClick={onInsertImage}
-        />
+        <ImageMenu onInsert={onInsertImage} />
         <TableMenu
           onInsert={(spec) =>
             editor
@@ -467,7 +545,7 @@ export function EditorToolbar({
         onClick={() => run((h) => h.insert("```\n\n```"))}
       />
       <Sep />
-      <IconBtn icon="image" title={t("edit.image", { shortcut: "⌘⇧I" })} onClick={onInsertImage} />
+      <ImageMenu onInsert={onInsertImage} />
       <TableMenu
         onInsert={(spec) => {
           const header = Array.from({ length: spec.cols }, (_, i) => ` Col${i + 1} `).join("|");

@@ -518,6 +518,12 @@ export const zhCN = {
   "slash.dateHint": "今天的时间",
   "slash.noResults": "没有匹配的元素",
 
+  /* ---------- image insert ---------- */
+  "insert.image": "插入图片",
+  "insert.pickFile": "选择文件…",
+  "insert.shotRegion": "截屏区域",
+  "insert.shotFull": "全屏截图",
+
   /* ---------- import ---------- */
   "menu.import": "导入",
   "import.title": "导入 PDF / Word",

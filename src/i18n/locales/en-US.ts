@@ -522,6 +522,12 @@ export const enUS: Record<MessageKey, string> = {
   "slash.dateHint": "Today's date",
   "slash.noResults": "No matching elements",
 
+  /* ---------- image insert ---------- */
+  "insert.image": "Insert image",
+  "insert.pickFile": "Choose file…",
+  "insert.shotRegion": "Capture region",
+  "insert.shotFull": "Capture fullscreen",
+
   /* ---------- import ---------- */
   "menu.import": "Import",
   "import.title": "Import PDF / Word",

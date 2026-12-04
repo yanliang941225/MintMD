@@ -136,3 +136,20 @@ export async function saveImageBytes(
     ref: assetRef(loc, name),
   };
 }
+
+
+/** Capture a screenshot (region or fullscreen) and store it like a pasted image. */
+export async function captureAndStoreImage(
+  mode: "region" | "fullscreen",
+): Promise<StoredImage | null> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  const path = await invoke<string>("capture_screenshot", { mode });
+  if (!path) return null;
+  const { readBinaryFile } = await import("./tauri");
+  const bytes = await readBinaryFile(path);
+  const file = new File([bytes as unknown as BlobPart], "screenshot.png", {
+    type: "image/png",
+  });
+  const stored = await storeImageFile(file);
+  return stored;
+}

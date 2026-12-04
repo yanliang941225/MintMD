@@ -36,6 +36,12 @@ fn write_text_file(path: String, contents: String) -> Result<SaveResult, String>
     })
 }
 
+/// Read binary file contents (used to pull captured screenshots in).
+#[tauri::command]
+fn read_binary_file(path: String) -> Result<Vec<u8>, String> {
+    std::fs::read(&path).map_err(|e| format!("read failed: {e}"))
+}
+
 /// Write binary data (image bytes pasted into the editor) to a file.
 #[tauri::command]
 fn write_binary_file(path: String, contents: Vec<u8>) -> Result<SaveResult, String> {
@@ -347,6 +353,96 @@ async fn set_default_markdown_app() -> Result<String, String> {
     }
 }
 
+/// Capture a screenshot to a temp PNG and return its path.
+/// `mode`: "region" (interactive area pick where supported) | "fullscreen".
+#[tauri::command]
+async fn capture_screenshot(mode: String) -> Result<String, String> {
+    use std::process::Command;
+
+    let out_path = std::env::temp_dir().join(format!(
+        "mintmd-shot-{}.png",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0)
+    ));
+    let out_str = out_path.to_string_lossy().to_string();
+    let region = mode == "region";
+
+    // ---- macOS: built-in screencapture ----
+    #[cfg(target_os = "macos")]
+    {
+        let mut args: Vec<&str> = vec!["-x"]; // silent
+        if region {
+            args.push("-i"); // interactive region selection
+        }
+        let status = Command::new("screencapture")
+            .args(&args)
+            .arg(&out_path)
+            .status()
+            .map_err(|e| format!("screencapture 启动失败: {e}"))?;
+        if !status.success() {
+            return Err("已取消截图".into());
+        }
+        return Ok(out_str);
+    }
+
+    // ---- Windows: PowerShell region via Snipping / fullscreen via .NET ----
+    #[cfg(target_os = "windows")]
+    {
+        if region {
+            // Best effort: fullscreen capture then let the user crop in-editor
+            // (interactive region APIs need extra native deps).
+            let _ = region;
+        }
+        let ps = format!(
+            "Add-Type -AssemblyName System.Windows.Forms,System.Drawing;              $b = New-Object System.Drawing.Bitmap([System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width,              [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Height);              $g = [System.Drawing.Graphics]::FromImage($b);              $g.CopyFromScreen(0, 0, 0, 0, $b.Size);              $b.Save('{out_str}', [System.Drawing.Imaging.ImageFormat]::Png)",
+            out_str = out_str.replace('\\', "\\\\")
+        );
+        let status = Command::new("powershell")
+            .args(["-NoProfile", "-Command", &ps])
+            .status()
+            .map_err(|e| format!("PowerShell 启动失败: {e}"))?;
+        if !status.success() {
+            return Err("截图失败".into());
+        }
+        return Ok(out_str);
+    }
+
+    // ---- Linux: try common region/screenshot tools in order ----
+    #[cfg(target_os = "linux")]
+    {
+        let candidates: &[&[&str]] = if region {
+            &[
+                &["gnome-screenshot", "-a", "-f", &out_str],
+                &["spectacle", "-b", "-n", "-r", "-o", &out_str],
+                &["scrot", "-s", "-o", &out_str],
+                &["import", &out_str], // ImageMagick
+            ]
+        } else {
+            &[
+                &["gnome-screenshot", "-f", &out_str],
+                &["spectacle", "-b", "-n", "-o", &out_str],
+                &["scrot", "-o", &out_str],
+                &["import", "-window", "root", &out_str],
+            ]
+        };
+        for cmd in candidates {
+            if let Some((name, rest)) = cmd.split_first() {
+                if Command::new(name).args(rest).status().map(|s| s.success()).unwrap_or(false) {
+                    return Ok(out_str);
+                }
+            }
+        }
+        return Err("未找到截图工具（gnome-screenshot / spectacle / scrot）".into());
+    }
+
+    #[allow(unreachable_code)]
+    {
+        Err("当前平台不支持截图".into())
+    }
+}
+
 /// The first CLI argument that points at an existing file (Windows/Linux
 /// pass the double-clicked document as argv[1]).
 fn file_from_args() -> Option<String> {
@@ -385,6 +481,8 @@ pub fn run() {
             secret_delete,
             harden_config_file,
             set_default_markdown_app,
+            capture_screenshot,
+            read_binary_file,
         ])
         .build(tauri::generate_context!())
         .expect("error while running MintMD");

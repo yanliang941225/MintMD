@@ -19,6 +19,13 @@ export async function writeTextFile(
   await invoke("write_text_file", { path, contents });
 }
 
+/** Read binary data (e.g. a captured screenshot) from a file. */
+export async function readBinaryFile(path: string): Promise<Uint8Array> {
+  return invoke<number[]>("read_binary_file", { path }).then(
+    (arr) => Uint8Array.from(arr),
+  );
+}
+
 /** Write binary data (e.g. pasted image bytes) to a file, creating parents. */
 export async function writeBinaryFile(
   path: string,

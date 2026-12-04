@@ -2165,3 +2165,16 @@
 .import-preview {
   max-height: 260px;
 }
+
+/* Image insert menu */
+.image-menu {
+  left: 0;
+  top: calc(100% + 6px);
+  min-width: 168px;
+}
+
+.image-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
