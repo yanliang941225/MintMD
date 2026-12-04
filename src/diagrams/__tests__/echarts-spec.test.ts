@@ -4,6 +4,33 @@ import {
   parseSimpleChart,
   simpleChartToOption,
 } from "../renderers/echarts";
+import { BUILTIN_SKILLS, RECOMMENDED_MCP } from "../../types";
+
+describe("agent extension catalog is real", () => {
+  it("every MCP entry names an installable package and unique id", () => {
+    const ids = new Set<string>();
+    for (const s of RECOMMENDED_MCP) {
+      expect(s.id, s.name).toBeTruthy();
+      expect(ids.has(s.id), `duplicate id ${s.id}`).toBe(false);
+      ids.add(s.id);
+      expect(s.command).toBeTruthy();
+      const pkg = s.args.find((a) => a.includes("/"));
+      expect(pkg, `${s.name} must name an npm package`).toBeTruthy();
+      expect(s.args[0]).toBe("-y");
+    }
+    // the two historically broken packages must be gone
+    const pkgs = RECOMMENDED_MCP.map((s) => s.args.join(" "));
+    expect(pkgs.some((p) => p.includes("server-fetch"))).toBe(false);
+    expect(pkgs.some((p) => p.includes("server-sqlite"))).toBe(false);
+  });
+
+  it("every skill carries real prompt content", () => {
+    for (const s of BUILTIN_SKILLS) {
+      expect(s.content.length, s.name).toBeGreaterThan(80);
+      expect(s.description.length, s.name).toBeGreaterThan(6);
+    }
+  });
+});
 
 describe("simple echarts spec", () => {
   it("detects simple vs JSON input", () => {

@@ -294,15 +294,6 @@ export const RECOMMENDED_MCP: McpServerConfig[] = [
     description: "读写工作区文件，Agent 可直接查阅资料",
   },
   {
-    id: "mcp-fetch",
-    name: "网页抓取",
-    command: "npx",
-    args: ["-y", "@modelcontextprotocol/server-fetch"],
-    env: {},
-    enabled: true,
-    description: "抓取网页内容，辅助调研与引用",
-  },
-  {
     id: "mcp-memory",
     name: "长期记忆",
     command: "npx",
@@ -312,13 +303,22 @@ export const RECOMMENDED_MCP: McpServerConfig[] = [
     description: "跨会话记住偏好与项目背景",
   },
   {
-    id: "mcp-sqlite",
-    name: "SQLite 数据库",
+    id: "mcp-sequential-thinking",
+    name: "结构化思考",
     command: "npx",
-    args: ["-y", "@modelcontextprotocol/server-sqlite", "./mintmd-data.db"],
+    args: ["-y", "@modelcontextprotocol/server-sequential-thinking"],
     env: {},
     enabled: false,
-    description: "查询本地数据表",
+    description: "把复杂问题拆成可验证的推理链",
+  },
+  {
+    id: "mcp-pdf",
+    name: "PDF 文档",
+    command: "npx",
+    args: ["-y", "@modelcontextprotocol/server-pdf"],
+    env: {},
+    enabled: false,
+    description: "从 PDF 提取文字，辅助阅读与引用",
   },
   {
     id: "mcp-github",
@@ -336,7 +336,7 @@ export const RECOMMENDED_MCP: McpServerConfig[] = [
     args: ["-y", "@modelcontextprotocol/server-puppeteer"],
     env: {},
     enabled: false,
-    description: "打开网页、截图、点击填表（第三方标准件）",
+    description: "打开网页、截图、点击填表",
   },
   {
     id: "mcp-brave-search",
@@ -354,16 +354,7 @@ export const RECOMMENDED_MCP: McpServerConfig[] = [
     args: ["-y", "@modelcontextprotocol/server-postgres", "postgresql://localhost:5432/mydb"],
     env: {},
     enabled: false,
-    description: "只读查询 Postgres 数据库",
-  },
-  {
-    id: "mcp-sequential-thinking",
-    name: "结构化思考",
-    command: "npx",
-    args: ["-y", "@modelcontextprotocol/server-sequential-thinking"],
-    env: {},
-    enabled: false,
-    description: "把复杂问题拆成可验证的推理链（第三方标准件）",
+    description: "只读查询 Postgres 数据库（把连接串换成你的库）",
   },
 ];
 
@@ -391,9 +382,11 @@ export const BUILTIN_SKILLS: SkillConfig[] = [
     enabled: true,
     content: [
       "### 中文润色技能",
-      "- 书面、简洁、准确；删冗余与重复修饰。",
-      "- 长句拆短，主动语态优先；术语前后统一。",
-      "- 保持原意与事实不变，只改善表达。",
+      "- 书面、简洁、准确；删冗余与重复修饰（如「进行了一次彻底的全面检查」→「彻底检查」）。",
+      "- 长句拆短，主动语态优先；一句话只说一件事；术语前后统一。",
+      "- 去掉空洞套话与程度副词堆砌（「非常特别极其」只留一个）。",
+      "- 保持原意与事实不变，只改善表达；不确定的信息不要替用户改写或补全。",
+      "- 输出直接给润色后的文本；标题、列表等段落结构原样保留。",
     ].join("\n"),
   },
   {
@@ -404,9 +397,10 @@ export const BUILTIN_SKILLS: SkillConfig[] = [
     enabled: false,
     content: [
       "### 降重改写技能",
-      "- 同义替换 + 句式重构 + 语序调整 + 主被动互换。",
-      "- 保持专业性与原意，不引入事实变化。",
-      "- 直接输出改写后的文本，不要解释。",
+      "- 四种手法叠加：同义替换、句式重构、语序调整、主被动互换；连续短句可合并，长句可拆分。",
+      "- 保留专业术语与数字、公式、引用标记，只动表达不动事实。",
+      "- 中文避免欧化长定语；英文避免连续三个以上相同开头的句子。",
+      "- 直接输出改写后的文本，不要解释、不要标注改动点。",
     ].join("\n"),
   },
   {
