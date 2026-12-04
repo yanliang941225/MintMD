@@ -57,6 +57,8 @@ export const useSettings = create<SettingsState>((set, get) => ({
       loadJson<Partial<AiSettings>>(AI_KEY),
     ]);
     const settings = { ...DEFAULT_SETTINGS, ...saved };
+    // Old default 1.75 felt loose; adopt the tighter default once.
+    if (saved?.lineHeight === 1.75) settings.lineHeight = DEFAULT_SETTINGS.lineHeight;
     const ai: AiSettings = {
       ...DEFAULT_AI_SETTINGS,
       ...savedAi,

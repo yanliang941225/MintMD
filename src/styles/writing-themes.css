@@ -13,7 +13,7 @@
     "PingFang SC", "Microsoft YaHei", sans-serif;
   font-family: var(--font-editor);
   font-size: 16px;
-  line-height: 1.75;
+  line-height: 1.7;
   color: #24292f;
 }
 [data-writing-style="github"] .mint-prose h1 {
@@ -42,7 +42,7 @@
     serif;
   font-family: var(--font-editor);
   font-size: 18px;
-  line-height: 1.85;
+  line-height: 1.78;
   color: #3a3226;
 }
 [data-writing-style="newsprint"] .mint-prose h1,
@@ -67,7 +67,7 @@
   --font-editor: "Iowan Old Style", "Source Han Serif SC", Georgia, serif;
   font-family: var(--font-editor);
   font-size: 19px;
-  line-height: 1.9;
+  line-height: 1.8;
   color: #222;
 }
 [data-writing-style="pixyll"] .mint-prose h1 {
@@ -116,7 +116,7 @@
 [data-writing-style="minimal"] .mint-prose {
   font-family: "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
   font-size: 16px;
-  line-height: 1.95;
+  line-height: 1.82;
   letter-spacing: 0.01em;
 }
 [data-writing-style="minimal"] .mint-prose h1,
