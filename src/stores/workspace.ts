@@ -26,6 +26,7 @@ interface WorkspaceState {
   setActive: (id: string) => void;
   setContent: (id: string, content: string) => void;
   markSaved: (id: string, path: string, content: string) => void;
+  renameFile: (id: string, name: string) => void;
   saveFile: (id: string) => Promise<boolean>;
   saveFileAs: (id: string, path: string) => Promise<boolean>;
   saveAll: () => Promise<void>;
@@ -146,6 +147,11 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     get().markSaved(id, file.path, file.content);
     return true;
   },
+
+  renameFile: (id, name) =>
+    set((s) => ({
+      files: s.files.map((f) => (f.id === id ? { ...f, name } : f)),
+    })),
 
   saveFileAs: async (id, path) => {
     const file = get().files.find((f) => f.id === id);

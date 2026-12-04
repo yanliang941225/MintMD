@@ -518,6 +518,20 @@ export const zhCN = {
   "slash.dateHint": "今天的时间",
   "slash.noResults": "没有匹配的元素",
 
+  /* ---------- import ---------- */
+  "menu.import": "导入",
+  "import.title": "导入 PDF / Word",
+  "import.hint": "选择 PDF 或 Word 文档，转换为可编辑的 Markdown 并在新标签打开。原文档不会被修改。",
+  "import.pick": "点击选择文件",
+  "import.formats": "支持 PDF · DOCX · DOC",
+  "import.converting": "转换中…",
+  "import.chars": "字符",
+  "import.footNote": "标题/列表/表格/加粗斜体会尽量保留；扫描版 PDF 需要 OCR",
+  "import.openDoc": "打开为文档",
+  "import.pdf": "PDF 文档",
+  "import.docx": "Word 文档",
+  "toast.imported": "已导入「{title}」",
+
   /* ---------- whiteboard ---------- */
   "whiteboard.clickEdit": "点击重新编辑画板",
   "whiteboard.fullscreen": "全屏",

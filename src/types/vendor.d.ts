@@ -66,3 +66,26 @@ declare module "turndown" {
   }
   export default TurndownService;
 }
+
+
+declare module "mammoth" {
+  const mammoth: {
+    convertToHtml: (
+      input: { arrayBuffer: ArrayBuffer },
+      options?: Record<string, unknown>,
+    ) => Promise<{ value: string; messages: { message?: string }[] }>;
+    images: { imgElement: (f: unknown) => unknown };
+  };
+  export default mammoth;
+}
+
+declare module "mammoth/mammoth.browser.js" {
+  export * from "mammoth";
+  import mammoth from "mammoth";
+  export default mammoth;
+}
+
+declare module "pdfjs-dist/build/pdf.worker.min.mjs?url" {
+  const url: string;
+  export default url;
+}

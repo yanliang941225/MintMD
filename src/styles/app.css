@@ -2109,3 +2109,59 @@
 .shape-palette-head {
   gap: 8px;
 }
+
+/* Import dialog */
+.import-dialog {
+  width: min(640px, calc(100vw - 32px));
+}
+
+.import-drop {
+  appearance: none;
+  width: 100%;
+  border: 1.5px dashed var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--fg) 2%, transparent);
+  padding: 26px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  color: var(--fg-muted);
+  margin-bottom: 14px;
+}
+
+.import-drop:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.import-drop span {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.import-drop small {
+  font-size: 11px;
+}
+
+.import-result-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+
+.import-warnings {
+  margin: 6px 0;
+  padding-left: 18px;
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+
+.import-preview {
+  max-height: 260px;
+}

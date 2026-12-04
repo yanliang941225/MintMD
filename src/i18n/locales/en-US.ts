@@ -522,6 +522,20 @@ export const enUS: Record<MessageKey, string> = {
   "slash.dateHint": "Today's date",
   "slash.noResults": "No matching elements",
 
+  /* ---------- import ---------- */
+  "menu.import": "Import",
+  "import.title": "Import PDF / Word",
+  "import.hint": "Pick a PDF or Word file — it becomes an editable Markdown document in a new tab. The original file is untouched.",
+  "import.pick": "Choose a file",
+  "import.formats": "PDF · DOCX · DOC",
+  "import.converting": "Converting…",
+  "import.chars": "chars",
+  "import.footNote": "Headings / lists / tables / bold-italic are preserved best-effort; scanned PDFs need OCR",
+  "import.openDoc": "Open as document",
+  "import.pdf": "PDF document",
+  "import.docx": "Word document",
+  "toast.imported": "Imported {title}",
+
   /* ---------- whiteboard ---------- */
   "whiteboard.clickEdit": "Click to edit the board",
   "whiteboard.fullscreen": "Fullscreen",

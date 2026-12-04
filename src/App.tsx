@@ -29,6 +29,7 @@ import {
   type ImageEditorSource,
 } from "./panels/ImageEditor";
 import { WebClipper } from "./panels/WebClipper";
+import { ImportDialog } from "./panels/ImportDialog";
 import { WhiteboardEditor } from "./panels/WhiteboardEditor";
 import { onWhiteboardEdit } from "./editor/whiteboard-bus";
 import { Icon } from "./ui/Icon";
@@ -65,6 +66,7 @@ function AppInner() {
   const sourceRef = useRef<SourceEditorHandle>(null);
   const [imageEdit, setImageEdit] = useState<ImageEditorSource | null>(null);
   const [clipOpen, setClipOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [boardEdit, setBoardEdit] = useState<{
     source: string;
     pos: number;
@@ -370,6 +372,9 @@ function AppInner() {
           </button>
           <button type="button" className="menu-btn" onClick={() => setClipOpen(true)}>
             {k("menu.webClip")}
+          </button>
+          <button type="button" className="menu-btn" onClick={() => setImportOpen(true)}>
+            {k("menu.import")}
           </button>
           <div className="menu-dropdown">
             <button type="button" className="menu-btn">
@@ -701,6 +706,17 @@ function AppInner() {
           ui.showToast(k("toast.boardSaved"));
         }}
       />
+      )}
+      {importOpen && (
+        <ImportDialog
+          onClose={() => setImportOpen(false)}
+          onImported={(result) => {
+            const id = useWorkspace.getState().openNew();
+            useWorkspace.getState().setContent(id, result.markdown);
+            useWorkspace.getState().renameFile(id, `${result.title}.md`);
+            ui.showToast(k("toast.imported", { title: result.title }));
+          }}
+        />
       )}
       <WebClipper
         open={clipOpen}
