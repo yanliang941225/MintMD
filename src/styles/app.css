@@ -2081,3 +2081,31 @@
   color: var(--fg-muted);
   white-space: nowrap;
 }
+
+/* Palette SVG previews & connect tool */
+.shape-cell-glyph {
+  display: block;
+  width: 28px;
+  height: 22px;
+  color: var(--fg);
+}
+
+.shape-connect {
+  margin-left: auto;
+  padding: 3px 8px;
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  line-height: 1;
+}
+
+.shape-connect.is-on {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.shape-palette-head {
+  gap: 8px;
+}

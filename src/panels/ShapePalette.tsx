@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Icon } from "../ui/Icon";
+import { ShapePreview } from "./ShapePreview";
 import { useI18n, type MessageKey } from "../i18n";
 import {
   PALETTE_GROUPS,
@@ -10,8 +11,12 @@ import {
 /** Left sidebar inside the whiteboard: click a symbol to drop it on canvas. */
 export function ShapePalette({
   onInsert,
+  onConnectTool,
+  connectActive,
 }: {
   onInsert: (item: PaletteItem) => void;
+  onConnectTool: () => void;
+  connectActive: boolean;
 }) {
   const { t } = useI18n();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -30,6 +35,15 @@ export function ShapePalette({
       <div className="shape-palette-head">
         <Icon name="chart" size={14} />
         <span>{t("palette.title")}</span>
+        <button
+          type="button"
+          className={`ghost-btn shape-connect${connectActive ? " is-on" : ""}`}
+          title={t("palette.connectTool")}
+          onClick={onConnectTool}
+        >
+          <Icon name="link" size={13} />
+          {t("palette.connectTool")}
+        </button>
       </div>
       <div className="shape-palette-list">
         {PALETTE_GROUPS.map((group) => {
@@ -56,9 +70,7 @@ export function ShapePalette({
                         onInsert(item);
                       }}
                     >
-                      <span className="shape-cell-glyph" aria-hidden>
-                        {item.preview}
-                      </span>
+                      <ShapePreview kind={item.previewKind} />
                       <span className="shape-cell-label">
                         {t(item.labelKey as MessageKey)}
                       </span>

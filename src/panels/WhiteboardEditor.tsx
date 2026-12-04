@@ -87,6 +87,7 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
   const [dirty, setDirty] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(true);
+  const [connectActive, setConnectActive] = useState(false);
   const [classEditorOpen, setClassEditorOpen] = useState(false);
   const [editingClass, setEditingClass] = useState<{
     spec: { name: string; attributes: string[]; methods: string[] };
@@ -139,7 +140,102 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
       return;
     }
     const { x, y } = nextDropPosition();
-    appendElements(item.build(x, y));
+    const els = item.build(x, y);
+    if (item.isConnector) autoBindConnectors(els);
+    appendElements(els);
+  };
+
+  /**
+   * Bind a freshly inserted arrow to the nearest bindable shapes at its
+   * endpoints so the connection is real (moves with the shapes).
+   */
+  const autoBindConnectors = (els: unknown[]) => {
+    const api = excalidrawApi.current;
+    if (!api) return;
+    type E = {
+      type: string;
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      id: string;
+      startBinding?: unknown;
+      endBinding?: unknown;
+      points?: number[][];
+      boundElements?: unknown[] | null;
+    };
+    const arrows = els.filter((e) => (e as E).type === "arrow") as E[];
+    if (!arrows.length) return;
+    const existing = (
+      api.getSceneElements() as unknown as E[]
+    ).filter((e) => !("isDeleted" in e && (e as { isDeleted?: boolean }).isDeleted));
+
+    const bindableKinds = new Set(["rectangle", "ellipse", "diamond"]);
+
+    for (const a of arrows) {
+      const pts = a.points ?? [[0, 0], [a.width, a.height]];
+      const s = { x: a.x + pts[0][0], y: a.y + pts[0][1] };
+      const e = {
+        x: a.x + pts[pts.length - 1][0],
+        y: a.y + pts[pts.length - 1][1],
+      };
+      const find = (pt: { x: number; y: number }, excludeId: string) => {
+        let best: E | null = null;
+        let bestD = 220; // snap radius
+        for (const el of existing) {
+          if (el.id === excludeId) continue;
+          if (!bindableKinds.has(el.type)) continue;
+          const cx = el.x + el.width / 2;
+          const cy = el.y + el.height / 2;
+          const d = Math.hypot(cx - pt.x, cy - pt.y);
+          if (d < bestD) {
+            bestD = d;
+            best = el;
+          }
+        }
+        return best;
+      };
+      const start = find(s, a.id);
+      const end = find(e, a.id);
+      if (start) {
+        a.startBinding = {
+          elementId: start.id,
+          focus: 0,
+          gap: 4,
+        };
+        start.boundElements = [
+          ...(start.boundElements ?? []),
+          { id: a.id, type: "arrow" },
+        ];
+      }
+      if (end && end.id !== start?.id) {
+        a.endBinding = {
+          elementId: end.id,
+          focus: 0,
+          gap: 4,
+        };
+        end.boundElements = [
+          ...(end.boundElements ?? []),
+          { id: a.id, type: "arrow" },
+        ];
+      }
+    }
+  };
+
+  /** One-click: switch to the arrow tool so hovering shapes shows anchors. */
+  const activateConnectTool = () => {
+    const api = excalidrawApi.current as unknown as {
+      setAppState?: (s: Record<string, unknown>) => void;
+      setActiveTool?: (t: { type: string }) => void;
+    } | null;
+    setConnectActive((v) => !v);
+    if (!api) return;
+    // Excalidraw API exposes setActiveTool on the app instance in 0.18
+    if (typeof api.setActiveTool === "function") {
+      api.setActiveTool({ type: "arrow" });
+    } else if (typeof api.setAppState === "function") {
+      api.setAppState({ activeTool: { type: "arrow" } });
+    }
   };
 
   const insertCustomClass = (spec: ClassSpec) => {
@@ -271,7 +367,13 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
         </div>
 
         <div className={`whiteboard-stage${paletteOpen ? " has-palette" : ""}`}>
-          {paletteOpen && <ShapePalette onInsert={insertPaletteItem} />}
+          {paletteOpen && (
+            <ShapePalette
+              onInsert={insertPaletteItem}
+              onConnectTool={activateConnectTool}
+              connectActive={connectActive}
+            />
+          )}
           <div className="whiteboard-canvas" onDoubleClick={onStageDoubleClick}>
           <Excalidraw
             initialData={{

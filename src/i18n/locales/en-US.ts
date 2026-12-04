@@ -566,6 +566,17 @@ export const enUS: Record<MessageKey, string> = {
   "palette.label": "Text",
   "palette.legend": "Legend",
 
+  /* ---------- basic shapes / connect ---------- */
+  "palette.connectTool": "Connect",
+  "palette.basicRect": "Rectangle",
+  "palette.basicEllipse": "Ellipse",
+  "palette.basicDiamond": "Diamond",
+  "palette.basicTriangle": "Triangle",
+  "palette.basicLine": "Line",
+  "palette.basicArrow": "Arrow",
+  "palette.basicArrowBoth": "Double arrow",
+  "palette.basicElbow": "Elbow",
+
   /* ---------- sequence / activity / package ---------- */
   "palette.sequence": "Sequence",
   "palette.seqLifeline": "Lifeline",

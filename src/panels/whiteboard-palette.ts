@@ -519,7 +519,7 @@ function labeledRect(
   label: string,
   round: "round" | "sharp" | "small" = "round",
 ): El[] {
-  const box = rect(x, y, w, h, g, fill, round);
+  const box = bindable(rect(x, y, w, h, g, fill, round));
   const t = text(x, y, label, g, { size: 15 });
   bindText(box, t);
   return [box, t];
@@ -813,15 +813,92 @@ export function packageAccess(x = 80, y = 140): El[] {
   ];
 }
 
+
+/* ==================== Basic shapes & connectors ==================== */
+
+export function basicRect(x = 80, y = 80): El[] {
+  return [bindable(rect(x, y, 180, 100, uid(), "transparent"))];
+}
+
+export function basicEllipse(x = 80, y = 80): El[] {
+  return [bindable(ellipse(x, y, 180, 110, uid()))];
+}
+
+export function basicDiamond(x = 80, y = 80): El[] {
+  return [bindable(diamondShape(x, y, 170, 110, uid()))];
+}
+
+export function basicTriangle(x = 80, y = 80): El[] {
+  const g = uid();
+  return [
+    {
+      ...base("line", x, y, 160, 120, g),
+      points: [
+        [80, 0],
+        [160, 120],
+        [0, 120],
+        [80, 0],
+      ],
+    },
+  ];
+}
+
+export function basicLine(x = 80, y = 80): El[] {
+  return [line(x, y + 40, x + 180, y + 40, uid())];
+}
+
+export function basicArrow(x = 80, y = 80): El[] {
+  return [arrow(x, y + 40, x + 180, y + 40, uid(), { end: "arrow" })];
+}
+
+export function basicArrowBoth(x = 80, y = 80): El[] {
+  return [
+    arrow(x, y + 40, x + 180, y + 40, uid(), {
+      start: "arrow",
+      end: "arrow",
+    }),
+  ];
+}
+
+/** Elbow / flowchart connector (manhattan bend). */
+export function basicElbow(x = 80, y = 80): El[] {
+  const g = uid();
+  const e = base("arrow", x, y, 180, 90, g);
+  e.points = [
+    [0, 0],
+    [90, 0],
+    [90, 90],
+    [180, 90],
+  ];
+  e.width = 180;
+  e.height = 90;
+  e.startArrowhead = null;
+  e.endArrowhead = "arrow";
+  e.roundness = { type: 2 };
+  return [e];
+}
+
+/**
+ * Give a shape empty boundElements so Excalidraw offers connection
+ * anchors when the arrow tool hovers it.
+ */
+function bindable(el: El): El {
+  if (el.boundElements === null) el.boundElements = [];
+  return el;
+}
+
 /* ==================== palette registry ==================== */
 
 export interface PaletteItem {
   id: string;
   labelKey: string;
-  preview: string;
+  /** ShapePreview kind (SVG thumbnail). */
+  previewKind: string;
   build: (x: number, y: number) => El[];
   /** True when the item should open a quick-edit dialog first (class box). */
   needsEdit?: "class";
+  /** Arrows get auto-bound to nearby shapes on insert. */
+  isConnector?: boolean;
 }
 
 export interface PaletteGroup {
@@ -835,108 +912,116 @@ export const PALETTE_GROUPS: PaletteGroup[] = [
     id: "common",
     titleKey: "palette.common",
     items: [
-      { id: "sticky", labelKey: "palette.sticky", preview: "🗒", build: stickyNote },
-      { id: "label", labelKey: "palette.label", preview: "T", build: labelText },
-      { id: "legend", labelKey: "palette.legend", preview: "❑", build: legend },
+      { id: "rect", labelKey: "palette.basicRect", previewKind: "rect", build: basicRect },
+      { id: "ellipse", labelKey: "palette.basicEllipse", previewKind: "ellipse", build: basicEllipse },
+      { id: "diamond", labelKey: "palette.basicDiamond", previewKind: "diamond", build: basicDiamond },
+      { id: "triangle", labelKey: "palette.basicTriangle", previewKind: "triangle", build: basicTriangle },
+      { id: "bline", labelKey: "palette.basicLine", previewKind: "line", build: basicLine },
+      { id: "barrow", labelKey: "palette.basicArrow", previewKind: "arrow", build: basicArrow, isConnector: true },
+      { id: "barrowboth", labelKey: "palette.basicArrowBoth", previewKind: "arrowBoth", build: basicArrowBoth, isConnector: true },
+      { id: "belbow", labelKey: "palette.basicElbow", previewKind: "elbow", build: basicElbow, isConnector: true },
+      { id: "sticky", labelKey: "palette.sticky", previewKind: "sticky", build: stickyNote },
+      { id: "label", labelKey: "palette.label", previewKind: "text", build: labelText },
+      { id: "legend", labelKey: "palette.legend", previewKind: "legend", build: legend },
     ],
   },
   {
     id: "umlClass",
     titleKey: "palette.umlClass",
     items: [
-      { id: "class", labelKey: "palette.class", preview: "▢", build: classBox, needsEdit: "class" },
-      { id: "iface", labelKey: "palette.interface", preview: "◫", build: interfaceBox },
-      { id: "enum", labelKey: "palette.enum", preview: "☰", build: enumBox },
-      { id: "note", labelKey: "palette.note", preview: "🗒", build: noteBox },
+      { id: "class", labelKey: "palette.class", previewKind: "class", build: classBox, needsEdit: "class" },
+      { id: "iface", labelKey: "palette.interface", previewKind: "interface", build: interfaceBox },
+      { id: "enum", labelKey: "palette.enum", previewKind: "enum", build: enumBox },
+      { id: "note", labelKey: "palette.note", previewKind: "note", build: noteBox },
     ],
   },
   {
     id: "umlRel",
     titleKey: "palette.umlRel",
     items: [
-      { id: "inherit", labelKey: "palette.inheritance", preview: "△—", build: inheritance },
-      { id: "realize", labelKey: "palette.realization", preview: "△╌", build: realization },
-      { id: "compose", labelKey: "palette.composition", preview: "◆—", build: composition },
-      { id: "aggreg", labelKey: "palette.aggregation", preview: "◇—", build: aggregation },
-      { id: "depend", labelKey: "palette.dependency", preview: "⇢", build: dependency },
-      { id: "assoc", labelKey: "palette.association", preview: "→", build: association },
-      { id: "multi", labelKey: "palette.multiplicity", preview: "1—*", build: umlMultiplicity },
-      { id: "notelink", labelKey: "palette.noteLink", preview: "- -", build: noteLink },
+      { id: "inherit", labelKey: "palette.inheritance", previewKind: "inherit", build: inheritance },
+      { id: "realize", labelKey: "palette.realization", previewKind: "realize", build: realization },
+      { id: "compose", labelKey: "palette.composition", previewKind: "compose", build: composition },
+      { id: "aggreg", labelKey: "palette.aggregation", previewKind: "aggregate", build: aggregation },
+      { id: "depend", labelKey: "palette.dependency", previewKind: "depend", build: dependency },
+      { id: "assoc", labelKey: "palette.association", previewKind: "assoc", build: association },
+      { id: "multi", labelKey: "palette.multiplicity", previewKind: "multiplicity", build: umlMultiplicity },
+      { id: "notelink", labelKey: "palette.noteLink", previewKind: "notelink", build: noteLink },
     ],
   },
   {
     id: "er",
     titleKey: "palette.er",
     items: [
-      { id: "erentity", labelKey: "palette.erEntity", preview: "▭", build: erEntity },
-      { id: "erweak", labelKey: "palette.erWeakEntity", preview: "▣", build: erWeakEntity },
-      { id: "erkey", labelKey: "palette.erKeyAttr", preview: "◯̲", build: erKeyAttr },
-      { id: "erattr", labelKey: "palette.erAttr", preview: "◯", build: erAttr },
-      { id: "ermulti", labelKey: "palette.erMultivalued", preview: "◎", build: erMultivaluedAttr },
-      { id: "erderived", labelKey: "palette.erDerived", preview: "◌", build: erDerivedAttr },
-      { id: "errel", labelKey: "palette.erRelationship", preview: "◇", build: erRelationship },
-      { id: "ercrow", labelKey: "palette.erCrowFoot", preview: "1—<", build: erCrowFoot },
-      { id: "ertotal", labelKey: "palette.erTotal", preview: "═", build: erTotalParticipation },
-      { id: "erpartial", labelKey: "palette.erPartial", preview: "─", build: erPartialParticipation },
+      { id: "erentity", labelKey: "palette.erEntity", previewKind: "entity", build: erEntity },
+      { id: "erweak", labelKey: "palette.erWeakEntity", previewKind: "weakentity", build: erWeakEntity },
+      { id: "erkey", labelKey: "palette.erKeyAttr", previewKind: "attrKey", build: erKeyAttr },
+      { id: "erattr", labelKey: "palette.erAttr", previewKind: "attr", build: erAttr },
+      { id: "ermulti", labelKey: "palette.erMultivalued", previewKind: "attrMulti", build: erMultivaluedAttr },
+      { id: "erderived", labelKey: "palette.erDerived", previewKind: "attrDerived", build: erDerivedAttr },
+      { id: "errel", labelKey: "palette.erRelationship", previewKind: "relation", build: erRelationship },
+      { id: "ercrow", labelKey: "palette.erCrowFoot", previewKind: "crowfoot", build: erCrowFoot },
+      { id: "ertotal", labelKey: "palette.erTotal", previewKind: "total", build: erTotalParticipation },
+      { id: "erpartial", labelKey: "palette.erPartial", previewKind: "partial", build: erPartialParticipation },
     ],
   },
   {
     id: "umlUseCase",
     titleKey: "palette.umlUseCase",
     items: [
-      { id: "actor", labelKey: "palette.actor", preview: "⚇", build: actor },
-      { id: "usecase", labelKey: "palette.useCase", preview: "◯", build: useCase },
-      { id: "boundary", labelKey: "palette.systemBoundary", preview: "▭", build: systemBoundary },
+      { id: "actor", labelKey: "palette.actor", previewKind: "actor", build: actor },
+      { id: "usecase", labelKey: "palette.useCase", previewKind: "usecase", build: useCase },
+      { id: "boundary", labelKey: "palette.systemBoundary", previewKind: "boundary", build: systemBoundary },
     ],
   },
   {
     id: "sequence",
     titleKey: "palette.sequence",
     items: [
-      { id: "seqlife", labelKey: "palette.seqLifeline", preview: "▢┆", build: seqLifeline },
-      { id: "seqact", labelKey: "palette.seqActivation", preview: "▐", build: seqActivation },
-      { id: "seqsync", labelKey: "palette.seqSync", preview: "→", build: seqSyncMessage },
-      { id: "seqret", labelKey: "palette.seqReturn", preview: "⇢", build: seqReturnMessage },
-      { id: "seqcreate", labelKey: "palette.seqCreate", preview: "▷", build: seqCreateMessage },
-      { id: "seqdestroy", labelKey: "palette.seqDestroy", preview: "⊢", build: seqDestroyMessage },
-      { id: "seqframe", labelKey: "palette.seqFrame", preview: "▣", build: seqFrame },
+      { id: "seqlife", labelKey: "palette.seqLifeline", previewKind: "lifeline", build: seqLifeline },
+      { id: "seqact", labelKey: "palette.seqActivation", previewKind: "activation", build: seqActivation },
+      { id: "seqsync", labelKey: "palette.seqSync", previewKind: "msg", build: seqSyncMessage },
+      { id: "seqret", labelKey: "palette.seqReturn", previewKind: "msgReturn", build: seqReturnMessage },
+      { id: "seqcreate", labelKey: "palette.seqCreate", previewKind: "msgCreate", build: seqCreateMessage },
+      { id: "seqdestroy", labelKey: "palette.seqDestroy", previewKind: "msgDestroy", build: seqDestroyMessage },
+      { id: "seqframe", labelKey: "palette.seqFrame", previewKind: "frame", build: seqFrame },
     ],
   },
   {
     id: "activity",
     titleKey: "palette.activity",
     items: [
-      { id: "actstart", labelKey: "palette.actStart", preview: "●", build: actStart },
-      { id: "actend", labelKey: "palette.actEnd", preview: "◉", build: actEnd },
-      { id: "actaction", labelKey: "palette.actAction", preview: "▢", build: actAction },
-      { id: "actfork", labelKey: "palette.actFork", preview: "━", build: actFork },
-      { id: "actdecision", labelKey: "palette.actDecision", preview: "◇", build: actDecision },
-      { id: "actobject", labelKey: "palette.actObject", preview: "▤", build: actObjectNode },
-      { id: "actswimlane", labelKey: "palette.actSwimlane", preview: "▥", build: actSwimlane },
+      { id: "actstart", labelKey: "palette.actStart", previewKind: "startDot", build: actStart },
+      { id: "actend", labelKey: "palette.actEnd", previewKind: "endDot", build: actEnd },
+      { id: "actaction", labelKey: "palette.actAction", previewKind: "action", build: actAction },
+      { id: "actfork", labelKey: "palette.actFork", previewKind: "fork", build: actFork },
+      { id: "actdecision", labelKey: "palette.actDecision", previewKind: "flowDecision", build: actDecision },
+      { id: "actobject", labelKey: "palette.actObject", previewKind: "object", build: actObjectNode },
+      { id: "actswimlane", labelKey: "palette.actSwimlane", previewKind: "swimlane", build: actSwimlane },
     ],
   },
   {
     id: "package",
     titleKey: "palette.package",
     items: [
-      { id: "pkg", labelKey: "palette.umlPackage", preview: "▢", build: umlPackage },
-      { id: "pkgnested", labelKey: "palette.nestedPackage", preview: "▣", build: umlNestedPackage },
-      { id: "pkgimport", labelKey: "palette.packageImport", preview: "⇢", build: packageImport },
-      { id: "pkgmerge", labelKey: "palette.packageMerge", preview: "▷", build: packageMerge },
-      { id: "pkgaccess", labelKey: "palette.packageAccess", preview: "◌→", build: packageAccess },
+      { id: "pkg", labelKey: "palette.umlPackage", previewKind: "package", build: umlPackage },
+      { id: "pkgnested", labelKey: "palette.nestedPackage", previewKind: "packageNested", build: umlNestedPackage },
+      { id: "pkgimport", labelKey: "palette.packageImport", previewKind: "import", build: packageImport },
+      { id: "pkgmerge", labelKey: "palette.packageMerge", previewKind: "realize", build: packageMerge },
+      { id: "pkgaccess", labelKey: "palette.packageAccess", previewKind: "depend", build: packageAccess },
     ],
   },
   {
     id: "flow",
     titleKey: "palette.flow",
     items: [
-      { id: "fstart", labelKey: "palette.flowStart", preview: "▢", build: flowStart },
-      { id: "fend", labelKey: "palette.flowEnd", preview: "▣", build: flowEnd },
-      { id: "fproc", labelKey: "palette.flowProcess", preview: "▤", build: flowProcess },
-      { id: "fdec", labelKey: "palette.flowDecision", preview: "◇", build: flowDecision },
-      { id: "fio", labelKey: "palette.flowIO", preview: "▱", build: flowIO },
-      { id: "fdb", labelKey: "palette.flowDatabase", preview: "⬡", build: flowDatabase },
-      { id: "fsub", labelKey: "palette.flowSubprocess", preview: "▥", build: flowSubprocess },
+      { id: "fstart", labelKey: "palette.flowStart", previewKind: "flowStart", build: flowStart },
+      { id: "fend", labelKey: "palette.flowEnd", previewKind: "flowEnd", build: flowEnd },
+      { id: "fproc", labelKey: "palette.flowProcess", previewKind: "flowProcess", build: flowProcess },
+      { id: "fdec", labelKey: "palette.flowDecision", previewKind: "flowDecision", build: flowDecision },
+      { id: "fio", labelKey: "palette.flowIO", previewKind: "flowIO", build: flowIO },
+      { id: "fdb", labelKey: "palette.flowDatabase", previewKind: "flowDb", build: flowDatabase },
+      { id: "fsub", labelKey: "palette.flowSubprocess", previewKind: "flowSub", build: flowSubprocess },
     ],
   },
 ];

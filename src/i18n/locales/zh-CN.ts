@@ -562,6 +562,17 @@ export const zhCN = {
   "palette.label": "文字",
   "palette.legend": "图例",
 
+  /* ---------- basic shapes / connect ---------- */
+  "palette.connectTool": "连线",
+  "palette.basicRect": "矩形",
+  "palette.basicEllipse": "圆形",
+  "palette.basicDiamond": "菱形",
+  "palette.basicTriangle": "三角",
+  "palette.basicLine": "直线",
+  "palette.basicArrow": "箭头",
+  "palette.basicArrowBoth": "双向箭头",
+  "palette.basicElbow": "折线",
+
   /* ---------- sequence / activity / package ---------- */
   "palette.sequence": "时序图",
   "palette.seqLifeline": "生命线",
