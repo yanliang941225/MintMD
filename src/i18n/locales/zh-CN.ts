@@ -614,7 +614,8 @@ export const zhCN = {
   "slash.whiteboardHint": "拖拽画图形、连线、手绘",
 
   /* ---------- whiteboard palette ---------- */
-  "palette.title": "元件库",
+  "palette.title": "素材库",
+  "palette.insertHint": "点击插入画布",
   "palette.umlClass": "UML 类图",
   "palette.class": "类",
   "palette.interface": "接口",
@@ -679,6 +680,20 @@ export const zhCN = {
   "palette.packageImport": "«import»",
   "palette.packageMerge": "«merge»",
   "palette.packageAccess": "«access»",
+
+  /* ---------- queue / insert mode ---------- */
+  "queue.settings": "队列与插入",
+  "queue.enable": "回答中可继续提问，自动排队",
+  "queue.defaultMode": "默认回答去向",
+  "queue.modeHint": "插入模式会把 AI 回答写进当前文档；聊天模式只留在对话里",
+  "ai.queueTitle": "队列（{count}）",
+  "ai.queueClear": "清空",
+  "ai.queueRemove": "移出队列",
+  "ai.enqueue": "入队",
+  "ai.enqueueHint": "把这条加入队列，回答完上一条后自动处理",
+  "ai.insertMode": "插入",
+  "ai.chatMode": "聊天",
+  "ai.insertModeHint": "插入模式：AI 回答会直接写进文档",
 
   /* ---------- extensions (MCP/Skills) ---------- */
   "ext.intro": "为 Agent 接入外部工具（MCP）与可复用技能（Skills）。启用的技能会注入系统提示，MCP 工具会出现在 Agent 工具表中。",

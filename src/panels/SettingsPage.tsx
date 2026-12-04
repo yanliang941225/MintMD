@@ -314,6 +314,44 @@ function ModelsSection() {
         />
         <span>{t("models.agentMode")}</span>
       </label>
+
+      <div className="model-card" style={{ marginTop: 12 }}>
+        <div className="model-card-head">
+          <b>{t("queue.settings")}</b>
+        </div>
+        <label className="field checkbox">
+          <input
+            type="checkbox"
+            checked={ai.chatQueue?.enabled !== false}
+            onChange={(e) =>
+              setAi({
+                chatQueue: {
+                  enabled: e.target.checked,
+                  mode: ai.chatQueue?.mode ?? "chat",
+                },
+              })
+            }
+          />
+          <span>{t("queue.enable")}</span>
+        </label>
+        <Field label={t("queue.defaultMode")}>
+          <select
+            value={ai.chatQueue?.mode ?? "chat"}
+            onChange={(e) =>
+              setAi({
+                chatQueue: {
+                  enabled: ai.chatQueue?.enabled ?? true,
+                  mode: e.target.value as "chat" | "insert",
+                },
+              })
+            }
+          >
+            <option value="chat">{t("ai.chatMode")}</option>
+            <option value="insert">{t("ai.insertMode")}</option>
+          </select>
+          <small className="field-hint">{t("queue.modeHint")}</small>
+        </Field>
+      </div>
     </>
   );
 }

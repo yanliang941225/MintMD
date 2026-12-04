@@ -618,7 +618,8 @@ export const enUS: Record<MessageKey, string> = {
   "slash.whiteboardHint": "Drag-draw shapes, arrows, freehand",
 
   /* ---------- whiteboard palette ---------- */
-  "palette.title": "Elements",
+  "palette.title": "Assets",
+  "palette.insertHint": "Click to insert",
   "palette.umlClass": "UML Classes",
   "palette.class": "Class",
   "palette.interface": "Interface",
@@ -683,6 +684,20 @@ export const enUS: Record<MessageKey, string> = {
   "palette.packageImport": "«import»",
   "palette.packageMerge": "«merge»",
   "palette.packageAccess": "«access»",
+
+  /* ---------- queue / insert mode ---------- */
+  "queue.settings": "Queue & Insert",
+  "queue.enable": "Keep asking while it answers (auto-queue)",
+  "queue.defaultMode": "Where answers go",
+  "queue.modeHint": "Insert mode writes the answer into the document; chat keeps it in the thread",
+  "ai.queueTitle": "Queue ({count})",
+  "ai.queueClear": "Clear",
+  "ai.queueRemove": "Remove from queue",
+  "ai.enqueue": "Queue",
+  "ai.enqueueHint": "Queue this prompt — it runs after the current answer",
+  "ai.insertMode": "Insert",
+  "ai.chatMode": "Chat",
+  "ai.insertModeHint": "Insert mode: AI answers go straight into the document",
 
   /* ---------- extensions (MCP/Skills) ---------- */
   "ext.intro": "Give the agent external tools (MCP) and reusable skills. Enabled skills join the system prompt; MCP tools appear in the agent tool list.",

@@ -35,6 +35,7 @@ export function ShapePalette({
       <div className="shape-palette-head">
         <Icon name="chart" size={14} />
         <span>{t("palette.title")}</span>
+        <span className="shape-palette-hint">{t("palette.insertHint")}</span>
         <button
           type="button"
           className={`ghost-btn shape-connect${connectActive ? " is-on" : ""}`}

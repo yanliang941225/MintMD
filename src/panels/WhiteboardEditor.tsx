@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Excalidraw } from "@excalidraw/excalidraw";
 // Excalidraw ships unstyled DOM — without this CSS the canvas renders broken
 import "@excalidraw/excalidraw/index.css";
@@ -313,6 +313,32 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
       setClassEditorOpen(true);
     }
   };
+
+  // Excalidraw ships a "素材库 / Libraries" panel for importing external
+  // .excalidrawlib packs — it is empty here and confuses users. Our left
+  // palette is the real material library, so hide their entry.
+  useEffect(() => {
+    const root = document.querySelector(".whiteboard-stage");
+    if (!root) return;
+    const hide = () => {
+      root.querySelectorAll("button, [role=\"menuitem\"], [role=\"button\"]").forEach((el) => {
+        const label = (
+          (el.getAttribute("title") || "") +
+          " " +
+          (el.getAttribute("aria-label") || "") +
+          " " +
+          (el.textContent || "")
+        ).trim();
+        if (/^(素材库|Libraries)$/.test(label) || /素材库|Libraries/.test(label)) {
+          (el as HTMLElement).style.display = "none";
+        }
+      });
+    };
+    hide();
+    const mo = new MutationObserver(hide);
+    mo.observe(root, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }, []);
 
   // Esc closes (the native fullscreen Esc is handled by the browser first)
   const onKeyDown = (e: React.KeyboardEvent) => {

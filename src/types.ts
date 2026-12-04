@@ -352,6 +352,12 @@ export interface AiSettings {
   permissions: PermissionConfig;
   /** Agent mode on (tool use) vs plain chat. */
   agentMode: boolean;
+  /** Multi-question queue + insert mode. */
+  chatQueue: {
+    enabled: boolean;
+    /** chat = answer in sidebar only; insert = also write into the document. */
+    mode: "chat" | "insert";
+  };
   /** MCP servers + skills. */
   extensions: AgentExtensions;
   /** Where pasted/dropped images are stored. */
@@ -371,6 +377,7 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
   activeProfileId: "openai-default",
   permissions: DEFAULT_PERMISSIONS,
   agentMode: true,
+  chatQueue: { enabled: true, mode: "chat" },
   extensions: {
     mcpServers: RECOMMENDED_MCP.filter((s) => s.enabled).map((s) => ({ ...s })),
     skills: BUILTIN_SKILLS.map((s) => ({ ...s })),

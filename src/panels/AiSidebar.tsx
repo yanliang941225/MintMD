@@ -65,6 +65,7 @@ export function AiSidebar() {
     setAi({ permissions: { ...perms, ...patch } });
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [queue, setQueue] = useState<{ id: string; text: string }[]>([]);
   const [pendingPerm, setPendingPerm] = useState<PermissionPrompt | null>(null);
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
   const [dragOver, setDragOver] = useState(false);
@@ -215,9 +216,18 @@ export function AiSidebar() {
     },
   };
 
-  const send = async () => {
-    const raw = input.trim();
-    if ((!raw && attachments.length === 0) || busy) return;
+  const send = async (queuedText?: string) => {
+    const raw = (queuedText ?? input).trim();
+    if (!raw && attachments.length === 0) return;
+    // busy → park the question in the queue (market-agent behaviour)
+    if (busy) {
+      if (ai.chatQueue?.enabled !== false) {
+        setQueue((q) => [...q, { id: uid(), text: raw }]);
+        if (!queuedText) setInput("");
+        return;
+      }
+      return;
+    }
 
     // /command → expand into a structured prompt
     let text = raw;
@@ -246,10 +256,6 @@ export function AiSidebar() {
     appendMessage(userMsg);
     setInput("");
     setAttachments([]);
-    if (!profile?.apiKey) {
-      showToast(t("toast.aiNeedKey"));
-      return;
-    }
     if (!profile?.apiKey) {
       showToast(t("toast.aiNeedKey"));
       return;
@@ -350,8 +356,34 @@ export function AiSidebar() {
       streaming: false,
       toolCalls: [...toolRecords],
     });
+
+    // Insert mode: write the answer into the document as well
+    if (ai.chatQueue?.mode === "insert" && acc.trim()) {
+      const ed = getLiveEditor();
+      const block = `\n\n${acc.trim()}\n\n`;
+      if (ed && useUi.getState().viewMode === "write") {
+        ed.chain().focus().insertContentAt(ed.state.doc.content.size, block).run();
+      } else {
+        useWorkspace.getState().getActive() &&
+          useWorkspace
+            .getState()
+            .setContent(
+              useWorkspace.getState().getActive()!.id,
+              `${useWorkspace.getState().getActive()!.content}${block}`,
+            );
+      }
+    }
+
     setBusy(false);
     setPendingPerm(null);
+
+    // drain the queue sequentially
+    setQueue((q) => {
+      if (q.length === 0) return q;
+      const [next, ...rest] = q;
+      window.setTimeout(() => void send(next.text), 60);
+      return rest;
+    });
   };
 
   const addFiles = (files: FileList | File[] | null) => {
@@ -431,24 +463,33 @@ export function AiSidebar() {
           <div className="ai-messages" ref={listRef}>
         {messages.length === 0 && (
           <div className="ai-empty">
-            <p className="ai-empty-title">{t("ai.emptyTitle")}</p>
-            <p className="ai-empty-sub">
-              {t("ai.emptySub")}
-            </p>
+            <div className="ai-empty-hero">
+              <span className="ai-empty-logo">
+                <Icon name="ai" size={22} />
+              </span>
+              <p className="ai-empty-title">{t("ai.emptyTitle")}</p>
+              <p className="ai-empty-sub">{t("ai.emptySub")}</p>
+            </div>
             <div className="ai-suggests">
-              {[
-                t("ai.suggest.summary"),
-                t("ai.suggest.diagram"),
-                t("ai.suggest.chart"),
-                t("ai.suggest.rewrite"),
-              ].map((s) => (
+              {(
+                [
+                  [t("ai.suggest.summary"), "outline", "summary"],
+                  [t("ai.suggest.diagram"), "chart", "diagram"],
+                  [t("ai.suggest.chart"), "chart", "chart"],
+                  [t("ai.suggest.rewrite"), "edit", "rewrite"],
+                ] as const
+              ).map(([label, icon, tag]) => (
                 <button
-                  key={s}
+                  key={label}
                   type="button"
-                  className="ghost-btn"
-                  onClick={() => setInput(s)}
+                  className="ai-suggest-card"
+                  onClick={() => setInput(label)}
                 >
-                  {s}
+                  <span className="ai-suggest-icon">
+                    <Icon name={icon} size={14} />
+                  </span>
+                  <span className="ai-suggest-text">{label}</span>
+                  <span className="ai-suggest-tag">{tag}</span>
                 </button>
               ))}
             </div>
@@ -461,10 +502,18 @@ export function AiSidebar() {
             </div>
           ) : (
           <div key={m.id} className={`ai-msg ai-msg-${m.role}`}>
-            <div className="ai-msg-role">
-              {m.role === "user" ? t("ai.roleYou") : profile?.name ?? "AI"}
+            <div className="ai-msg-avatar" aria-hidden>
+              {m.role === "user" ? (
+                <Icon name="edit" size={12} />
+              ) : (
+                <Icon name="ai" size={12} />
+              )}
             </div>
-            <div className="ai-msg-body">
+            <div className="ai-msg-main">
+              <div className="ai-msg-role">
+                {m.role === "user" ? t("ai.roleYou") : profile?.name ?? "AI"}
+              </div>
+              <div className="ai-msg-body">
               {m.images?.map((img) => (
                 <img
                   key={img.dataUrl.slice(0, 32)}
@@ -503,9 +552,11 @@ export function AiSidebar() {
                 </div>
               ))}
               {m.error && <span className="ai-error">{m.error}</span>}
+              </div>
             </div>
           </div>
-        ))}
+          ),
+        )}
           </div>
         </>
       )}
@@ -651,6 +702,38 @@ export function AiSidebar() {
                   </span>
                 </button>
               ))}
+        </div>
+      )}
+
+      {queue.length > 0 && (
+        <div className="ai-queue">
+          <div className="ai-queue-head">
+            <span>
+              <Icon name="more" size={12} /> {t("ai.queueTitle", { count: queue.length })}
+            </span>
+            <button
+              type="button"
+              className="ghost-btn"
+              onClick={() => setQueue([])}
+            >
+              {t("ai.queueClear")}
+            </button>
+          </div>
+          {queue.map((q, i) => (
+            <div key={q.id} className="ai-queue-item">
+              <span className="ai-queue-idx">{i + 1}</span>
+              <span className="ai-queue-text">{q.text}</span>
+              <button
+                type="button"
+                className="icon-btn"
+                title={t("ai.queueRemove")}
+                aria-label={t("ai.queueRemove")}
+                onClick={() => setQueue((list) => list.filter((x) => x.id !== q.id))}
+              >
+                <Icon name="close" size={12} />
+              </button>
+            </div>
+          ))}
         </div>
       )}
 
@@ -827,6 +910,11 @@ export function AiSidebar() {
             hidden
             onChange={(e) => addFiles(e.target.files)}
           />
+          {ai.chatQueue?.mode === "insert" && (
+            <span className="ai-mode-badge" title={t("ai.insertModeHint")}>
+              <Icon name="export" size={11} /> {t("ai.insertMode")}
+            </span>
+          )}
           <button
             type="button"
             className="primary-btn"
