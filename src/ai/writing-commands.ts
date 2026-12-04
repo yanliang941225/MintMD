@@ -128,3 +128,22 @@ export function filterCommands(query: string): AiCommand[] {
       c.hint.toLowerCase().includes(q),
   );
 }
+
+/**
+ * Trailing slash token at the end of `text`, e.g. "/sum" or "润色 /pol".
+ * Accepts ASCII `/` and full-width `／` (common with CJK IMEs), and the
+ * slash may start the input or follow whitespace.
+ * Returns the query after the slash, or null when there is no token.
+ */
+export function matchSlashToken(text: string): string | null {
+  const m = /(?:^|\s)[／/]([^\s]*)$/.exec(text);
+  return m ? m[1] : null;
+}
+
+/** Replace only the trailing slash token, keeping any earlier text. */
+export function replaceSlashToken(text: string, commandId: string): string {
+  return text.replace(/(?:^|\s)[／/][^\s]*$/, (m) => {
+    const lead = /^\s/.test(m) ? m[0] : "";
+    return `${lead}/${commandId} `;
+  });
+}

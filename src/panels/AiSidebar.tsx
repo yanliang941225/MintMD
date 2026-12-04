@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useI18n } from "../i18n";
 import { useSettings } from "../stores/settings";
 import { useWorkspace } from "../stores/workspace";
@@ -7,7 +13,13 @@ import { useChatSessions } from "../stores/chat-sessions";
 import { SessionDrawer } from "./SessionDrawer";
 import { getLiveEditor } from "../editor/bridge";
 import { createSnapshot, docKeyFor } from "../lib/versions";
-import { AI_COMMANDS, filterCommands, type AiCommand } from "../ai/writing-commands";
+import {
+  AI_COMMANDS,
+  filterCommands,
+  matchSlashToken,
+  replaceSlashToken,
+  type AiCommand,
+} from "../ai/writing-commands";
 import { loadMcpTools, skillsToPrompt } from "../ai/mcp";
 import type { ToolSchema } from "../ai/providers";
 import { collectMentionItems, resolveMentions, type MentionItem } from "../ai/mentions";
@@ -33,6 +45,35 @@ function uid() {
 
 /** Stable empty array so zustand selectors never return a fresh reference. */
 const EMPTY_MESSAGES: ChatMessage[] = [];
+
+/** Tokens that get a distinct look inside the composer (`/cmd`, `@file`). */
+const TOKEN_RE = /((?:^|\s)[／/][^\s]*)|(@[^\s@]+)/g;
+
+function HighlightedInput({ text }: { text: string }) {
+  const nodes: ReactNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(TOKEN_RE)) {
+    const i = m.index ?? 0;
+    if (i > last) nodes.push(text.slice(last, i));
+    const full = m[0];
+    const lead = /^\s/.test(full) ? full[0] : "";
+    const body = full.slice(lead.length);
+    if (lead) nodes.push(lead);
+    nodes.push(
+      <span key={i} className={m[1] ? "tok tok-slash" : "tok tok-mention"}>
+        {body}
+      </span>,
+    );
+    last = i + full.length;
+  }
+  if (last < text.length) nodes.push(text.slice(last));
+  return (
+    <div className="ai-input-highlight" aria-hidden="true">
+      {nodes}
+      {"\n"}
+    </div>
+  );
+}
 
 export interface PermissionPrompt {
   kind: string;
@@ -699,7 +740,7 @@ export function AiSidebar() {
                   className={`ai-ac-item${i === acIndex ? " is-active" : ""}`}
                   onMouseDown={(e) => {
                     e.preventDefault();
-                    setInput(`/${c.id} `);
+                    setInput((prev) => replaceSlashToken(prev, c.id));
                     setCmdOpen(false);
                   }}
                 >
@@ -767,9 +808,15 @@ export function AiSidebar() {
 
       <div className="ai-input-row">
         <div className="ai-composer">
+        <div className="ai-input-wrap">
+        <HighlightedInput text={input} />
         <textarea
           className="ai-input"
           rows={3}
+          onScroll={(e) => {
+            const hl = e.currentTarget.previousElementSibling as HTMLElement | null;
+            if (hl) hl.scrollTop = e.currentTarget.scrollTop;
+          }}
           placeholder={
             ai.agentMode
               ? t("ai.placeholderAgent")
@@ -818,7 +865,7 @@ export function AiSidebar() {
                 e.preventDefault();
                 if (cmdOpen) {
                   const cmd = list[acIndex] as AiCommand;
-                  setInput(`/${cmd.id} `);
+                  setInput((prev) => replaceSlashToken(prev, cmd.id));
                   setCmdOpen(false);
                 } else {
                   const m = list[acIndex] as MentionItem;
@@ -845,12 +892,12 @@ export function AiSidebar() {
           onChange={(e) => {
             const v = e.target.value;
             setInput(v);
-            const slash = /^\/([^\s]*)$/.exec(v);
+            const slashQuery = matchSlashToken(v);
             const at = /@([^@\s]*)$/.exec(v);
-            if (slash) {
+            if (slashQuery !== null) {
               setCmdOpen(true);
               setMentionOpen(false);
-              setCmdQuery(slash[1]);
+              setCmdQuery(slashQuery);
               setAcIndex(0);
             } else if (at) {
               setMentionOpen(true);
@@ -864,6 +911,7 @@ export function AiSidebar() {
             }
           }}
         />
+        </div>
         <div className="ai-composer-bar">
           <div className="ai-model-wrap" ref={modelRef}>
             <button
