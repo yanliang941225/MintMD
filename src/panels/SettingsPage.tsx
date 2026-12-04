@@ -301,16 +301,13 @@ function ModelsSection() {
       <div className="field">
         <span>{t("models.current")}</span>
         <select
+          className="select-nowrap"
           value={ai.activeProfileId}
           onChange={(e) => setAi({ activeProfileId: e.target.value })}
         >
           {ai.profiles.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.name}（
-              {p.protocol === "anthropic"
-                ? t("models.anthropic")
-                : t("models.openai")}{" "}
-              · {activeModelOf(p) || t("models.notSet")}）
+              {p.name} · {activeModelOf(p) || t("models.notSet")}
             </option>
           ))}
         </select>

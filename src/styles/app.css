@@ -637,7 +637,6 @@
 .field input[type="password"],
 .field input[type="number"],
 .field input:not([type]),
-.field select,
 .field textarea {
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -649,10 +648,50 @@
   font-family: var(--font-ui);
 }
 
+/* selects share the chrome but use background-color so the chevron shows */
+.field select {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+  background-color: var(--bg);
+  color: var(--fg);
+  outline: none;
+  font-family: var(--font-ui);
+}
+
 .field input:focus,
 .field select:focus,
 .field textarea:focus {
   border-color: var(--accent);
+}
+
+/* Unified selects: custom chevron with breathing room, not glued to the edge */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 30px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2378716c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+  cursor: pointer;
+}
+
+[data-theme="dark"] select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a8a29e' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+select:focus {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2310b981' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+/* Don't let a wide option stretch the control to the full row */
+.select-nowrap {
+  max-width: 420px;
+}
+
+.field select {
+  min-width: 0;
 }
 
 .about-text {
@@ -2460,10 +2499,10 @@
 .perm-quick-row select {
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: var(--bg);
+  background-color: var(--bg);
   color: var(--fg);
   font-size: 11px;
-  padding: 3px 6px;
+  padding: 3px 22px 3px 6px;
 }
 
 /* Left-aligned AI control row (below the title, not in it) */
