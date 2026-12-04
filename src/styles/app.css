@@ -1523,7 +1523,7 @@
   top: calc(100% + 6px);
   left: 0;
   z-index: 60;
-  width: 264px;
+  width: 300px;
   padding: 12px;
   background: var(--bg-elevated);
   border: 1px solid var(--border);
@@ -1559,6 +1559,7 @@
   background: var(--bg);
   cursor: pointer;
   padding: 0;
+  flex-shrink: 0;
 }
 
 .table-picker-cell.is-on {
@@ -1569,35 +1570,46 @@
 .table-picker-form {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 12px;
   color: var(--fg-muted);
+  flex-wrap: wrap;
 }
 
 .table-picker-form label {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .table-picker-form input[type="number"] {
-  width: 46px;
+  width: 48px;
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 4px 6px;
   background: var(--bg);
   color: var(--fg);
   font-size: 12px;
+  flex-shrink: 0;
 }
 
 .table-picker-check {
   font-size: 11px;
 }
 
+.table-picker-check input[type="checkbox"] {
+  flex-shrink: 0;
+  margin: 0;
+}
+
 .table-picker-go {
   margin-left: auto;
-  padding: 5px 12px;
+  padding: 5px 14px;
   font-size: 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 /* ===== Table context actions ===== */

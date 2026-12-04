@@ -285,6 +285,13 @@
   scrollbar-width: thin;
 }
 
+/* Popover menus must escape the toolbar's scroll clip */
+.editor-toolbar:has(.table-picker),
+.editor-toolbar:has(.menu-dropdown-content),
+.editor-toolbar:has(.diagram-menu) {
+  overflow: visible;
+}
+
 .editor-toolbar::-webkit-scrollbar {
   height: 4px;
 }
