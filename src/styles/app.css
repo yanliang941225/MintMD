@@ -3047,10 +3047,15 @@
   padding: 8px 10px;
   background: color-mix(in srgb, var(--fg) 3%, transparent);
   font-size: 11px;
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 3px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tool-card-head {
+  display: flex;
   align-items: center;
+  gap: 8px;
 }
 
 .tool-card-dot {
@@ -3058,7 +3063,7 @@
   height: 8px;
   border-radius: 50%;
   background: var(--fg-muted);
-  grid-row: 1;
+  flex-shrink: 0;
 }
 
 .tool-card.is-running .tool-card-dot,
@@ -3084,30 +3089,89 @@
 
 .tool-card-status {
   color: var(--fg-muted);
-  justify-self: end;
+  margin-left: auto;
 }
 
-.tool-card-args {
-  grid-column: 2 / 4;
+.tool-card-args code {
   font-family: var(--font-mono);
   color: var(--fg-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-size: 10px;
+  word-break: break-all;
+  white-space: pre-wrap;
 }
 
-.tool-card-result {
-  grid-column: 1 / 4;
-  margin: 4px 0 0;
-  max-height: 84px;
-  overflow: auto;
+.tool-card-result pre {
+  margin: 0;
   font-family: var(--font-mono);
   font-size: 10px;
   color: var(--fg-muted);
   white-space: pre-wrap;
+  word-break: break-word;
   border-top: 1px dashed var(--border);
   padding-top: 6px;
+}
+
+.tool-card-result.is-error pre {
+  color: var(--danger);
+}
+
+/* --- foldable long content --- */
+.foldable.is-foldable {
+  position: relative;
+}
+
+.foldable-clip {
+  overflow: hidden;
+}
+
+.foldable.is-foldable:not(.is-open) .foldable-clip {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+}
+
+.foldable.is-open .foldable-clip {
+  overflow: auto;
+}
+
+.foldable-toggle {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 650;
+  padding: 2px 0 0;
+  cursor: pointer;
+  align-self: flex-start;
+}
+
+.foldable-toggle:hover {
+  text-decoration: underline;
+}
+
+/* model reasoning, folded by default */
+.ai-think {
+  margin-bottom: 8px;
+}
+
+.ai-think-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 650;
+  color: var(--fg-muted);
+  margin-bottom: 4px;
+}
+
+.ai-think-text {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--fg-muted);
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 /* --- chips --- */

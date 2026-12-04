@@ -699,6 +699,9 @@ export const enUS: Record<MessageKey, string> = {
   "ai.insertMode": "Insert",
   "ai.chatMode": "Chat",
   "ai.insertModeHint": "Insert mode: AI answers go straight into the document",
+  "ai.expand": "Show more",
+  "ai.collapse": "Show less",
+  "ai.thinking": "Thinking",
 
   /* ---------- extensions (MCP/Skills) ---------- */
   "ext.intro": "Give the agent external tools (MCP) and reusable skills. Enabled skills join the system prompt; MCP tools appear in the agent tool list.",

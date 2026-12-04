@@ -186,6 +186,8 @@ export interface ChatMessage {
   id: string;
   role: ChatRole;
   content: string;
+  /** Model reasoning / chain-of-thought, shown folded. */
+  thinking?: string;
   images?: ChatImage[];
   /** Non-image attachments kept with the message. */
   attachments?: ChatAttachment[];

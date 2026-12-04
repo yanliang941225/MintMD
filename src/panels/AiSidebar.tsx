@@ -38,6 +38,7 @@ import {
 } from "../ai/attachments";
 import { Icon } from "../ui/Icon";
 import { usePanelResize } from "../ui/use-panel-resize";
+import { Foldable } from "../ui/Foldable";
 
 function uid() {
   return Math.random().toString(36).slice(2, 10);
@@ -591,32 +592,81 @@ export function AiSidebar() {
                   alt={img.name}
                 />
               ))}
-              {m.content && <pre className="ai-msg-text">{m.content}</pre>}
+              {m.thinking && (
+                <div className="ai-think">
+                  <Foldable
+                    collapsedHeight={72}
+                    expandLabel={t("ai.expand")}
+                    collapseLabel={t("ai.collapse")}
+                    disabled={m.streaming}
+                  >
+                    <div className="ai-think-head">
+                      <Icon name="ai" size={11} /> {t("ai.thinking")}
+                    </div>
+                    <pre className="ai-think-text">{m.thinking}</pre>
+                  </Foldable>
+                </div>
+              )}
+              {m.content && (
+                <Foldable
+                  collapsedHeight={132}
+                  expandLabel={t("ai.expand")}
+                  collapseLabel={t("ai.collapse")}
+                  disabled={m.streaming}
+                >
+                  <pre className="ai-msg-text">{m.content}</pre>
+                </Foldable>
+              )}
               {m.toolCalls?.map((tc) => (
                 <div
                   key={tc.id}
                   className={`tool-card is-${tc.status}`}
                   title={tc.error || tc.result || ""}
                 >
-                  <span className="tool-card-name">{tc.name}</span>
-                  <span className="tool-card-status">
-                    {tc.status === "awaiting-permission"
-                      ? t("ai.toolWaiting")
-                      : tc.status === "running"
-                        ? t("ai.toolRunning")
-                        : tc.status === "done"
-                          ? t("ai.toolDone")
-                          : tc.status === "error"
-                            ? t("ai.toolFailed")
-                            : tc.status === "denied"
-                              ? t("ai.toolDenied")
-                              : t("ai.toolPending")}
-                  </span>
-                  <code className="tool-card-args">
-                    {JSON.stringify(tc.args).slice(0, 80)}
-                  </code>
+                  <div className="tool-card-head">
+                    <span className="tool-card-dot" />
+                    <span className="tool-card-name">{tc.name}</span>
+                    <span className="tool-card-status">
+                      {tc.status === "awaiting-permission"
+                        ? t("ai.toolWaiting")
+                        : tc.status === "running"
+                          ? t("ai.toolRunning")
+                          : tc.status === "done"
+                            ? t("ai.toolDone")
+                            : tc.status === "error"
+                              ? t("ai.toolFailed")
+                              : tc.status === "denied"
+                                ? t("ai.toolDenied")
+                                : t("ai.toolPending")}
+                    </span>
+                  </div>
+                  <Foldable
+                    className="tool-card-args"
+                    collapsedHeight={16}
+                    expandLabel={t("ai.expand")}
+                    collapseLabel={t("ai.collapse")}
+                  >
+                    <code>{JSON.stringify(tc.args)}</code>
+                  </Foldable>
                   {tc.result && (
-                    <pre className="tool-card-result">{tc.result.slice(0, 220)}</pre>
+                    <Foldable
+                      className="tool-card-result"
+                      collapsedHeight={64}
+                      expandLabel={t("ai.expand")}
+                      collapseLabel={t("ai.collapse")}
+                    >
+                      <pre>{tc.result}</pre>
+                    </Foldable>
+                  )}
+                  {tc.error && (
+                    <Foldable
+                      className="tool-card-result is-error"
+                      collapsedHeight={48}
+                      expandLabel={t("ai.expand")}
+                      collapseLabel={t("ai.collapse")}
+                    >
+                      <pre>{tc.error}</pre>
+                    </Foldable>
                   )}
                 </div>
               ))}
