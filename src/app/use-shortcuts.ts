@@ -285,12 +285,14 @@ export function useShortcuts(handlers: ShortcutHandlers, overrides: KeymapOverri
       ) {
         return;
       }
+      // Capture phase + stopPropagation: TipTap registers its own shortcuts
+      // for bold/italic/… — running both toggles twice and looks "dead".
       e.preventDefault();
       e.stopPropagation();
       action.run();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [overrides, matcher]);
 
   return matcher;

@@ -85,15 +85,15 @@ describe("registry and matching", () => {
     registerActions(ACTION_SPECS.map((s) => specToAction(s, () => undefined)));
   });
 
-  it("ships Typora-style heading bindings", () => {
+  it("ships heading bindings that browsers don't reserve", () => {
     const m = createMatcher({});
-    expect(m.bindingFor("block.h1")).toBe("Mod+1");
-    expect(m.bindingFor("block.h6")).toBe("Mod+6");
-    expect(m.bindingFor("block.paragraph")).toBe("Mod+0");
+    expect(m.bindingFor("block.h1")).toBe("Mod+Alt+1");
+    expect(m.bindingFor("block.h6")).toBe("Mod+Alt+6");
+    expect(m.bindingFor("block.paragraph")).toBe("Mod+Alt+0");
   });
 
   it("matches an event to its action and honors overrides", () => {
-    const ev = key({ key: "1", mod: true, code: "Digit1" });
+    const ev = key({ key: "1", mod: true, code: "Digit1", altKey: true });
     expect(matchEvent(ev, {})?.id).toBe("block.h1");
     expect(matchEvent(ev, { "block.h1": null })?.id).toBeUndefined();
 
@@ -103,10 +103,10 @@ describe("registry and matching", () => {
   });
 
   it("detects conflicts", () => {
-    const conflict = findConflict("Mod+1", "block.h2", {});
+    const conflict = findConflict("Mod+Alt+1", "block.h2", {});
     expect(conflict?.id).toBe("block.h1");
-    expect(findConflict("Mod+1", "block.h1", {})).toBeNull();
-    expect(findConflict("Mod+1", "block.h1", { "block.h1": "Mod+2" })).toBeNull();
+    expect(findConflict("Mod+Alt+1", "block.h1", {})).toBeNull();
+    expect(findConflict("Mod+Alt+1", "block.h1", { "block.h1": "Mod+2" })).toBeNull();
   });
 
   it("every spec has a unique default binding (when set)", () => {

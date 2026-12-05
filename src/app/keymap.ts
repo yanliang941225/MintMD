@@ -137,6 +137,17 @@ export function displayBinding(binding: Binding | null): string {
     .join(IS_MAC ? "" : "+");
 }
 
+/** Human display for an action's effective binding (default + overrides). */
+export function actionDisplay(
+  id: string,
+  overrides: KeymapOverrides = {},
+): string {
+  const a = actions.get(id);
+  if (!a) return "";
+  const effective = id in overrides ? overrides[id] : a.defaultBinding;
+  return displayBinding(effective);
+}
+
 /* ---------------- registry ---------------- */
 
 const actions = new Map<string, ShortcutAction>();

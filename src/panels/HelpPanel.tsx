@@ -1,20 +1,8 @@
 import { Icon } from "../ui/Icon";
-import { useI18n } from "../i18n";
-import { isMacPlatform } from "../app/keymap";
-
-const M = isMacPlatform() ? "⌘" : "Ctrl";
-
-const SHORTCUTS: { keys: string; desc: string }[] = [
-  { keys: `${M} + N / O / S`, desc: "新建 / 打开 / 保存" },
-  { keys: `${M} + Z / ${M} + ⇧ + Z`, desc: "撤销 / 重做" },
-  { keys: `${M} + B / I / U`, desc: "加粗 / 斜体 / 下划线" },
-  { keys: `${M} + 1 … ${M} + 6`, desc: "一到六级标题" },
-  { keys: `${M} + F`, desc: "查找" },
-  { keys: `${M} + J`, desc: "AI 助手" },
-  { keys: `${M} + ⇧ + E / P / \\\\`, desc: "写作 / 源码 / 分栏" },
-  { keys: "F8 / F9", desc: "专注模式 / 打字机模式" },
-  { keys: "F1", desc: "打开本使用说明" },
-];
+import { useI18n, type MessageKey } from "../i18n";
+import { actionDisplay } from "../app/keymap";
+import { ACTION_SPECS } from "../app/action-specs";
+import { useSettings } from "../stores/settings";
 
 const TIPS: { icon: "edit" | "ai" | "chart" | "fileNew"; title: string; desc: string }[] = [
   {
@@ -59,6 +47,13 @@ export function HelpPanel({
   onClose: () => void;
 }) {
   const { t } = useI18n();
+  const overrides = useSettings((s) => s.settings.keymapOverrides ?? {});
+  // Always in sync with the real keymap (incl. user overrides and every
+  // action such as 正文段落) — never a stale hand-maintained list.
+  const shortcuts = ACTION_SPECS.filter((s) => s.defaultBinding).map((s) => ({
+    keys: actionDisplay(s.id, overrides),
+    desc: t(s.label as MessageKey),
+  }));
   if (!open) return null;
 
   return (
@@ -99,8 +94,8 @@ export function HelpPanel({
           <section>
             <h3>{t("help.shortcuts")}</h3>
             <div className="help-grid">
-              {SHORTCUTS.map((s) => (
-                <div key={s.keys} className="help-row">
+              {shortcuts.map((s) => (
+                <div key={s.desc} className="help-row">
                   <kbd>{s.keys}</kbd>
                   <span>{s.desc}</span>
                 </div>

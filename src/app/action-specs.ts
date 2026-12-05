@@ -27,13 +27,14 @@ export const ACTION_SPECS: ActionSpec[] = [
   { id: "edit.replace", label: "act.editReplace", group: "group.edit", defaultBinding: "Mod+H" },
 
   // ---- 段落 / 标题 ----
-  { id: "block.h1", label: "act.blockH1", group: "group.block", defaultBinding: "Mod+1" },
-  { id: "block.h2", label: "act.blockH2", group: "group.block", defaultBinding: "Mod+2" },
-  { id: "block.h3", label: "act.blockH3", group: "group.block", defaultBinding: "Mod+3" },
-  { id: "block.h4", label: "act.blockH4", group: "group.block", defaultBinding: "Mod+4" },
-  { id: "block.h5", label: "act.blockH5", group: "group.block", defaultBinding: "Mod+5" },
-  { id: "block.h6", label: "act.blockH6", group: "group.block", defaultBinding: "Mod+6" },
-  { id: "block.paragraph", label: "act.blockParagraph", group: "group.block", defaultBinding: "Mod+0" },
+  // Mod+0…9 are reserved by browsers (tab switch / zoom) — use Mod+Alt+…
+  { id: "block.h1", label: "act.blockH1", group: "group.block", defaultBinding: "Mod+Alt+1" },
+  { id: "block.h2", label: "act.blockH2", group: "group.block", defaultBinding: "Mod+Alt+2" },
+  { id: "block.h3", label: "act.blockH3", group: "group.block", defaultBinding: "Mod+Alt+3" },
+  { id: "block.h4", label: "act.blockH4", group: "group.block", defaultBinding: "Mod+Alt+4" },
+  { id: "block.h5", label: "act.blockH5", group: "group.block", defaultBinding: "Mod+Alt+5" },
+  { id: "block.h6", label: "act.blockH6", group: "group.block", defaultBinding: "Mod+Alt+6" },
+  { id: "block.paragraph", label: "act.blockParagraph", group: "group.block", defaultBinding: "Mod+Alt+0" },
   { id: "block.quote", label: "act.blockQuote", group: "group.block", defaultBinding: "Mod+Shift+Q" },
   { id: "block.ul", label: "act.blockUl", group: "group.block", defaultBinding: "Mod+Shift+]" },
   { id: "block.ol", label: "act.blockOl", group: "group.block", defaultBinding: "Mod+Shift+[" },

@@ -4,6 +4,7 @@ import { subscribeLiveEditor, getLiveEditor } from "./bridge";
 import type { SourceEditorHandle } from "./SourceEditor";
 import type { ViewMode } from "../types";
 import { diagramInsertItems, installBuiltinDiagrams } from "../diagrams";
+import { actionDisplay } from "../app/keymap";
 import { useI18n } from "../i18n";
 import { Icon, TextMark, type IconName } from "../ui/Icon";
 import { TableActions, TablePicker, type TableSpec } from "./TablePicker";
@@ -400,7 +401,10 @@ export function EditorToolbar({
         {[1, 2, 3].map((lvl) => (
           <Btn
             key={lvl}
-            title={t("edit.heading", { level: lvl, shortcut: `⌘${lvl}` })}
+            title={t("edit.heading", {
+              level: lvl,
+              shortcut: actionDisplay(`block.h${lvl}`),
+            })}
             active={editor.isActive("heading", { level: lvl })}
             onClick={() =>
               editor.chain().focus().toggleHeading({ level: lvl as 1 }).run()
@@ -410,7 +414,9 @@ export function EditorToolbar({
           </Btn>
         ))}
         <Btn
-          title={t("edit.paragraph")}
+          title={t("edit.paragraph", {
+            shortcut: actionDisplay("block.paragraph"),
+          })}
           active={false}
           onClick={() => editor.chain().focus().setParagraph().run()}
         >
@@ -418,7 +424,7 @@ export function EditorToolbar({
         </Btn>
         <span className="tb-secondary">
           <Btn
-            title={t("edit.heading", { level: 4, shortcut: "⌘4" })}
+            title={t("edit.heading", { level: 4, shortcut: actionDisplay("block.h4") })}
             active={editor.isActive("heading", { level: 4 })}
             onClick={() => editor.chain().focus().toggleHeading({ level: 4 }).run()}
           >
