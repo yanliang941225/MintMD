@@ -1,5 +1,5 @@
 import { Node, mergeAttributes, nodeInputRule } from "@tiptap/core";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, PluginKey } from "@tiptap/pm/state";
 import {
   getDiagramRenderer,
   isDiagramLanguage,
@@ -531,6 +531,20 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
       syncChrome();
       const unsubscribeUi = useUi.subscribe(() => syncChrome());
 
+      // A diagram at the very end of the doc leaves nowhere to click to
+      // type — always keep an empty paragraph after it.
+      const ensureTrailingParagraph = () => {
+        const pos = getPos();
+        if (typeof pos !== "number") return;
+        const state = editor.state;
+        const nodeAt = state.doc.nodeAt(pos);
+        if (!nodeAt || nodeAt.type.name !== "codeBlock") return;
+        const end = pos + nodeAt.nodeSize;
+        if (end < state.doc.content.size) return; // something already follows
+        const para = state.schema.nodes.paragraph.create();
+        editor.view.dispatch(state.tr.insert(end, para).scrollIntoView());
+      };
+
       // Initial layout — prefer the node attr, fall back to a `height:` line
       // in the source so the size survives markdown export/import.
       codeArea.value = node.textContent;
@@ -549,6 +563,18 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
         dom.append(bar, codeArea);
         showEdit();
       }
+      // give the caret somewhere to land after the block
+      window.setTimeout(ensureTrailingParagraph, 0);
+
+      // Clicking the chrome selects the node so arrow keys move past it
+      bar.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        const pos = getPos();
+        if (typeof pos !== "number") return;
+        view.dispatch(
+          view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)),
+        );
+      });
 
       return {
         dom,
@@ -573,6 +599,8 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
           if (nextLang !== lang) {
             langBadge.textContent = nextLang;
           }
+          // the block may have become the last one (e.g. trailing para deleted)
+          window.setTimeout(ensureTrailingParagraph, 0);
           return true;
         },
         destroy: () => {
