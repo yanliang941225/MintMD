@@ -100,8 +100,8 @@ export const AI_COMMANDS: AiCommand[] = [
   },
   {
     id: "diagram",
-    label: "画图",
-    hint: "生成专业图形/图表",
+    label: "画图 / 图表",
+    hint: "流程图、时序图、柱状图、饼图…",
     build: (a) =>
       [
         "请为以下内容生成一张专业图形，并**调用 edit_diagram 工具**写入文档（mode=insert，会插到光标处）。",
@@ -125,15 +125,34 @@ export const AI_COMMANDS: AiCommand[] = [
   },
 ];
 
-export function filterCommands(query: string): AiCommand[] {
+export function filterCommands(query: string, list: AiCommand[] = AI_COMMANDS): AiCommand[] {
   const q = query.trim().toLowerCase();
-  if (!q) return AI_COMMANDS;
-  return AI_COMMANDS.filter(
+  if (!q) return list;
+  return list.filter(
     (c) =>
       c.id.includes(q) ||
       c.label.toLowerCase().includes(q) ||
       c.hint.toLowerCase().includes(q),
   );
+}
+
+/**
+ * Built-in commands plus every enabled user skill as an invokable command —
+ * the slash menu shows only what can actually run.
+ */
+export function commandsWithSkills(
+  skills: { id: string; name: string; description: string; content: string; enabled: boolean; builtin: boolean }[],
+): AiCommand[] {
+  const custom = skills
+    .filter((s) => s.enabled && s.content.trim() && !s.builtin)
+    .map((s) => ({
+      id: s.id,
+      label: s.name,
+      hint: s.description || "自定义技能",
+      build: (args: string) =>
+        `${s.content.trim()}${args ? `\n\n用户输入：${args}` : ""}`,
+    }));
+  return [...AI_COMMANDS, ...custom];
 }
 
 /**

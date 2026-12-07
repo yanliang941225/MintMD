@@ -14,7 +14,7 @@ import { SessionDrawer } from "./SessionDrawer";
 import { getLiveEditor } from "../editor/bridge";
 import { createSnapshot, docKeyFor } from "../lib/versions";
 import {
-  AI_COMMANDS,
+  commandsWithSkills,
   filterCommands,
   matchSlashToken,
   replaceSlashToken,
@@ -334,11 +334,13 @@ export function AiSidebar() {
       return;
     }
 
-    // /command → expand into a structured prompt
+    // /command → expand into a structured prompt (built-ins + enabled skills)
     let text = raw;
-    const cmdMatch = /^\/([\w\u4e00-\u9fa5]+)\s*([\s\S]*)$/.exec(raw);
+    const cmdMatch = /^\/([\w一-龥-]+)\s*([\s\S]*)$/.exec(raw);
     if (cmdMatch) {
-      const cmd = AI_COMMANDS.find((c) => c.id === cmdMatch[1] || c.label === cmdMatch[1]);
+      const cmd = commandsWithSkills(ai.extensions?.skills ?? []).find(
+        (c) => c.id === cmdMatch[1] || c.label === cmdMatch[1],
+      );
       if (cmd) text = cmd.build(cmdMatch[2].trim());
     }
 
@@ -652,21 +654,22 @@ export function AiSidebar() {
                 [
                   [t("ai.suggest.summary"), "outline", "summary"],
                   [t("ai.suggest.diagram"), "chart", "diagram"],
-                  [t("ai.suggest.chart"), "chart", "chart"],
-                  [t("ai.suggest.rewrite"), "edit", "rewrite"],
+                  [t("ai.suggest.rewrite"), "edit", "polish"],
+                  [t("ai.suggest.abstract"), "fileNew", "abstract"],
                 ] as const
-              ).map(([label, icon, tag]) => (
+              ).map(([label, icon, cmd]) => (
                 <button
-                  key={label}
+                  key={cmd}
                   type="button"
                   className="ai-suggest-card"
-                  onClick={() => setInput(label)}
+                  title={t("ai.suggestHint")}
+                  onClick={() => setInput(`/${cmd} `)}
                 >
                   <span className="ai-suggest-icon">
                     <Icon name={icon} size={14} />
                   </span>
                   <span className="ai-suggest-text">{label}</span>
-                  <span className="ai-suggest-tag">{tag}</span>
+                  <span className="ai-suggest-tag">/{cmd}</span>
                 </button>
               ))}
             </div>
@@ -933,7 +936,7 @@ export function AiSidebar() {
       {(cmdOpen || mentionOpen) && (
         <div className="ai-ac">
           {cmdOpen &&
-            filterCommands(cmdQuery)
+            filterCommands(cmdQuery, commandsWithSkills(ai.extensions?.skills ?? []))
               .slice(0, 8)
               .map((c, i) => (
                 <button
@@ -1041,7 +1044,7 @@ export function AiSidebar() {
           }}
           onKeyDown={(e) => {
             const list = cmdOpen
-              ? filterCommands(cmdQuery)
+              ? filterCommands(cmdQuery, commandsWithSkills(ai.extensions?.skills ?? []))
               : mentionOpen
                 ? mentionItems.filter((m) =>
                     m.label.toLowerCase().includes(mentionQuery.toLowerCase()),

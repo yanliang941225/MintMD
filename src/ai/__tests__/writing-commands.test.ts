@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   AI_COMMANDS,
+  commandsWithSkills,
   filterCommands,
   matchSlashToken,
   replaceSlashToken,
@@ -54,6 +55,22 @@ describe("AI slash commands", () => {
     expect(prompt).toContain("mermaid");
     expect(prompt).toContain("echarts-bar");
     expect(prompt).toContain("一个登录流程");
+  });
+
+  it("merges enabled custom skills as invokable commands, skips builtins/disabled", () => {
+    const list = commandsWithSkills([
+      { id: "skill-academic", name: "学术写作", description: "", content: "x".repeat(50), enabled: true, builtin: true },
+      { id: "my-skill", name: "我的技能", description: "自定义", content: "规则A", enabled: true, builtin: false },
+      { id: "off-skill", name: "关闭的", description: "", content: "规则B", enabled: false, builtin: false },
+    ]);
+    expect(list.some((c) => c.id === "summary")).toBe(true);
+    expect(list.some((c) => c.id === "my-skill")).toBe(true);
+    expect(list.some((c) => c.id === "off-skill")).toBe(false);
+    // builtins come from AI_COMMANDS, skill-academic must not be duplicated
+    expect(list.filter((c) => c.id === "skill-academic").length).toBe(0);
+    const custom = list.find((c) => c.id === "my-skill")!;
+    expect(custom.build("补充说明")).toContain("规则A");
+    expect(custom.build("补充说明")).toContain("补充说明");
   });
 
   it("every command has unique id and a builder", () => {
