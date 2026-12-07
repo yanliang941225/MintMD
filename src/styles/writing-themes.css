@@ -82,9 +82,16 @@
   font-style: italic;
 }
 
-/* ===== Night: dark writing surface ===== */
+/* ===== Night: dark paper reading surface ===== */
+[data-writing-style="night"] .editor-surface,
+[data-writing-style="night"] .preview-surface,
+[data-writing-style="night"] .mint-prose,
+[data-writing-style="night"] .source-editor {
+  background: #16181d;
+}
 [data-writing-style="night"] .mint-prose {
   color: #c9d1d9;
+  caret-color: #e6edf3;
 }
 [data-writing-style="night"] .mint-prose h1,
 [data-writing-style="night"] .mint-prose h2,
@@ -93,23 +100,45 @@
   color: #e6edf3;
 }
 [data-writing-style="night"] .mint-prose code {
-  background: #161b22;
+  background: #1f242c;
   color: #79c0ff;
 }
 [data-writing-style="night"] .mint-prose pre {
-  background: #161b22;
+  background: #1f242c;
   border-color: #30363d;
+}
+[data-writing-style="night"] .mint-prose pre code {
+  color: #c9d1d9;
 }
 [data-writing-style="night"] .mint-prose blockquote {
   border-left-color: #4b5563;
-  background: #161b22;
+  background: #1f242c;
   color: #9ca3af;
+}
+[data-writing-style="night"] .mint-prose table,
+[data-writing-style="night"] .mint-prose th,
+[data-writing-style="night"] .mint-prose td {
+  border-color: #30363d;
 }
 [data-writing-style="night"] .mint-prose table th {
   background: #21262d;
 }
 [data-writing-style="night"] .mint-prose a {
   color: #58a6ff;
+}
+[data-writing-style="night"] .mint-prose mark {
+  background: #854d0e;
+  color: #fef9c3;
+}
+[data-writing-style="night"] .mint-prose hr {
+  border-color: #30363d;
+}
+[data-writing-style="night"] .mint-prose .ProseMirror-selectednode {
+  outline-color: #58a6ff;
+}
+/* the source textarea follows the same paper */
+[data-writing-style="night"] .source-editor {
+  color: #c9d1d9;
 }
 
 /* ===== Minimal: high whitespace, no decoration ===== */
