@@ -226,6 +226,8 @@ export const zhCN = {
   "ai.permAlways": "总是允许",
   "ai.permDeny": "拒绝",
   "ai.switchModel": "切换模型",
+  "ai.noModel": "未配置模型",
+  "ai.noModelHint": "点这里去设置添加",
   "ai.resizeHint": "拖拽调节宽度（双击复位）",
   "ai.toggleAgent": "切换 Agent 模式",
 
@@ -463,6 +465,8 @@ export const zhCN = {
   /* AI model settings */
   "models.current": "当前使用",
   "models.add": "+ 添加模型配置",
+  "models.noneYet": "还没有模型配置——选一个模板开始（之后填入你的 API Key 即可使用）。",
+  "models.useTemplate": "用这个",
   "models.testConn": "测试连接",
   "models.remove": "删除",
   "models.profileName": "配置名称",

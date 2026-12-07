@@ -225,6 +225,8 @@ export const enUS: Record<MessageKey, string> = {
   "ai.permAlways": "Always allow",
   "ai.permDeny": "Deny",
   "ai.switchModel": "Switch model",
+  "ai.noModel": "No model configured",
+  "ai.noModelHint": "Click to open settings",
   "ai.resizeHint": "Drag to resize (double-click to reset)",
   "ai.toggleAgent": "Toggle agent mode",
 
@@ -463,6 +465,8 @@ export const enUS: Record<MessageKey, string> = {
   /* AI model settings */
   "models.current": "Active model",
   "models.add": "+ Add model profile",
+  "models.noneYet": "No model profiles yet — pick a template to start (add your API key afterwards).",
+  "models.useTemplate": "Use this",
   "models.testConn": "Test connection",
   "models.remove": "Remove",
   "models.profileName": "Profile name",

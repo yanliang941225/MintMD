@@ -9,7 +9,7 @@ import {
 import { useSettings } from "../stores/settings";
 import { useUi } from "../stores/ui";
 import {
-  DEFAULT_MODEL_PROFILES,
+  MODEL_TEMPLATES,
   WRITING_STYLES,
   activeModelOf,
   type LlmProtocol,
@@ -383,29 +383,74 @@ function ModelsSection() {
       ))}
       {busyId && <p className="about-text">{t("toast.testing")}</p>}
 
-      <button
-        type="button"
-        className="primary-btn"
-        onClick={() => {
-          const template = DEFAULT_MODEL_PROFILES[0];
-          const id = `profile-${Date.now().toString(36)}`;
-          setAi({
-            profiles: [
-              ...ai.profiles,
-              {
-              ...template,
-              id,
-              name: t("models.defaultName", { n: ai.profiles.length + 1 }),
-              apiKey: "",
-              hasKey: false,
-              apiKeyLast4: "",
-            },
-            ],
-          });
-        }}
-      >
-        {t("models.add")}
-      </button>
+      {ai.profiles.length === 0 ? (
+        <>
+          <p className="field-hint">{t("models.noneYet")}</p>
+          <div className="model-template-grid">
+            {MODEL_TEMPLATES.map((tpl) => (
+              <div key={tpl.id} className="ext-card ext-catalog-item">
+                <div className="ext-card-main">
+                  <b>{tpl.name}</b>
+                  <small className="field-hint">
+                    {tpl.protocol === "anthropic"
+                      ? t("models.anthropic")
+                      : t("models.openai")}
+                    {" · "}
+                    {tpl.models.map((m) => m.model).join(" / ")}
+                  </small>
+                </div>
+                <div className="ext-card-actions">
+                  <button
+                    type="button"
+                    className="primary-btn"
+                    onClick={() => {
+                      const id = `profile-${Date.now().toString(36)}`;
+                      setAi({
+                        profiles: [
+                          ...ai.profiles,
+                          {
+                            ...tpl,
+                            id,
+                            models: tpl.models.map((m) => ({ ...m })),
+                          },
+                        ],
+                        activeProfileId: id,
+                      });
+                    }}
+                  >
+                    {t("models.useTemplate")}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      ) : (
+        <button
+          type="button"
+          className="primary-btn"
+          onClick={() => {
+            const template = MODEL_TEMPLATES[0];
+            const id = `profile-${Date.now().toString(36)}`;
+            setAi({
+              profiles: [
+                ...ai.profiles,
+                {
+                  ...template,
+                  id,
+                  name: t("models.defaultName", { n: ai.profiles.length + 1 }),
+                  models: template.models.map((m) => ({ ...m })),
+                  apiKey: "",
+                  hasKey: false,
+                  apiKeyLast4: "",
+                },
+              ],
+            });
+          }}
+        >
+          {t("models.add")}
+        </button>
+      )}
 
       <label className="field checkbox" style={{ marginTop: 16 }}>
         <input

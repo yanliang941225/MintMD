@@ -1143,12 +1143,25 @@ export function AiSidebar() {
                   ? modelLabelOf(
                       profile.models.find((m) => m.id === profile.activeModelId),
                     ) || profile.name
-                  : t("ai.switchModel")}
+                  : t("ai.noModel")}
               </span>
               <Icon name="chevronDown" size={12} />
             </button>
             {showModel && (
               <div className="ai-model-menu" role="listbox">
+                {ai.profiles.length === 0 && (
+                  <button
+                    type="button"
+                    className="ai-model-item"
+                    onClick={() => {
+                      setShowModel(false);
+                      useUi.getState().setSettingsOpen(true);
+                    }}
+                  >
+                    <span className="ai-model-item-name">{t("ai.noModel")}</span>
+                    <span className="ai-model-item-meta">{t("ai.noModelHint")}</span>
+                  </button>
+                )}
                 {ai.profiles.map((p) => (
                   <div key={p.id} className="ai-model-group">
                     <div className="ai-model-group-head">

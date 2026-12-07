@@ -119,7 +119,16 @@ export function modelLabelOf(entry: ModelEntry | undefined): string {
   return entry?.label || entry?.model || "";
 }
 
-export const DEFAULT_MODEL_PROFILES: ModelProfile[] = [
+/**
+ * Ship with ZERO configured models — the seeded demo profiles all lacked
+ * API keys and just cluttered the picker with entries that cannot run.
+ * Users add their own from Settings → AI 模型 (catalog entries below are
+ * templates that fill the form).
+ */
+export const DEFAULT_MODEL_PROFILES: ModelProfile[] = [];
+
+/** Ready-to-fill config templates offered in Settings → AI 模型. */
+export const MODEL_TEMPLATES: ModelProfile[] = [
   {
     id: "openai-default",
     name: "OpenAI 兼容",

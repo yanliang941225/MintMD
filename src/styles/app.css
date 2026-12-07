@@ -3164,6 +3164,13 @@ select:focus {
   border-radius: 8px;
 }
 
+.model-template-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0;
+}
+
 .ext-state {
   font-size: 10px;
   font-weight: 700;

@@ -137,6 +137,18 @@ export const useSettings = create<SettingsState>((set, get) => ({
       }
       migrations.add("extensions-start-clean");
     }
+    if (!migrations.has("models-start-clean")) {
+      // Older builds seeded OpenAI/Anthropic demo profiles with no keys —
+      // a list of models that cannot run. Drop the seeds once.
+      if (savedAi) {
+        const seedIds = new Set(["openai-default", "anthropic-default"]);
+        ai.profiles = ai.profiles.filter((p) => !seedIds.has(p.id));
+        if (!ai.profiles.some((p) => p.id === ai.activeProfileId)) {
+          ai.activeProfileId = ai.profiles[0]?.id ?? "";
+        }
+      }
+      migrations.add("models-start-clean");
+    }
     if (migrations.size !== (ai.migrations?.length ?? 0)) {
       ai.migrations = [...migrations];
     }
