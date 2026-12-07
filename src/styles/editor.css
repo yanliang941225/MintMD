@@ -152,15 +152,28 @@
 .mint-prose th,
 .mint-prose td {
   border: 1px solid var(--border);
-  padding: 5px 10px;
+  padding: 7px 11px;
   vertical-align: top;
   min-width: 80px;
+  cursor: text;
 }
 
 .mint-prose th {
   background: color-mix(in srgb, var(--fg) 4%, transparent);
   font-weight: 600;
   text-align: left;
+}
+
+/* Column resize grip — visible on hover, narrow so it never eats cell clicks */
+.mint-prose .column-resize-handle {
+  width: 3px;
+  background: transparent;
+  right: -1px;
+}
+
+.mint-prose .ProseMirror-focused .column-resize-handle {
+  background: var(--accent);
+  opacity: 0.35;
 }
 
 .mint-prose img {

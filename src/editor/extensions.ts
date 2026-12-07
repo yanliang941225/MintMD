@@ -74,7 +74,15 @@ export function createExtensions() {
     }),
     TaskList,
     TaskItem.configure({ nested: true }),
-    Table.configure({ resizable: true }),
+    Table.configure({
+      resizable: true,
+      // A 5px handle on every column edge swallows clicks in the cell
+      // padding and makes tables feel impossible to click into.
+      handleWidth: 3,
+      cellMinWidth: 80,
+      // clicking the table selects it (move / delete as a block)
+      allowTableNodeSelection: true,
+    }),
     TableRow,
     TableCell,
     TableHeader,
