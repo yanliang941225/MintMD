@@ -19,13 +19,16 @@ export const markmapRenderer: DiagramRenderer = {
     const transformer = new Transformer();
     const { root } = transformer.transform(source);
     container.style.minHeight = "260px";
-    // markmap-view types expect an SVGElement; in practice it accepts the
-    // parent HTML element and creates its own <svg> inside.
-    const mm = Markmap.create(container as unknown as SVGElement, {
-      color: (node: { state?: { color?: string } }) =>
-        (node.state?.color as string | undefined) ?? null,
-      duration: 0,
-    } as never, root);
+    container.innerHTML = "";
+    // Markmap.create renders into an <svg> — pass a real SVG node or it
+    // only injects styles and draws nothing.
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("width", "100%");
+    svg.setAttribute("height", "100%");
+    svg.style.display = "block";
+    container.appendChild(svg);
+    // Keep markmap's own palette — a null color() hides the connector lines.
+    const mm = Markmap.create(svg, { duration: 0 } as never, root);
     void theme;
     mm.fit();
     return () => {
