@@ -31,12 +31,20 @@
     "targets": ["app", "dmg", "msi", "nsis", "deb", "appimage"],
     "fileAssociations": [
       {
-        "ext": ["md", "markdown", "mdown", "mkd", "mdwn", "mdx", "txt"],
+        "ext": ["md", "markdown", "mdown", "mkd", "mdwn", "mdx"],
         "name": "Markdown",
         "description": "Markdown 文档",
         "role": "Editor",
         "rank": "Owner",
         "mimeType": "text/markdown"
+      },
+      {
+        "ext": ["txt"],
+        "name": "Plain Text",
+        "description": "纯文本文档",
+        "role": "Editor",
+        "rank": "Default",
+        "mimeType": "text/plain"
       }
     ],
     "icon": [

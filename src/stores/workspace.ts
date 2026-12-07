@@ -63,6 +63,14 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       return existing.id;
     }
     const content = await readTextFile(path);
+    // A concurrent openPath for the same path may have landed while reading —
+    // reuse its tab instead of creating a duplicate (JS continuations after
+    // await are atomic, so this re-check + set cannot interleave).
+    const dup = get().files.find((f) => f.path === path);
+    if (dup) {
+      set({ activeId: dup.id });
+      return dup.id;
+    }
     const id = uid();
     const file: OpenFile = {
       id,

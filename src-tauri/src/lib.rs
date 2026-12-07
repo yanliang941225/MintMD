@@ -842,9 +842,28 @@ fn file_from_args() -> Option<String> {
 }
 
 /// Tell the webview to open a document (emitted as the `mintmd://open-file` event).
+/// Pending "open with" document — the OS may deliver it before the
+/// webview has its listener attached, so we buffer and the frontend
+/// picks it up via `take_pending_open_file`.
+static PENDING_OPEN: std::sync::LazyLock<std::sync::Mutex<Option<String>>> =
+    std::sync::LazyLock::new(|| std::sync::Mutex::new(None));
+
 fn emit_open_file(app: &tauri::AppHandle, path: std::path::PathBuf) {
     use tauri::Emitter;
-    let _ = app.emit("mintmd://open-file", path.to_string_lossy().to_string());
+    let s = path.to_string_lossy().to_string();
+    if let Ok(mut pending) = PENDING_OPEN.lock() {
+        *pending = Some(s.clone());
+    }
+    let _ = app.emit("mintmd://open-file", s);
+}
+
+/// Hand the buffered document to the frontend once its listener is up.
+#[tauri::command]
+fn take_pending_open_file() -> Option<String> {
+    PENDING_OPEN
+        .lock()
+        .ok()
+        .and_then(|mut p| p.take())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -857,6 +876,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             ping,
+            take_pending_open_file,
             read_text_file,
             write_text_file,
             write_binary_file,

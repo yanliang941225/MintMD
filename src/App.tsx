@@ -145,19 +145,25 @@ function AppInner() {
   // OS "open with" / double-click on .md files (macOS Opened event, Win/Linux argv)
   useEffect(() => {
     let unlisten: (() => void) | undefined;
+    const openFromOs = (path: string) => {
+      if (!path) return;
+      void useWorkspace
+        .getState()
+        .openPath(path)
+        .then(() => setViewMode("read"))
+        .catch(() => undefined);
+    };
     void (async () => {
       try {
         const { listen } = await import("@tauri-apps/api/event");
-        unlisten = await listen<string>("mintmd://open-file", (e) => {
-          const path = e.payload;
-          if (path) {
-            void useWorkspace
-              .getState()
-              .openPath(path)
-              .then(() => setViewMode("read"))
-              .catch(() => undefined);
-          }
-        });
+        unlisten = await listen<string>("mintmd://open-file", (e) =>
+          openFromOs(e.payload),
+        );
+        // The OS may deliver the document before this listener existed —
+        // pick up whatever Rust buffered for us.
+        const { invoke } = await import("@tauri-apps/api/core");
+        const pending = await invoke<string | null>("take_pending_open_file");
+        if (pending) openFromOs(pending);
       } catch {
         /* browser dev */
       }
