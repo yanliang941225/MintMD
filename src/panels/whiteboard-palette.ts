@@ -176,6 +176,10 @@ function bindText(container: El, textEl: El) {
     { id: textEl.id, type: "text" },
   ];
   textEl.containerId = container.id;
+  // Bound text must NOT also live in a group — Excalidraw keys font-size
+  // and resize behavior off containerId; a groupIds here makes the text
+  // a plain group member and the font-size control stops applying to it.
+  textEl.groupIds = [];
   // text must never be narrower than its glyphs or SVG export clips it
   const natural = textEl.width ?? 28;
   textEl.width = Math.max(natural, Math.min(container.width - 8, natural + 24));
