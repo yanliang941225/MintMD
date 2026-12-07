@@ -118,7 +118,9 @@ export function DiffEditor({
         </div>
       </div>
 
-      <div className="diff-editor-body mint-prose">
+      {/* Not .mint-prose: its `margin: 0 auto` cancels flex stretch and
+          shrink-wraps the body to the longest line mid-page. */}
+      <div className="diff-editor-body">
         {rows.map((row, idx) => {
           if (row.kind === "gap") {
             return (
