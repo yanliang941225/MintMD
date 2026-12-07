@@ -812,7 +812,23 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
               type="button"
               className="primary-btn"
               onClick={() => {
-                onSave(serializeScene(latest.current));
+                // Read the LIVE scene — latest.current only refreshes on
+                // onChange, and updateScene (palette inserts) can lag behind
+                // a quick save, which used to persist an empty board.
+                const api = excalidrawApi.current as unknown as {
+                  getSceneElements: () => unknown[];
+                  getAppState: () => Record<string, unknown>;
+                } | null;
+                const live: WhiteboardScene = api
+                  ? {
+                      type: "excalidraw",
+                      version: 2,
+                      elements: api.getSceneElements(),
+                      appState: sanitizeAppState(api.getAppState()),
+                      files: latest.current.files ?? {},
+                    }
+                  : latest.current;
+                onSave(serializeScene(live));
                 onClose();
               }}
             >

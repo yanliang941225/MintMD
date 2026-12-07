@@ -973,6 +973,25 @@ function AppInner() {
           const ed = getLiveEditor();
           const mode = boardEdit?.mode ?? "insert";
           const block = JSON.stringify(JSON.parse(sceneJson));
+          const ws = useWorkspace.getState();
+          const active = ws.getActive();
+
+          if (!ed && active) {
+            // no live editor surface — fall back to the document content
+            void createSnapshot({
+              docKey: docKeyFor(active.path, active.id),
+              content: active.content,
+              source: "ai",
+              label: "写入画板前",
+            });
+            ws.setContent(
+              active.id,
+              mode === "replace"
+                ? active.content
+                : `${active.content}\n\n\`\`\`excalidraw\n${block}\n\`\`\``,
+            );
+            return;
+          }
 
           if (ed && mode === "insert") {
             // brand-new board from the slash menu — insert at the cursor
