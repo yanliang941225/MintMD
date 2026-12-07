@@ -582,13 +582,29 @@ fn open_clipper_window(app: tauri::AppHandle, url: String) -> Result<(), String>
     }
 
     let target = url.parse::<tauri::Url>().map_err(|e| format!("非法网址: {e}"))?;
-    WebviewWindowBuilder::new(&app, "clipper", WebviewUrl::External(target))
+    let win = WebviewWindowBuilder::new(&app, "clipper", WebviewUrl::External(target))
         .title("网页剪藏 — 选择内容后点「剪藏所选」")
-        .inner_size(1280.0, 860.0)
-        .center()
+        .inner_size(1180.0, 820.0)
+        .resizable(true)
+        .visible(true)
+        // keep the clipper in front of the main window — otherwise it
+        // opens centered *behind* it and the page is never visible
+        .always_on_top(true)
+        .focused(true)
         .initialization_script(CLIPPER_INIT)
         .build()
         .map_err(|e| format!("打开剪藏窗口失败: {e}"))?;
+
+    // once the page is up, drop always-on-top so the windows stack normally
+    let w = win.clone();
+    let _ = win.eval(
+        "window.addEventListener('load', () => window.__mintClipReady = true);",
+    );
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(2500));
+        let _ = w.set_always_on_top(false);
+        let _ = w.set_focus();
+    });
     Ok(())
 }
 
