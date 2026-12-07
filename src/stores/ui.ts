@@ -22,6 +22,7 @@ interface UiState {
 
   setLeftPanel: (p: UiState["leftPanel"]) => void;
   toggleAi: () => void;
+  setAiOpen: (open: boolean) => void;
   setDiagramAiContext: (c: { language: string; source: string } | null) => void;
   setSettingsOpen: (open: boolean) => void;
   setViewMode: (mode: ViewMode) => void;
@@ -55,6 +56,7 @@ export const useUi = create<UiState>((set) => ({
 
   setLeftPanel: (p) => set({ leftPanel: p }),
   toggleAi: () => set((s) => ({ aiOpen: !s.aiOpen })),
+  setAiOpen: (open) => set({ aiOpen: open }),
   setDiagramAiContext: (c) => set({ diagramAiContext: c, aiOpen: true }),
   setSettingsOpen: (open) => set({ settingsOpen: open }),
   setViewMode: (mode) => set({ viewMode: mode }),

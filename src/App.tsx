@@ -98,9 +98,22 @@ function AppInner() {
   const setCompareTarget = useUi((s) => s.setCompareTarget);
   const toolbarVisible = settings.toolbarVisible;
 
+  // Reading mode is for reading — keep the AI panel out of the way by
+  // default and bring back whatever it was when leaving reading.
+  const aiOpenBeforeRead = useRef<boolean | null>(null);
   const setViewMode = (mode: ViewMode) => {
+    const ui = useUi.getState();
+    if (mode === "read") {
+      if (aiOpenBeforeRead.current === null) {
+        aiOpenBeforeRead.current = ui.aiOpen;
+        if (ui.aiOpen) ui.setAiOpen(false);
+      }
+    } else if (aiOpenBeforeRead.current !== null) {
+      if (aiOpenBeforeRead.current) ui.setAiOpen(true);
+      aiOpenBeforeRead.current = null;
+    }
     useSettings.getState().setSetting("viewMode", mode);
-    useUi.getState().setViewMode(mode);
+    ui.setViewMode(mode);
   };
 
   useEffect(() => {
