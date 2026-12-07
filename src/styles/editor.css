@@ -140,7 +140,10 @@
 }
 
 .mint-prose table {
-  border-collapse: collapse;
+  /* separate, not collapse: radius + overflow:hidden silently drops the
+     outer border of a collapsed table — only the inner grid survives. */
+  border-collapse: separate;
+  border-spacing: 0;
   width: 100%;
   margin: 0.85em 0;
   overflow: hidden;
@@ -151,11 +154,25 @@
 
 .mint-prose th,
 .mint-prose td {
-  border: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
   padding: 7px 11px;
   vertical-align: top;
   min-width: 80px;
   cursor: text;
+}
+
+/* The table's own border closes the grid — drop the doubled edge lines. */
+.mint-prose th:last-child,
+.mint-prose td:last-child {
+  border-right: none;
+}
+
+.mint-prose table > tr:last-child > th,
+.mint-prose table > tr:last-child > td,
+.mint-prose table > tbody > tr:last-child > th,
+.mint-prose table > tbody > tr:last-child > td {
+  border-bottom: none;
 }
 
 .mint-prose th {
