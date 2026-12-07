@@ -19,6 +19,7 @@ interface UiState {
   wordCount: number;
   charCount: number;
   toast: string | null;
+  toastAction: { label: string; run: () => void } | null;
 
   setLeftPanel: (p: UiState["leftPanel"]) => void;
   toggleAi: () => void;
@@ -35,8 +36,11 @@ interface UiState {
   setReplaceQuery: (q: string) => void;
   setOutline: (items: OutlineItem[]) => void;
   setCounts: (wordCount: number, charCount: number) => void;
-  showToast: (msg: string) => void;
+  showToast: (msg: string, action?: { label: string; run: () => void }) => void;
+  dismissToast: () => void;
 }
+
+let toastTimer: number | undefined;
 
 export const useUi = create<UiState>((set) => ({
   leftPanel: "files",
@@ -53,6 +57,7 @@ export const useUi = create<UiState>((set) => ({
   wordCount: 0,
   charCount: 0,
   toast: null,
+  toastAction: null,
 
   setLeftPanel: (p) => set({ leftPanel: p }),
   toggleAi: () => set((s) => ({ aiOpen: !s.aiOpen })),
@@ -68,9 +73,18 @@ export const useUi = create<UiState>((set) => ({
   setReplaceQuery: (q) => set({ replaceQuery: q }),
   setOutline: (items) => set({ outline: items }),
   setCounts: (wordCount, charCount) => set({ wordCount, charCount }),
-  showToast: (msg) => {
-    set({ toast: msg });
-    window.setTimeout(() => set({ toast: null }), 2200);
+  showToast: (msg, action) => {
+    if (toastTimer) window.clearTimeout(toastTimer);
+    set({ toast: msg, toastAction: action ?? null });
+    // An action toast lingers longer — the user needs time to reach 撤销.
+    toastTimer = window.setTimeout(
+      () => set({ toast: null, toastAction: null }),
+      action ? 6000 : 2200,
+    );
+  },
+  dismissToast: () => {
+    if (toastTimer) window.clearTimeout(toastTimer);
+    set({ toast: null, toastAction: null });
   },
 }));
 

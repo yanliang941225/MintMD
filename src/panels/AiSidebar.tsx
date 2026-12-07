@@ -12,7 +12,6 @@ import { useUi } from "../stores/ui";
 import { useChatSessions } from "../stores/chat-sessions";
 import { SessionDrawer } from "./SessionDrawer";
 import { getLiveEditor } from "../editor/bridge";
-import { createSnapshot, docKeyFor } from "../lib/versions";
 import {
   commandsWithSkills,
   filterCommands,
@@ -21,6 +20,7 @@ import {
   type AiCommand,
 } from "../ai/writing-commands";
 import { loadMcpTools, skillsToPrompt } from "../ai/mcp";
+import { beforeAiEdit } from "../ai/doc-edit";
 import type { ToolSchema } from "../ai/providers";
 import { collectMentionItems, resolveMentions, type MentionItem } from "../ai/mentions";
 import { editorToMarkdown } from "../editor/MintEditor";
@@ -109,6 +109,8 @@ export function AiSidebar() {
   const selIgnored = useRef(false);
   /** Assistant message id → captured replace range. */
   const [selTargets, setSelTargets] = useState<Record<string, { from: number; to: number }>>({});
+  /** Assistant message id → one-shot undo of that message's document edit. */
+  const [aiUndo, setAiUndo] = useState<Record<string, () => void>>({});
   const ai = useSettings((s) => s.ai);
   const setAi = useSettings((s) => s.setAi);
   const aiSidebarWidth = useSettings((s) => s.settings.aiSidebarWidth);
@@ -249,15 +251,10 @@ export function AiSidebar() {
       const ed = getLiveEditor();
       const ws = useWorkspace.getState();
       const active = ws.getActive();
-      // Version history: snapshot BEFORE the AI touches the document.
-      if (active) {
-        void createSnapshot({
-          docKey: docKeyFor(active.path, active.id),
-          content: active.content,
-          source: "ai",
-          label: `AI ${operation === "replace" ? "替换" : operation === "insert" ? "插入" : "追加"}前`,
-        });
-      }
+      // Snapshot BEFORE the AI touches the document; the toast offers 撤销.
+      const guard = beforeAiEdit(
+        `AI ${operation === "replace" ? "替换" : operation === "insert" ? "插入" : "追加"}前`,
+      );
       if (ed) {
         if (operation === "replace") {
           ed.commands.setContent(content, true);
@@ -275,6 +272,10 @@ export function AiSidebar() {
               : `${active.content}\n\n${content}`;
         ws.setContent(active.id, next);
       }
+      showToast(
+        t("toast.aiEdited"),
+        guard ? { label: t("ai.undo"), run: guard.undo } : undefined,
+      );
     },
     resolvePath: (p) => {
       const ws = useWorkspace.getState().workspacePath;
@@ -283,15 +284,7 @@ export function AiSidebar() {
     },
     replaceDiagram: (language, source) => {
       const ed = getLiveEditor();
-      const active = useWorkspace.getState().getActive();
-      if (active) {
-        void createSnapshot({
-          docKey: docKeyFor(active.path, active.id),
-          content: active.content,
-          source: "ai",
-          label: `AI 修改 ${language} 图形前`,
-        });
-      }
+      const guard = beforeAiEdit(`AI 修改 ${language} 图形前`);
       if (!ed) return false;
       const ctx = useUi.getState().diagramAiContext;
       let replaced = false;
@@ -317,6 +310,12 @@ export function AiSidebar() {
         }
         return true;
       });
+      if (replaced) {
+        showToast(
+          t("toast.aiEdited"),
+          guard ? { label: t("ai.undo"), run: guard.undo } : undefined,
+        );
+      }
       return replaced;
     },
   };
@@ -482,6 +481,7 @@ export function AiSidebar() {
       const target = selNow
         ? { from: selNow.from, to: selNow.to }
         : selTargets[asstId];
+      const guard = beforeAiEdit();
       if (ed && useUi.getState().viewMode === "write") {
         if (target) {
           ed.chain().focus().deleteRange(target).insertContent(block).run();
@@ -499,6 +499,13 @@ export function AiSidebar() {
               useWorkspace.getState().getActive()!.id,
               `${useWorkspace.getState().getActive()!.content}\n\n${block}\n\n`,
             );
+      }
+      if (guard) {
+        setAiUndo((m) => ({ ...m, [asstId]: guard.undo }));
+        showToast(t("toast.aiInsert"), {
+          label: t("ai.undo"),
+          run: guard.undo,
+        });
       }
     }
 
@@ -529,6 +536,7 @@ export function AiSidebar() {
     const ed = getLiveEditor();
     if (!ed) return;
     selIgnored.current = true;
+    const guard = beforeAiEdit("AI 替换前");
     ed
       .chain()
       .focus()
@@ -541,7 +549,11 @@ export function AiSidebar() {
       delete next[asstId];
       return next;
     });
-    showToast(t("toast.aiReplace"));
+    if (guard) setAiUndo((m) => ({ ...m, [asstId]: guard.undo }));
+    showToast(t("toast.aiReplace"), {
+      label: t("ai.undo"),
+      run: () => guard?.undo(),
+    });
     window.setTimeout(() => {
       selIgnored.current = false;
     }, 300);
@@ -552,12 +564,30 @@ export function AiSidebar() {
     if (!msg?.content.trim()) return;
     const ed = getLiveEditor();
     if (!ed) return;
+    const guard = beforeAiEdit("AI 插入前");
     ed
       .chain()
       .focus()
       .insertContentAt(ed.state.doc.content.size, `\n\n${msg.content.trim()}\n\n`)
       .run();
-    showToast(t("toast.aiInsert"));
+    if (guard) setAiUndo((m) => ({ ...m, [asstId]: guard.undo }));
+    showToast(t("toast.aiInsert"), {
+      label: t("ai.undo"),
+      run: () => guard?.undo(),
+    });
+  };
+
+  /** Revert the document to just before this message's AI edit. */
+  const undoAiEdit = (asstId: string) => {
+    const run = aiUndo[asstId];
+    if (!run) return;
+    run();
+    setAiUndo((m) => {
+      const next = { ...m };
+      delete next[asstId];
+      return next;
+    });
+    showToast(t("toast.aiUndone"));
   };
 
   return (
@@ -784,22 +814,34 @@ export function AiSidebar() {
               </div>
               {m.role === "assistant" && !m.streaming && m.content.trim() && (
                 <div className="ai-msg-actions">
-                  {selTargets[m.id] && (
+                  {aiUndo[m.id] ? (
                     <button
                       type="button"
                       className="ghost-btn"
-                      onClick={() => replaceSel(m.id)}
+                      onClick={() => undoAiEdit(m.id)}
                     >
-                      {t("ai.replaceSelection")}
+                      {t("ai.undo")}
                     </button>
+                  ) : (
+                    <>
+                      {selTargets[m.id] && (
+                        <button
+                          type="button"
+                          className="ghost-btn"
+                          onClick={() => replaceSel(m.id)}
+                        >
+                          {t("ai.replaceSelection")}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="ghost-btn"
+                        onClick={() => insertAnswer(m.id)}
+                      >
+                        {t("ai.insertToDoc")}
+                      </button>
+                    </>
                   )}
-                  <button
-                    type="button"
-                    className="ghost-btn"
-                    onClick={() => insertAnswer(m.id)}
-                  >
-                    {t("ai.insertToDoc")}
-                  </button>
                 </div>
               )}
             </div>

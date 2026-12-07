@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { completeOnce } from "../ai/client";
+import { beforeAiEdit } from "../ai/doc-edit";
 import { useI18n, type MessageKey } from "../i18n";
 import { useSettings } from "../stores/settings";
 import { useUi } from "../stores/ui";
@@ -105,13 +106,17 @@ export function SelectionAiToolbar() {
       );
       const live = getLiveEditor();
       if (live && full) {
+        const guard = beforeAiEdit("AI 改写前");
         live
           .chain()
           .focus()
           .deleteRange({ from: capturedFrom, to: capturedTo })
           .insertContent(full)
           .run();
-        showToast(t("toast.aiReplace"));
+        showToast(t("toast.aiReplace"), {
+          label: t("ai.undo"),
+          run: () => guard?.undo(),
+        });
       }
     } catch (e) {
       showToast(String(e));

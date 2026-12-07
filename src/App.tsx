@@ -1181,7 +1181,24 @@ function AppInner() {
       />
       <HelpPanel open={helpOpen} onClose={() => setHelpOpen(false)} />
       <SettingsPage />
-      {ui.toast && <div className="toast">{ui.toast}</div>}
+      {ui.toast && (
+        <div className="toast">
+          {ui.toast}
+          {ui.toastAction && (
+            <button
+              type="button"
+              className="toast-action"
+              onClick={() => {
+                const act = ui.toastAction;
+                ui.dismissToast();
+                act?.run();
+              }}
+            >
+              {ui.toastAction.label}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

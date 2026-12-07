@@ -769,6 +769,19 @@ select:focus {
   z-index: 300;
 }
 
+.toast-action {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--bg);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+  margin-left: 12px;
+  padding: 0;
+}
+
 /* View mode segmented control */
 .view-mode-switch {
   display: inline-flex;
