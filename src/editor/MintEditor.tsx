@@ -102,6 +102,12 @@ export function MintEditor({ content, onChange, editable = true, onScrollRatio }
       setOutline(extractOutline(ed));
     },
     onCreate: ({ editor: ed }) => {
+      // Initial `content` bypasses loadMarkdownInto — resolve image refs here
+      // so figures render the moment the document opens.
+      void resolveImageSrcs(
+        ed.view,
+        useWorkspace.getState().getActive()?.path ?? null,
+      );
       if (editable) {
         const { words, chars } = countWords(ed.getText());
         setCounts(words, chars);

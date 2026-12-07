@@ -166,8 +166,10 @@ export const LocalImageAssets = Extension.create<LocalImageAssetsOptions>({
 });
 
 /**
- * Walk the doc and rewrite image `src` from portable `ref` values so
- * figures render in the webview. Call after loading Markdown.
+ * Walk the doc and rewrite image `src` to webview-displayable URLs so
+ * figures render. Hand-written relative refs (`![](docs/a.png)`) carry no
+ * `ref` attr — adopt the `src` as the portable ref so serialization keeps
+ * writing the relative path. Call after loading Markdown.
  */
 export async function resolveImageSrcs(
   view: EditorView,
@@ -177,8 +179,11 @@ export async function resolveImageSrcs(
   const patches: { pos: number; ref: string }[] = [];
   state.doc.descendants((node, pos) => {
     if (node.type.name !== "image") return true;
-    const ref = node.attrs.ref as string | null;
-    if (ref) patches.push({ pos, ref });
+    const ref =
+      (node.attrs.ref as string | null) ?? (node.attrs.src as string | null);
+    if (ref && !/^(https?:|data:|asset:|file:)/.test(ref)) {
+      patches.push({ pos, ref });
+    }
     return true;
   });
   if (patches.length === 0) return;
@@ -190,7 +195,11 @@ export async function resolveImageSrcs(
     if (!node) continue;
     const resolved = await refToDisplayUrl(patch.ref, docPath);
     if (resolved && resolved !== node.attrs.src) {
-      tx.setNodeMarkup(patch.pos, undefined, { ...node.attrs, src: resolved });
+      tx.setNodeMarkup(patch.pos, undefined, {
+        ...node.attrs,
+        src: resolved,
+        ref: patch.ref,
+      });
       dirty = true;
     }
   }

@@ -22,18 +22,35 @@ export async function toDisplayUrl(absPath: string): Promise<string> {
   }
 }
 
+/** Collapse `.`/`..` segments — the asset protocol rejects traversal paths. */
+function normalizeFsPath(p: string): string {
+  const s = p.replace(/\\/g, "/");
+  const isAbs = s.startsWith("/");
+  const out: string[] = [];
+  for (const seg of s.split("/")) {
+    if (!seg || seg === ".") continue;
+    if (seg === "..") {
+      out.pop();
+      continue;
+    }
+    out.push(seg);
+  }
+  return (isAbs ? "/" : "") + out.join("/");
+}
+
 /** Resolve a Markdown `ref` (relative) against the active document path. */
 export async function refToDisplayUrl(
   ref: string,
   docPath: string | null | undefined,
 ): Promise<string> {
   if (!ref) return ref;
-  if (/^(https?:|data:|asset:)/.test(ref)) return ref;
+  if (/^(https?:|data:|asset:|file:)/.test(ref)) return ref;
+  const norm = ref.replace(/\\/g, "/");
+  if (/^([a-zA-Z]:)?\//.test(norm)) return toDisplayUrl(normalizeFsPath(norm));
   if (!docPath) return ref;
   const normalized = docPath.replace(/\\/g, "/");
   const dir = normalized.slice(0, normalized.lastIndexOf("/") + 1);
-  const abs = `${dir}${ref}`;
-  return toDisplayUrl(abs);
+  return toDisplayUrl(normalizeFsPath(`${dir}${ref}`));
 }
 
 /**

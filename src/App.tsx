@@ -305,6 +305,8 @@ function AppInner() {
     const current = files.find((f) => f.id === id);
     if (current && current.content !== md) {
       useWorkspace.getState().setContent(id, md);
+    } else {
+      return;
     }
     if (useSettings.getState().settings.autoSave) {
       const timers = saveTimers.current;
