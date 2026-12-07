@@ -102,7 +102,9 @@ export function createExtensions() {
       breaks: false,
       tightLists: true,
       transformPastedText: true,
-      transformCopiedText: true,
+      // Keep false: serializing markdown on copy leaks #/**/- markers into
+      // chat and documents. Plain copy is clean text + rich HTML instead.
+      transformCopiedText: false,
     }),
   ];
 }
