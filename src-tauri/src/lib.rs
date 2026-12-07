@@ -474,88 +474,94 @@ const CLIPPER_INIT: &str = r#"
   style.textContent = css;
   document.documentElement.appendChild(style);
 
-  const bar = document.createElement('div');
-  bar.className = 'mint-clip-bar';
-  const mk = (label, cls, fn) => {
-    const b = document.createElement('button');
-    b.textContent = label;
-    if (cls) b.className = cls;
-    b.addEventListener('click', fn);
-    bar.appendChild(b);
-    return b;
-  };
-  let mode = true;
-  const modeBtn = mk('选择', 'on', () => {
-    mode = !mode;
-    modeBtn.classList.toggle('on', mode);
-    modeBtn.textContent = mode ? '选择' : '浏览';
-  });
-  mk('全选', '', () => {
-    document.querySelectorAll('[data-mint-id]').forEach((el) => el.classList.add('mint-clip-sel'));
-  });
-  mk('清空', '', () => {
-    document.querySelectorAll('.mint-clip-sel').forEach((el) => el.classList.remove('mint-clip-sel'));
-  });
-  mk('全屏', '', () => {
-    try {
-      if (document.fullscreenElement) document.exitFullscreen();
-      else document.documentElement.requestFullscreen?.();
-    } catch (e) {}
-  });
-  const hint = document.createElement('span');
-  hint.className = 'mint-clip-hint';
-  hint.textContent = '点击/框选内容';
-  bar.appendChild(hint);
-  document.body.appendChild(bar);
+  // The script is injected at document-start when <body> may not exist yet —
+  // building the toolbar there used to throw and kill all selection hooks.
+  function install() {
+    if (!document.body || document.querySelector('.mint-clip-bar')) return;
 
-  const SEL = 'h1,h2,h3,h4,h5,h6,p,li,pre,blockquote,figure,table,img,ul,ol';
-  const blocks = Array.from(document.querySelectorAll(SEL));
-  blocks.forEach((el, i) => {
-    el.setAttribute('data-mint-id', 'b' + i);
-    el.addEventListener('mouseenter', () => mode && el.classList.add('mint-clip-hover'));
-    el.addEventListener('mouseleave', () => el.classList.remove('mint-clip-hover'));
-    el.addEventListener('click', (ev) => {
-      if (!mode) return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      el.classList.toggle('mint-clip-sel');
+    const bar = document.createElement('div');
+    bar.className = 'mint-clip-bar';
+    const mk = (label, cls, fn) => {
+      const b = document.createElement('button');
+      b.textContent = label;
+      if (cls) b.className = cls;
+      b.addEventListener('click', fn);
+      bar.appendChild(b);
+      return b;
+    };
+    let mode = true;
+    const modeBtn = mk('选择', 'on', () => {
+      mode = !mode;
+      modeBtn.classList.toggle('on', mode);
+      modeBtn.textContent = mode ? '选择' : '浏览';
     });
-  });
+    mk('全选', '', () => {
+      document.querySelectorAll('[data-mint-id]').forEach((el) => el.classList.add('mint-clip-sel'));
+    });
+    mk('清空', '', () => {
+      document.querySelectorAll('.mint-clip-sel').forEach((el) => el.classList.remove('mint-clip-sel'));
+    });
+    const hint = document.createElement('span');
+    hint.className = 'mint-clip-hint';
+    hint.textContent = '点击/框选内容';
+    bar.appendChild(hint);
+    document.body.appendChild(bar);
 
-  let start = null;
-  let rectEl = null;
-  document.addEventListener('mousedown', (e) => {
-    if (!mode || e.button !== 0) return;
-    if (e.target.closest('.mint-clip-bar')) return;
-    start = { x: e.clientX, y: e.clientY };
-    rectEl = document.createElement('div');
-    rectEl.className = 'mint-clip-rect';
-    document.body.appendChild(rectEl);
-  });
-  document.addEventListener('mousemove', (e) => {
-    if (!start || !rectEl) return;
-    rectEl.style.left = Math.min(start.x, e.clientX) + 'px';
-    rectEl.style.top = Math.min(start.y, e.clientY) + 'px';
-    rectEl.style.width = Math.abs(e.clientX - start.x) + 'px';
-    rectEl.style.height = Math.abs(e.clientY - start.y) + 'px';
-  });
-  document.addEventListener('mouseup', (e) => {
-    if (!start || !rectEl) return;
-    const x1 = Math.min(start.x, e.clientX);
-    const y1 = Math.min(start.y, e.clientY);
-    const x2 = Math.max(start.x, e.clientX);
-    const y2 = Math.max(start.y, e.clientY);
-    rectEl.remove();
-    rectEl = null;
-    start = null;
-    if (x2 - x1 < 6 && y2 - y1 < 6) return;
-    blocks.forEach((el) => {
-      const r = el.getBoundingClientRect();
-      const cx = r.left + r.width / 2;
-      const cy = r.top + r.height / 2;
-      if (cx >= x1 && cx <= x2 && cy >= y1 && cy <= y2) el.classList.add('mint-clip-sel');
+    const SEL = 'h1,h2,h3,h4,h5,h6,p,li,pre,blockquote,figure,table,img,ul,ol';
+    const blocks = Array.from(document.querySelectorAll(SEL));
+    blocks.forEach((el, i) => {
+      el.setAttribute('data-mint-id', 'b' + i);
+      el.addEventListener('mouseenter', () => mode && el.classList.add('mint-clip-hover'));
+      el.addEventListener('mouseleave', () => el.classList.remove('mint-clip-hover'));
+      el.addEventListener('click', (ev) => {
+        if (!mode) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        el.classList.toggle('mint-clip-sel');
+      });
     });
-  });
+
+    let start = null;
+    let rectEl = null;
+    document.addEventListener('mousedown', (e) => {
+      if (!mode || e.button !== 0) return;
+      if (e.target.closest('.mint-clip-bar')) return;
+      start = { x: e.clientX, y: e.clientY };
+      rectEl = document.createElement('div');
+      rectEl.className = 'mint-clip-rect';
+      document.body.appendChild(rectEl);
+    });
+    document.addEventListener('mousemove', (e) => {
+      if (!start || !rectEl) return;
+      rectEl.style.left = Math.min(start.x, e.clientX) + 'px';
+      rectEl.style.top = Math.min(start.y, e.clientY) + 'px';
+      rectEl.style.width = Math.abs(e.clientX - start.x) + 'px';
+      rectEl.style.height = Math.abs(e.clientY - start.y) + 'px';
+    });
+    document.addEventListener('mouseup', (e) => {
+      if (!start || !rectEl) return;
+      const x1 = Math.min(start.x, e.clientX);
+      const y1 = Math.min(start.y, e.clientY);
+      const x2 = Math.max(start.x, e.clientX);
+      const y2 = Math.max(start.y, e.clientY);
+      rectEl.remove();
+      rectEl = null;
+      start = null;
+      if (x2 - x1 < 6 && y2 - y1 < 6) return;
+      blocks.forEach((el) => {
+        const r = el.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        if (cx >= x1 && cx <= x2 && cy >= y1 && cy <= y2) el.classList.add('mint-clip-sel');
+      });
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', install);
+  } else {
+    install();
+  }
 
   // async collector: pulls images with the page's own cookies, then
   // publishes the payload on window.__mintClipResult for clip_capture.

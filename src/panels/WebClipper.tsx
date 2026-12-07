@@ -82,7 +82,10 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
   const openWindow = async () => {
     const u = url.trim();
     if (!u) return;
-    const normalized = /^https?:\/\//i.test(u) ? u : `https://${u}`;
+    // normalize the scheme so "Https://…" becomes "https://…"
+    const normalized = /^https?:\/\//i.test(u)
+      ? u.replace(/^https?:\/\//i, (m) => m.toLowerCase())
+      : `https://${u}`;
     setError(null);
     if (!isTauri()) {
       setError("网页剪藏需要桌面端（Tauri）环境");
@@ -99,7 +102,7 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
         h: r?.height ?? 520,
       });
       setUrl(normalized);
-      setBusy(true); // "加载中" until first sync settles
+      setBusy(true);
       window.setTimeout(() => setBusy(false), 600);
     } catch (e) {
       setError(String(e));
