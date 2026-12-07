@@ -6,6 +6,7 @@ export const zhCN = {
   /* ---------- app chrome ---------- */
   "app.name": "MintMD",
   "menu.new": "新建",
+  "menu.file": "文件",
   "menu.open": "打开",
   "menu.save": "保存",
   "menu.saveAs": "另存为…",

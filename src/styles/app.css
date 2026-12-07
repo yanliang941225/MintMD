@@ -114,6 +114,31 @@
   flex-direction: column;
 }
 
+/* merged File menu */
+.file-menu {
+  min-width: 200px;
+  left: 0;
+}
+
+.file-menu button {
+  white-space: nowrap;
+  font-size: 12.5px;
+  padding: 8px 12px;
+}
+
+.menu-sep {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 6px;
+  flex-shrink: 0;
+}
+
+.menu-caret {
+  font-size: 9px;
+  opacity: 0.65;
+  margin-left: 2px;
+}
+
 .menu-dropdown-content button {
   appearance: none;
   border: none;
@@ -3709,7 +3734,7 @@ select:focus {
   display: flex;
   align-items: center;
   gap: 1px;
-  min-width: 0;
+  flex-shrink: 0;
 }
 
 .ai-composer-bar .icon-btn {
@@ -3750,7 +3775,8 @@ select:focus {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  max-width: 190px;
+  max-width: 100%;
+  min-width: 0;
   transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
 }
 
@@ -3904,6 +3930,7 @@ select:focus {
   font-size: 12.5px;
   font-weight: 650;
   cursor: pointer;
+  white-space: nowrap;
   transition: filter 120ms ease, opacity 120ms ease;
 }
 

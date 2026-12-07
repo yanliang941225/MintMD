@@ -70,6 +70,8 @@ function AppInner() {
   const [leftTab, setLeftTab] = useState<"files" | "outline" | "history">("files");
   const [exporting, setExporting] = useState(false);
   const [statusStyleOpen, setStatusStyleOpen] = useState(false);
+  const [fileMenuOpen, setFileMenuOpen] = useState(false);
+  const fileMenuRef = useRef<HTMLDivElement>(null);
   const statusStyleRef = useRef<HTMLDivElement>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -233,17 +235,20 @@ function AppInner() {
     el.textContent = settings.customCss || "";
   }, [settings.customCss]);
 
-  // Click outside the status style menu closes it
+  // Click outside the status style / file menu closes it
   useEffect(() => {
-    if (!statusStyleOpen) return;
+    if (!statusStyleOpen && !fileMenuOpen) return;
     const onDoc = (e: MouseEvent) => {
       if (statusStyleRef.current && !statusStyleRef.current.contains(e.target as Node)) {
         setStatusStyleOpen(false);
       }
+      if (fileMenuRef.current && !fileMenuRef.current.contains(e.target as Node)) {
+        setFileMenuOpen(false);
+      }
     };
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
-  }, [statusStyleOpen]);
+  }, [statusStyleOpen, fileMenuOpen]);
 
   // Open a blank document on first launch (guard StrictMode double-run)
   const bootstrapped = useRef(false);
@@ -523,37 +528,51 @@ function AppInner() {
         </div>
 
         <nav className="menu-bar">
-          <button type="button" className="menu-btn" onClick={() => { ws.openNew(); setViewMode("write"); }}>
-            {k("menu.new")}
-          </button>
-          <button type="button" className="menu-btn" onClick={() => void handleOpen()}>
-            {k("menu.open")}
-          </button>
-          <button type="button" className="menu-btn" onClick={() => void handleSave()}>
-            {k("menu.save")}
-          </button>
-          <button type="button" className="menu-btn" onClick={() => setClipOpen(true)}>
-            {k("menu.webClip")}
-          </button>
-          <button type="button" className="menu-btn" onClick={() => setImportOpen(true)}>
-            {k("menu.import")}
-          </button>
-          <div className="menu-dropdown">
-            <button type="button" className="menu-btn">
-              {k("menu.export")} ▾
+          <div
+            className={`menu-dropdown${fileMenuOpen ? " is-open" : ""}`}
+            ref={fileMenuRef}
+          >
+            <button
+              type="button"
+              className="menu-btn"
+              aria-haspopup="menu"
+              aria-expanded={fileMenuOpen}
+              onClick={() => setFileMenuOpen((v) => !v)}
+            >
+              {k("menu.file")} <span className="menu-caret">▾</span>
             </button>
-            <div className="menu-dropdown-content">
-              <button type="button" onClick={() => void handleExport("md")}>
-                Markdown
+            <div className="menu-dropdown-content file-menu" role="menu">
+              <button type="button" onClick={() => { setFileMenuOpen(false); ws.openNew(); setViewMode("write"); }}>
+                {k("menu.new")}
               </button>
-              <button type="button" onClick={() => void handleExport("html")}>
-                HTML
+              <button type="button" onClick={() => { setFileMenuOpen(false); void handleOpen(); }}>
+                {k("menu.open")}
               </button>
-              <button type="button" onClick={() => void handleExport("pdf")}>
-                PDF
+              <button type="button" onClick={() => { setFileMenuOpen(false); void handleSave(); }}>
+                {k("menu.save")}
               </button>
-              <button type="button" onClick={() => void handleExport("docx")}>
-                Word (.doc)
+              <button type="button" onClick={() => { setFileMenuOpen(false); void handleSaveAs(); }}>
+                {k("menu.saveAs")}
+              </button>
+              <div className="menu-sep" />
+              <button type="button" onClick={() => { setFileMenuOpen(false); setClipOpen(true); }}>
+                {k("menu.webClip")}
+              </button>
+              <button type="button" onClick={() => { setFileMenuOpen(false); setImportOpen(true); }}>
+                {k("menu.import")}
+              </button>
+              <div className="menu-sep" />
+              <button type="button" onClick={() => { setFileMenuOpen(false); void handleExport("md"); }}>
+                {k("menu.export")} · Markdown
+              </button>
+              <button type="button" onClick={() => { setFileMenuOpen(false); void handleExport("html"); }}>
+                {k("menu.export")} · HTML
+              </button>
+              <button type="button" onClick={() => { setFileMenuOpen(false); void handleExport("pdf"); }}>
+                {k("menu.export")} · PDF
+              </button>
+              <button type="button" onClick={() => { setFileMenuOpen(false); void handleExport("docx"); }}>
+                {k("menu.export")} · {k("menu.exportDocx")}
               </button>
             </div>
           </div>

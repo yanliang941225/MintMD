@@ -5,6 +5,7 @@ export const enUS: Record<MessageKey, string> = {
   /* ---------- app chrome ---------- */
   "app.name": "MintMD",
   "menu.new": "New",
+  "menu.file": "File",
   "menu.open": "Open",
   "menu.save": "Save",
   "menu.saveAs": "Save As…",
