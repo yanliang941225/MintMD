@@ -838,13 +838,19 @@ pub fn run() {
 
     app.run(|handle, event| {
         // macOS: Finder "Open With" / default-app double-click arrives here.
-        // Tauri 2 exposes the paths as `urls` (file:// URLs).
+        // RunEvent::Opened only exists on Apple/Android targets — keep the
+        // match behind cfg so Linux/Windows builds still compile.
+        #[cfg(any(target_os = "macos", target_os = "ios", target_os = "android"))]
         if let tauri::RunEvent::Opened { urls } = event {
             for url in urls {
                 if let Ok(path) = url.to_file_path() {
                     emit_open_file(handle, path);
                 }
             }
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "android")))]
+        {
+            let _ = (handle, event);
         }
     });
 }
