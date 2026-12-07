@@ -23,8 +23,11 @@ Bob --> Alice: 响应
     container.innerHTML = "";
     const img = document.createElement("img");
     img.alt = "PlantUML diagram";
-    img.style.maxWidth = "100%";
-    img.style.height = "auto";
+    // scale the whole image with the box — object-fit keeps the aspect
+    img.style.width = "100%";
+    img.style.height = "100%";
+    img.style.maxWidth = "none";
+    img.style.objectFit = "contain";
     container.appendChild(img);
 
     await new Promise<void>((resolve, reject) => {

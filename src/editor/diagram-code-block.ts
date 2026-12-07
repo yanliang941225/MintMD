@@ -129,9 +129,8 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
 
       const figure = document.createElement("div");
       figure.className = "diagram-figure";
-      // ECharts canvases need a real box; SVG diagrams size themselves.
-      const isChart = /^(echarts|wavedrom)/i.test(lang);
-      if (isChart) figure.classList.add("is-chart");
+      // Every diagram gets a real box to scale into (not just charts).
+      figure.classList.add("is-chart");
 
       // Drag grip to resize charts (persisted on the node's height attr)
       const grip = document.createElement("div");
@@ -244,7 +243,7 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
         dataPanel.style.display = "none";
         figure.style.display = "";
         // The resize grip only makes sense under a rendered figure
-        grip.style.display = isChart ? "" : "none";
+        grip.style.display = "";
       };
 
       const showFigureActions = () => {

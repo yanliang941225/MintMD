@@ -24,8 +24,12 @@ export const graphvizRenderer: DiagramRenderer = {
     container.innerHTML = svg;
     const svgEl = container.querySelector("svg");
     if (svgEl) {
-      svgEl.style.maxWidth = "100%";
-      svgEl.style.height = "auto";
+      svgEl.style.maxWidth = "none";
+      svgEl.style.width = "100%";
+      svgEl.style.height = "100%";
+      if (!svgEl.hasAttribute("preserveAspectRatio")) {
+        svgEl.setAttribute("preserveAspectRatio", "xMidYMid meet");
+      }
     }
     return () => {
       container.innerHTML = "";
