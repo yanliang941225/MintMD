@@ -1055,6 +1055,12 @@ export function AiSidebar() {
                 const next = (acIndexRef.current + delta + list.length) % list.length;
                 acIndexRef.current = next;
                 setAcIndex(next);
+                // keep the highlighted row in view when the list is long
+                window.requestAnimationFrame(() => {
+                  document
+                    .querySelector(".ai-ac-item.is-active")
+                    ?.scrollIntoView({ block: "nearest" });
+                });
               };
               if (e.key === "ArrowDown") {
                 e.preventDefault();
