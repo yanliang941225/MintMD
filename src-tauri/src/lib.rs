@@ -557,102 +557,134 @@ const CLIPPER_INIT: &str = r#"
     });
   });
 
-  // result collector — called from the main window via eval
-  window.__mintClipCollect = function () {
-    const parts = [];
-    document.querySelectorAll('.mint-clip-sel').forEach((el) => parts.push(el.outerHTML));
-    return {
-      html: parts.join('\\n'),
-      title: document.title,
-      url: location.href,
-      count: parts.length,
-    };
+  // async collector: pulls images with the page's own cookies, then
+  // publishes the payload on window.__mintClipResult for clip_capture.
+  window.__mintClipRun = function () {
+    (async () => {
+      const parts = [];
+      document.querySelectorAll('.mint-clip-sel').forEach((el) => parts.push(el.outerHTML));
+      const images = [];
+      for (const el of document.querySelectorAll('.mint-clip-sel img')) {
+        const src = el.currentSrc || el.src;
+        if (!src || src.startsWith('data:')) continue;
+        try {
+          const r = await fetch(src, { credentials: 'include' });
+          const b = await r.blob();
+          const dataUrl = await new Promise((res) => {
+            const fr = new FileReader();
+            fr.onload = () => res(fr.result);
+            fr.readAsDataURL(b);
+          });
+          images.push({ url: src, dataUrl });
+        } catch (e) {}
+      }
+      window.__mintClipResult = {
+        html: parts.join('\\n'),
+        images,
+        title: document.title,
+        url: location.href,
+      };
+    })();
   };
 })();
 "#;
 
-/// Open the web clipper as a real browser window (login / redirects work).
+/// Embed the clip page as a child webview covering the modal's preview
+/// area — no extra window, and the selection script runs inside it.
 #[tauri::command]
-fn open_clipper_window(app: tauri::AppHandle, url: String) -> Result<(), String> {
-    use tauri::{WebviewUrl, WebviewWindowBuilder};
+fn clip_embed(
+    app: tauri::AppHandle,
+    url: String,
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+) -> Result<(), String> {
+    use tauri::{LogicalPosition, LogicalSize, WebviewBuilder, WebviewUrl};
 
-    // replace any previous clipper
-    if let Some(old) = app.get_webview_window("clipper") {
+    if let Some(old) = app.get_webview("clipper") {
         let _ = old.close();
     }
-
+    let window = app
+        .get_webview_window("main")
+        .ok_or("主窗口未打开")?;
     let target = url.parse::<tauri::Url>().map_err(|e| format!("非法网址: {e}"))?;
-    let win = WebviewWindowBuilder::new(&app, "clipper", WebviewUrl::External(target))
-        .title("网页剪藏 — 选择内容后点「剪藏所选」")
-        .inner_size(1180.0, 820.0)
-        .resizable(true)
-        .visible(true)
-        // keep the clipper in front of the main window — otherwise it
-        // opens centered *behind* it and the page is never visible
-        .always_on_top(true)
-        .focused(true)
-        .initialization_script(CLIPPER_INIT)
-        .build()
-        .map_err(|e| format!("打开剪藏窗口失败: {e}"))?;
-
-    // once the page is up, drop always-on-top so the windows stack normally
-    let w = win.clone();
-    let _ = win.eval(
-        "window.addEventListener('load', () => window.__mintClipReady = true);",
-    );
-    std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(2500));
-        let _ = w.set_always_on_top(false);
-        let _ = w.set_focus();
-    });
+    window
+        .as_ref()
+        .window()
+        .add_child(
+            WebviewBuilder::new("clipper", WebviewUrl::External(target))
+                .initialization_script(CLIPPER_INIT),
+            LogicalPosition::new(x, y),
+            LogicalSize::new(w, h),
+        )
+        .map_err(|e| format!("打开剪藏视图失败: {e}"))?;
     Ok(())
 }
 
+/// Keep the embedded clip webview aligned with the preview area.
+#[tauri::command]
+fn clip_embed_bounds(app: tauri::AppHandle, x: f64, y: f64, w: f64, h: f64) -> Result<(), String> {
+    use tauri::{LogicalPosition, LogicalSize};
+    let webview = app.get_webview("clipper").ok_or("剪藏视图未打开")?;
+    webview
+        .set_position(LogicalPosition::new(x, y))
+        .map_err(|e| format!("定位失败: {e}"))?;
+    webview
+        .set_size(LogicalSize::new(w, h))
+        .map_err(|e| format!("尺寸失败: {e}"))?;
+    Ok(())
+}
+
+#[tauri::command]
+fn clip_embed_close(app: tauri::AppHandle) -> Result<(), String> {
+    if let Some(webview) = app.get_webview("clipper") {
+        let _ = webview.close();
+    }
+    Ok(())
+}
 
 /// Capture the current selection (HTML + cookie-authenticated images)
-/// from the clipper window.
+/// from the embedded clip webview.
 #[tauri::command]
 async fn clip_capture(app: tauri::AppHandle) -> Result<String, String> {
-    let window = app
-        .get_webview_window("clipper")
-        .ok_or("剪藏窗口未打开")?;
+    let webview = app.get_webview("clipper").ok_or("剪藏视图未打开")?;
 
     // kick off the async in-page collector (downloads images with cookies)
-    window
+    webview
         .eval("window.__mintClipRun && window.__mintClipRun()")
         .map_err(|e| format!("触发抓取失败: {e}"))?;
 
     // poll for the result (eval_with_callback cannot return async values)
     for _ in 0..300 {
-        let (tx, rx) = std::sync::mpsc::channel::<String>();
-        window
+        let (tx, rx) = tokio::sync::oneshot::channel::<String>();
+        let tx_slot = std::sync::Mutex::new(Some(tx));
+        webview
             .eval_with_callback(
                 "JSON.stringify(window.__mintClipResult || null)",
                 move |result| {
-                    let _ = tx.send(result);
+                    if let Ok(mut guard) = tx_slot.lock() {
+                        if let Some(tx) = guard.take() {
+                            let _ = tx.send(result);
+                        }
+                    }
                 },
             )
             .map_err(|e| format!("读取页面失败: {e}"))?;
 
-        // wait briefly for the callback
-        for _ in 0..25 {
-            if let Ok(v) = rx.try_recv() {
-                if v != "null" && !v.is_empty() {
-                    return Ok(v);
-                }
-                break;
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        match tokio::time::timeout(std::time::Duration::from_millis(400), rx).await {
+            Ok(Ok(v)) if v != "null" && !v.is_empty() => return Ok(v),
+            _ => {}
         }
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     }
     Err("抓取超时：请确认已在页面中选中内容".into())
 }
 
-/// Force the clipper window fullscreen / unfullscreen.
+/// Maximize / restore the main window so the embedded clip view grows.
 #[tauri::command]
 fn clip_fullscreen(app: tauri::AppHandle, enable: bool) -> Result<(), String> {
-    let window = app.get_webview_window("clipper").ok_or("剪藏窗口未打开")?;
+    let window = app.get_webview_window("main").ok_or("主窗口未打开")?;
     window
         .set_fullscreen(enable)
         .map_err(|e| format!("全屏失败: {e}"))
@@ -835,7 +867,9 @@ pub fn run() {
             set_default_markdown_app,
             capture_screenshot,
             read_binary_file,
-            open_clipper_window,
+            clip_embed,
+            clip_embed_bounds,
+            clip_embed_close,
             clip_capture,
             clip_fullscreen,
             mcp_connect,

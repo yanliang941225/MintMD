@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "../ui/Icon";
 import { useI18n } from "../i18n";
 import { useUi } from "../stores/ui";
@@ -13,20 +13,14 @@ interface ClipPayload {
   url: string;
 }
 
-async function openClipperWindow(url: string): Promise<void> {
+async function invokeClip<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   const { invoke } = await import("@tauri-apps/api/core");
-  await invoke("open_clipper_window", { url });
+  return invoke<T>(cmd, args);
 }
 
 async function captureSelection(): Promise<ClipPayload> {
-  const { invoke } = await import("@tauri-apps/api/core");
-  const raw = await invoke<string>("clip_capture");
+  const raw = await invokeClip<string>("clip_capture");
   return JSON.parse(raw) as ClipPayload;
-}
-
-async function setClipFullscreen(enable: boolean): Promise<void> {
-  const { invoke } = await import("@tauri-apps/api/core");
-  await invoke("clip_fullscreen", { enable });
 }
 
 export interface WebClipperProps {
@@ -49,6 +43,41 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ClipPayload | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
+  const stageRef = useRef<HTMLDivElement>(null);
+
+  /** Report the preview area rect so the embedded webview fills it. */
+  const syncBounds = useCallback(() => {
+    const el = stageRef.current;
+    if (!el || !isTauri()) return;
+    const r = el.getBoundingClientRect();
+    if (r.width < 40 || r.height < 40) return;
+    void invokeClip("clip_embed_bounds", {
+      x: r.x,
+      y: r.y,
+      w: r.width,
+      h: r.height,
+    }).catch(() => undefined);
+  }, []);
+
+  // keep the embedded webview glued to the preview area
+  useEffect(() => {
+    if (!open) return;
+    syncBounds();
+    const el = stageRef.current;
+    const ro = new ResizeObserver(() => syncBounds());
+    if (el) ro.observe(el);
+    window.addEventListener("resize", syncBounds);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", syncBounds);
+    };
+  }, [open, syncBounds]);
+
+  useEffect(() => {
+    if (!open && isTauri()) {
+      void invokeClip("clip_embed_close").catch(() => undefined);
+    }
+  }, [open]);
 
   const openWindow = async () => {
     const u = url.trim();
@@ -60,8 +89,18 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
       return;
     }
     try {
-      await openClipperWindow(normalized);
+      const el = stageRef.current;
+      const r = el?.getBoundingClientRect();
+      await invokeClip("clip_embed", {
+        url: normalized,
+        x: r?.x ?? 80,
+        y: r?.y ?? 120,
+        w: r?.width ?? 900,
+        h: r?.height ?? 520,
+      });
       setUrl(normalized);
+      setBusy(true); // "加载中" until first sync settles
+      window.setTimeout(() => setBusy(false), 600);
     } catch (e) {
       setError(String(e));
     }
@@ -73,7 +112,7 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
     try {
       const payload = await captureSelection();
       if (!payload || !payload.html) {
-        setError("没有选中任何内容——请在网页窗口中点击/框选");
+        setError("没有选中任何内容——请在预览区中点击/框选");
         return;
       }
       // Save downloaded images to local assets and rewrite to relative refs
@@ -166,8 +205,11 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
             type="button"
             className={`ghost-btn${fullscreen ? " is-on" : ""}`}
             onClick={() => {
-              void setClipFullscreen(!fullscreen);
+              void invokeClip("clip_fullscreen", { enable: !fullscreen }).catch(
+                () => undefined,
+              );
               setFullscreen(!fullscreen);
+              window.setTimeout(syncBounds, 250);
             }}
           >
             <Icon name="target" size={13} />
@@ -182,7 +224,7 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
         )}
 
         <div className="clip-body">
-          <div className="clip-stage" style={{ flex: 1 }}>
+          <div className="clip-stage" ref={stageRef} style={{ flex: 1, position: "relative" }}>
             <div className="clip-hint">{t("clip.hint2")}</div>
             {result ? (
               <pre className="clip-md-preview">{buildNote().slice(0, 4000)}</pre>
