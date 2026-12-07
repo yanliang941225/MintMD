@@ -117,6 +117,15 @@ function AppInner() {
     ui.setViewMode(mode);
   };
 
+  // Opening a document for reading: land on the outline so the headings
+  // are ready to navigate.
+  const openInReadMode = () => {
+    setViewMode("read");
+    setLeftTab("outline");
+    const s = useUi.getState();
+    if (s.leftPanel === "hidden") s.setLeftPanel("files");
+  };
+
   // Left sidebar drag-to-resize (same affordance as the AI sidebar)
   const leftResize = usePanelResize({
     side: "left",
@@ -150,7 +159,7 @@ function AppInner() {
       void useWorkspace
         .getState()
         .openPath(path)
-        .then(() => setViewMode("read"))
+        .then(() => openInReadMode())
         .catch(() => undefined);
     };
     void (async () => {
@@ -182,7 +191,7 @@ function AppInner() {
         for (const p of md) {
           await useWorkspace.getState().openPath(p).catch(() => undefined);
         }
-        setViewMode("read");
+        openInReadMode();
       })();
     };
 
@@ -201,7 +210,7 @@ function AppInner() {
           useWorkspace.getState().setContent(id, text);
           useWorkspace.getState().renameFile(id, f.name);
         }
-        setViewMode("read");
+        openInReadMode();
       })();
     };
 
@@ -479,7 +488,7 @@ function AppInner() {
     });
     if (typeof path === "string") {
       await ws.openPath(path);
-      setViewMode("read");
+      openInReadMode();
     }
   };
 
