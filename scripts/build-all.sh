@@ -36,14 +36,16 @@ if [ "$DO_MAC" = 1 ]; then
     if [ ! -d node_modules ]; then npm ci --no-audit --no-fund; fi
     npx tsc --noEmit
     npx vitest run
-    npx tauri build
-    find src-tauri/target/release/bundle -type f \
+    # universal: one binary for both Apple Silicon and Intel
+    npx tauri build --target universal-apple-darwin
+    UB=src-tauri/target/universal-apple-darwin/release/bundle
+    find "$UB" -type f \
       \( -name '*.dmg' -o -name '*.app' \) -maxdepth 3 \
       -exec cp -R {} release/ \; 2>/dev/null || true
     # .app is a directory — copy explicitly
-    if [ -d src-tauri/target/release/bundle/macos/MintMD.app ]; then
+    if [ -d "$UB/macos/MintMD.app" ]; then
       rm -rf release/MintMD.app
-      cp -R src-tauri/target/release/bundle/macos/MintMD.app release/
+      cp -R "$UB/macos/MintMD.app" release/
     fi
     ls -lh release/ | sed -n '1,20p'
   else
