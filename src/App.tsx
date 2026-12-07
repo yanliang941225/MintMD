@@ -7,6 +7,7 @@ import {
 import { EditorToolbar } from "./editor/EditorToolbar";
 import { ViewModeSwitch } from "./editor/ViewModeSwitch";
 import { getLiveEditor } from "./editor/bridge";
+import { usePanelResize } from "./ui/use-panel-resize";
 import { FileTree } from "./panels/FileTree";
 import { Outline } from "./panels/Outline";
 import { HistoryPanel } from "./panels/HistoryPanel";
@@ -115,6 +116,16 @@ function AppInner() {
     useSettings.getState().setSetting("viewMode", mode);
     ui.setViewMode(mode);
   };
+
+  // Left sidebar drag-to-resize (same affordance as the AI sidebar)
+  const leftResize = usePanelResize({
+    side: "left",
+    width: settings.sidebarWidth,
+    setWidth: (w) => useSettings.getState().setSetting("sidebarWidth", w),
+    min: 200,
+    max: 520,
+    defaultWidth: 240,
+  });
 
   useEffect(() => {
     void initSettings().then(() => {
@@ -752,7 +763,21 @@ function AppInner() {
           </button>
         )}
         {ui.leftPanel !== "hidden" && (
-          <aside className="left-sidebar" style={{ width: settings.sidebarWidth }}>
+          <aside
+            className="left-sidebar"
+            style={{ width: leftResize.displayWidth }}
+          >
+            <div
+              className={`panel-resize-handle is-left${leftResize.resizing ? " is-active" : ""}`}
+              role="separator"
+              aria-orientation="vertical"
+              aria-label={k("files.title")}
+              title={k("files.title")}
+              onPointerDown={leftResize.onPointerDown}
+              onPointerMove={leftResize.onPointerMove}
+              onPointerUp={leftResize.onPointerUp}
+              onDoubleClick={leftResize.onDoubleClick}
+            />
             <div className="sidebar-tabs">
               <button
                 type="button"

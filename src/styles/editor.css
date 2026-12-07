@@ -310,6 +310,12 @@
   display: none;
 }
 
+/* The table action bar is a context strip — keep its labels, otherwise
+   every "+" and trash icon looks identical. */
+.table-actions .tb-label {
+  display: inline !important;
+}
+
 .editor-toolbar.is-compact .tb-btn {
   min-width: 30px;
   padding: 0 6px;

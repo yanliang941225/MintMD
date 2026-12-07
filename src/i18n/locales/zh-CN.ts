@@ -316,12 +316,12 @@ export const zhCN = {
   "table.delRow": "删除当前行",
   "table.delCol": "删除当前列",
   "table.delTable": "删除表格",
-  "table.rowUp": "行↑",
-  "table.rowDown": "行↓",
-  "table.colLeft": "列←",
-  "table.colRight": "列→",
-  "table.row": "行",
-  "table.col": "列",
+  "table.rowUp": "上插行",
+  "table.rowDown": "下插行",
+  "table.colLeft": "左插列",
+  "table.colRight": "右插列",
+  "table.row": "删行",
+  "table.col": "删列",
   "table.word": "表格",
 
   /* ---------- diagrams ---------- */

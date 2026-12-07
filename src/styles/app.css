@@ -1834,7 +1834,11 @@ select:focus {
   letter-spacing: 0.06em;
   color: var(--accent);
   text-transform: uppercase;
-  padding: 0 6px 0 2px;
+  padding: 0 8px 0 2px;
+  white-space: nowrap;
+  border-right: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  margin-right: 2px;
+  line-height: 1.6;
 }
 
 .table-actions .tb-btn {
@@ -2061,6 +2065,12 @@ select:focus {
   cursor: col-resize;
   z-index: 30;
   touch-action: none;
+}
+
+/* left-docked panel: the grip sits on its right edge */
+.panel-resize-handle.is-left {
+  left: auto;
+  right: -3px;
 }
 
 .panel-resize-handle::after {
