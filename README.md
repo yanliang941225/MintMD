@@ -1,119 +1,120 @@
 # MintMD
 
-免费、美观、AI 驱动的 Markdown 编辑与阅读软件。跨 Windows / macOS / Linux。
+**免费、美观、AI 驱动的 Markdown 桌面工作台**
+写作 · 润色 · 画图 · 剪藏 · 导出，一站完成。
 
-## 特性
+Windows · macOS · Linux
 
-- **Typora 式实时所见即所得**：`#` 变标题、`**` 变粗体，输入即排版
-- **源码模式**：`⌘/Ctrl+Shift+P` 切换纯 Markdown 源码
-- **完整 Markdown**：标题、列表、任务、表格、代码高亮、脚注、高亮、图片、链接
-- **公式与图表**：KaTeX 行内/块级公式，Mermaid 图表
-- **文件工作区**：文件树、多标签、自动保存、最近文件
-- **大纲与查找替换**
-- **专注 / 打字机模式**，字数统计
-- **AI 助手**：侧边栏对话 + 选区浮动工具（改写/润色/翻译/纠错），OpenAI 兼容接口可自定义
-- **导出**：Markdown / HTML / PDF / Word
-- **浅色 / 深色主题** + 自定义 CSS
-- **三端打包**：macOS (dmg/app)、Windows (msi/nsis)、Linux (deb/AppImage)
+![编辑器](docs/images/01-editor.png)
 
-## 技术栈
+---
 
-- [Tauri 2](https://tauri.app)（Rust 桌面壳）
-- React 18 + TypeScript + Vite
-- [TipTap 2](https://tiptap.dev)（ProseMirror）编辑内核
-- KaTeX · Mermaid · highlight.js · Zustand
+## 为什么选 MintMD
 
-## 开发
+| | 传统编辑器 | 在线 AI 写作 | **MintMD** |
+| --- | --- | --- | --- |
+| 价格 | 免费 | 订阅制 | **免费** |
+| 所见即所得 | 部分 | ✅ | ✅ |
+| 内置 AI 助手 | ❌ | ✅ | ✅ |
+| 专业图表/白板 | 插件拼凑 | ❌ | ✅ |
+| 数据本地保存 | ✅ | ❌ | ✅ |
+| 离线可用 | ✅ | ❌ | ✅ |
+
+一句话：**不联网也能写，接上 API 就有个随叫随到的写作搭档。**
+
+---
+
+## 亮点一览
+
+### ✍️ 像 Typora 一样写
+
+输入即排版：`#` 变标题、`**加粗**`、表格、任务列表、高亮……全都是你熟悉的 Markdown。
+阅读 / 写作 / 源码 / 分栏 四种视图一键切换，**阅读模式**干净沉浸，**护眼模式**暖色纸感。
+
+### 🤖 AI 是内置的，不是外挂
+
+右侧常驻 Agent：**选中文字**就能改写/润色/扩写/翻译/纠错，或直接下指令——
+`/总结`、`/画图`、`/润色`、`/论文摘要`…… 一键即达。
+它能真正动文档、跑命令、画图表，不只是聊天。
+
+![AI 助手](docs/images/02-ai.png)
+
+### 📊 图表，写手也能画
+
+Mermaid、ECharts、思维导图、UML 元件库、GraphViz——不需要写复杂配置：
+
+- **思维导图**：大纲自动成图，可折叠
+- **数据图表**：表单填「标题/类目/数值」即出柱状图/折线图/饼图；要精细控制也能直接写 ECharts JSON
+- **时序图/流程图**：`/画图` 一句话，AI 直接落到文档光标处
+
+![思维导图](docs/images/03-mindmap.png)
+
+![数据图表](docs/images/04-chart.png)
+
+### 🎨 画板：UML 一键成图
+
+类图 / 时序图 / ER 图 / 流程图元件库，拖拽就位；选中图形拖锚点即连线，自动吸附。
+字号、颜色可调，随手导出。
+
+![画板](docs/images/06-whiteboard.png)
+
+### 🕘 历史不怕改坏
+
+每次保存/自动保存都留快照。打开对比视图——红绿对照、上下文完整，
+哪段用旧版、哪段留新版，**逐块选择合并**，像 git 一样可控。
+
+![历史对比](docs/images/05-history.png)
+
+### 🌐 网页剪藏
+
+粘贴网址 → 页面内嵌预览 → 点选/框选 → 一键存为本地 Markdown，图片自动下载入库。
+
+### 📤 导出不发愁
+
+Markdown / HTML / PDF / Word，一键带走。
+
+---
+
+## 快速开始
+
+### 下载安装
+
+从 [Releases](../../releases) 下载对应平台安装包：
+
+- macOS：`MintMD_*_universal.dmg`（Intel / Apple Silicon 通用）
+- Windows：`.msi` / `.exe`
+- Linux：`.AppImage` / `.deb`
+
+### 从源码构建
 
 ```bash
-# 依赖
+# 前置：Node 22+ · Rust · 平台 WebView 依赖
 npm install
 
-# 网页模式（快速调 UI）
-npm run dev
-
-# 桌面模式
+# 开发
 npm run tauri:dev
 
-# 测试 / 类型 / 构建
-npm test
-npm run typecheck
-npm run build
-npm run tauri:build
-```
-
-### 环境要求
-
-- Node.js ≥ 20
-- Rust ≥ 1.77（`rustup`）
-- macOS: Xcode Command Line Tools
-- Windows: WebView2 + MSVC Build Tools
-- Linux: `webkit2gtk-4.1` 等 Tauri 系统依赖
-
-## 快捷键
-
-| 动作 | macOS | Win/Linux |
-|---|---|---|
-| 新建 / 打开 / 保存 | ⌘N / ⌘O / ⌘S | Ctrl+N / O / S |
-| 粗体 / 斜体 | ⌘B / ⌘I | Ctrl+B / I |
-| 查找 | ⌘F | Ctrl+F |
-| 源码模式 | ⌘⇧P | Ctrl+Shift+P |
-| AI 助手 | ⌘J | Ctrl+J |
-| 专注模式 | ⌘⇧B | Ctrl+Shift+B |
-
-## 配置
-
-设置面板可配置主题、字号、自动保存、自定义 CSS 与 AI（`base_url` / `api_key` / `model`）。密钥仅保存在本地。
-
-## License
-
-MIT
-
-## 打包发布
-
-### 一键多端（推荐）
-
-```bash
+# 打包（macOS + Linux/Docker，Windows 需 CI 或 Windows 机器）
 ./scripts/build-all.sh
 ```
 
-产物统一落在 `release/`：
+### 启用 AI
 
-| 平台 | 产物 | 方式 |
-|---|---|---|
-| macOS | `MintMD.app`、`MintMD_*.dmg` | 本机直编 |
-| Linux | `MintMD_*.deb`、`MintMD_*.AppImage` | Docker 容器（首次会构建镜像，之后复用） |
-| Windows | `MintMD_*.msi`、`MintMD_*.exe` | 需 GitHub Actions 或 Windows 机器 |
+设置 → AI 模型 → 选一个模板（OpenAI 兼容 / Anthropic）→ 填入 API Key。
+用自定义网关也可以。扩展页还能一键接入 MCP 工具与技能。
 
-常用参数：`--macos` / `--linux` / `--windows` / `--no-linux` 等，见脚本头部注释。
+---
 
-### 本地（当前平台）
+## 技术栈
 
-```bash
-./scripts/build.sh          # 测试 + 构建 + 打包
-# 或直接
-npm run tauri:build
-```
+- [Tauri 2](https://tauri.app) · Rust 桌面壳（体积小、原生性能）
+- React 18 · TypeScript · Vite
+- [TipTap 2](https://tiptap.dev)（ProseMirror）编辑内核
+- KaTeX · Mermaid · ECharts · Markmap · Excalidraw · highlight.js
 
-产物在 `src-tauri/target/release/bundle/`：
+---
 
-| 平台 | 产物 |
-|---|---|
-| macOS | `macos/MintMD.app`、`dmg/MintMD_*.dmg` |
-| Windows | `msi/*.msi`、`nsis/*.exe` |
-| Linux | `deb/*.deb`、`appimage/*.AppImage` |
+## 反馈与贡献
 
-> Windows / Linux 产物需在对应系统（或 CI）上构建——Tauri 不支持从 macOS 可靠交叉编译到这两端。
-
-### 三端 CI（GitHub Actions）
-
-推送 `v*` 标签或在 Actions 页手动触发 `Build`，会在 macOS / Windows / Ubuntu 上并行出包并创建 Draft Release：
-
-```bash
-git tag v0.1.0 && git push origin v0.1.0
-```
-
-### 应用图标
-
-主图标源文件：`assets/mintmd-icon-1024.png`（翡翠渐变 + 白色文档 M 标）。
-派生尺寸在 `src-tauri/icons/`（32/128/256/512、`.icns`、`.ico`），由 `scripts/` 外的一次性绘制脚本生成；替换图标时覆盖 `icon-1024.png` 后重新生成各尺寸并重跑 `tauri:build`。
+欢迎提 [Issue](../../issues) / PR。这个项目为「好好写字」而做——
+如果你也受够了又贵又臃肿的写作工具，来一起打磨它。
