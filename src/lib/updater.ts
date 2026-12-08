@@ -1,7 +1,7 @@
 import type { UpdateInfo } from "../types";
 
 /** Default GitHub repo (owner/repo) whose Releases feed update checks. */
-export const DEFAULT_GITHUB_REPO = "";
+export const DEFAULT_GITHUB_REPO = "yanliang941225/MintMD";
 
 /** Parse "v1.2.3" → [1, 2, 3]. */
 function parseVersion(v: string): number[] {
