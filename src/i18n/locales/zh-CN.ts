@@ -200,6 +200,7 @@ export const zhCN = {
   "ai.suggest.rewrite": "把第二节改写得更正式",
   "ai.suggest.abstract": "给当前文档写论文摘要",
   "ai.suggestHint": "点击即执行该指令",
+  "ai.stop": "终止",
   "ai.placeholderAgent": "让 Agent 帮你写、改、查…（/ 命令 · Enter 发送）",
   "ai.placeholderChat": "和 AI 对话…（/ 命令 · Enter 发送）",
   "ai.send": "发送",

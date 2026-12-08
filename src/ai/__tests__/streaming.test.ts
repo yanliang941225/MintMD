@@ -127,20 +127,25 @@ describe("trimWireHistory", () => {
     ...extra,
   }) as never;
 
-  it("keeps short histories intact", () => {
+  it("keeps short histories intact with no memory note", () => {
     const msgs = [msg("user", "你好"), msg("assistant", "你好！")];
-    expect(trimWireHistory(msgs)).toHaveLength(2);
+    const { messages, memory } = trimWireHistory(msgs);
+    expect(messages).toHaveLength(2);
+    expect(memory).toBe("");
   });
 
   it("caps long histories to the budget with a minimum tail", () => {
     const msgs = Array.from({ length: 60 }, (_, i) =>
       msg(i % 2 ? "assistant" : "user", `消息 ${i}：`.padEnd(800, "字")),
     );
-    const kept = trimWireHistory(msgs, 4000);
-    expect(kept.length).toBeLessThan(60);
-    expect(kept.length).toBeGreaterThanOrEqual(4);
+    const { messages, memory } = trimWireHistory(msgs, 4000);
+    expect(messages.length).toBeLessThan(60);
+    expect(messages.length).toBeGreaterThanOrEqual(4);
     // newest message survives
-    expect(kept[kept.length - 1].content).toContain("消息 59");
+    expect(messages[messages.length - 1].content).toContain("消息 59");
+    // dropped context is remembered in the note
+    expect(memory).toContain("要点记忆");
+    expect(memory).toContain("消息 0");
   });
 
   it("never orphans a tool result from its assistant turn", () => {
@@ -156,7 +161,7 @@ describe("trimWireHistory", () => {
       msg("user", "最后一句"),
       msg("assistant", "收到"),
     ];
-    const kept = trimWireHistory(msgs, 500);
+    const { messages: kept } = trimWireHistory(msgs, 500);
     expect(kept[0].role).not.toBe("tool");
     // the retained tool result always keeps its issuing assistant
     const firstTool = kept.findIndex((m) => m.role === "tool");
@@ -173,7 +178,7 @@ describe("trimWireHistory", () => {
       images: [{ dataUrl: "data:image/png;base64," + "A".repeat(500), mimeType: "image/png", name: `${n}.png` }],
     }) as never;
     const msgs = [img(1), img(2), img(3), img(4), img(5), img(6), img(7), img(8)];
-    const kept = trimWireHistory(msgs);
+    const { messages: kept } = trimWireHistory(msgs);
     expect(kept[kept.length - 1].images?.length).toBe(1);
     expect(kept[0].images).toBeUndefined();
   });

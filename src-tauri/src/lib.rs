@@ -268,6 +268,8 @@ fn open_external(target: String) -> Result<(), String> {
 /// Stream an SSE chat completion to the frontend, one message per complete
 /// line. The plain `http_request` command buffers the whole body, which
 /// killed token-by-token rendering — this streams chunks as they arrive.
+/// Lines are batched (40ms / 8KB) so fast models do not flood the IPC.
+/// `ai_cancel` aborts the loop mid-stream.
 #[tauri::command]
 async fn ai_stream_chat(
     url: String,
@@ -275,6 +277,9 @@ async fn ai_stream_chat(
     body: String,
     on_chunk: tauri::ipc::Channel<String>,
 ) -> Result<(), String> {
+    use std::sync::atomic::Ordering;
+    AI_CANCEL.store(false, Ordering::SeqCst);
+
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(300))
         .build()
@@ -298,12 +303,13 @@ async fn ai_stream_chat(
     let mut pending = String::new();
     let mut last_flush = std::time::Instant::now();
     while let Some(chunk) = resp.chunk().await.map_err(|e| format!("stream: {e}"))? {
+        if AI_CANCEL.load(Ordering::SeqCst) {
+            break;
+        }
         buf.push_str(&String::from_utf8_lossy(&chunk));
         while let Some(pos) = buf.find('\n') {
             let line: String = buf.drain(..=pos).collect();
             pending.push_str(&line);
-            // Batch complete lines — one IPC roundtrip per token made fast
-            // models feel janky on the UI side.
             if last_flush.elapsed() >= std::time::Duration::from_millis(40)
                 || pending.len() >= 8192
             {
@@ -313,9 +319,15 @@ async fn ai_stream_chat(
         }
     }
     if !pending.is_empty() {
-        on_chunk.send(pending).map_err(|e| format!("channel: {e}"))?;
+        let _ = on_chunk.send(pending);
     }
     Ok(())
+}
+
+/// Abort the in-flight AI stream (`ai_stream_chat` loop checks this).
+#[tauri::command]
+fn ai_cancel() {
+    AI_CANCEL.store(true, std::sync::atomic::Ordering::SeqCst);
 }
 
 #[derive(serde::Serialize)]
@@ -975,6 +987,9 @@ fn file_from_args() -> Option<String> {
 static PENDING_OPEN: std::sync::LazyLock<std::sync::Mutex<Option<String>>> =
     std::sync::LazyLock::new(|| std::sync::Mutex::new(None));
 
+/// Set by `ai_cancel` to abort the in-flight AI stream.
+static AI_CANCEL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 fn emit_open_file(app: &tauri::AppHandle, path: std::path::PathBuf) {
     use tauri::Emitter;
     let s = path.to_string_lossy().to_string();
@@ -1071,6 +1086,7 @@ pub fn run() {
             download_installer,
             open_external,
             ai_stream_chat,
+            ai_cancel,
             run_shell_command,
             secret_set,
             secret_get,

@@ -26,6 +26,7 @@ import { collectMentionItems, resolveMentions, type MentionItem } from "../ai/me
 import { editorToMarkdown } from "../editor/MintEditor";
 import {
   buildSystemPrompt,
+  cancelAgentTurn,
   runAgentTurn,
   type AgentHostContext,
 } from "../ai/agent";
@@ -138,6 +139,8 @@ export function AiSidebar() {
   const [busy, setBusy] = useState(false);
   const [queue, setQueue] = useState<{ id: string; text: string }[]>([]);
   const [pendingPerm, setPendingPerm] = useState<PermissionPrompt | null>(null);
+  /** Set by 终止; send() skips the insert + queue drain when it is up. */
+  const stopRef = useRef(false);
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
   const [dragOver, setDragOver] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -320,6 +323,25 @@ export function AiSidebar() {
     },
   };
 
+  /** Abort the in-flight turn: stream, tools, queue. Partial text stays. */
+  const stopAi = () => {
+    stopRef.current = true;
+    cancelAgentTurn();
+    void (async () => {
+      try {
+        const { invoke } = await import("@tauri-apps/api/core");
+        await invoke("ai_cancel");
+      } catch {
+        /* browser dev */
+      }
+    })();
+    // Unblock a pending permission dialog so the turn can settle.
+    setPendingPerm((p) => {
+      p?.resolve(false, false);
+      return null;
+    });
+  };
+
   const send = async (queuedText?: string) => {
     const raw = (queuedText ?? input).trim();
     if (!raw && attachments.length === 0) return;
@@ -401,6 +423,7 @@ export function AiSidebar() {
 
     let acc = "";
     let textFlush = false;
+    stopRef.current = false;
     const toolRecords: ToolCallRecord[] = [];
 
     const diagramHint = diagramCtx
@@ -483,8 +506,9 @@ export function AiSidebar() {
       toolCalls: [...toolRecords],
     });
 
-    // Insert mode: write the answer into the document as well
-    if (ai.chatQueue?.mode === "insert" && acc.trim()) {
+    // Insert mode: write the answer into the document as well.
+    // A cancelled turn keeps its partial text in chat but never writes it.
+    if (!stopRef.current && ai.chatQueue?.mode === "insert" && acc.trim()) {
       const ed = getLiveEditor();
       const block = acc.trim();
       const target = selNow
@@ -520,6 +544,12 @@ export function AiSidebar() {
 
     setBusy(false);
     setPendingPerm(null);
+
+    if (stopRef.current) {
+      // Terminated — drop anything the user had queued behind it.
+      setQueue([]);
+      return;
+    }
 
     // drain the queue sequentially
     setQueue((q) => {
@@ -1327,11 +1357,12 @@ export function AiSidebar() {
           </div>
           <button
             type="button"
-            className="ai-send-btn"
-            disabled={busy || (!input.trim() && !attachments.length)}
-            onClick={() => void send()}
+            className={`ai-send-btn${busy ? " is-stop" : ""}`}
+            title={busy ? t("ai.stop") : t("ai.send")}
+            disabled={!busy && (!input.trim() && !attachments.length)}
+            onClick={() => (busy ? stopAi() : void send())}
           >
-            {busy ? "…" : t("ai.send")}
+            {busy ? <Icon name="stop" size={14} /> : t("ai.send")}
           </button>
         </div>
         </div>

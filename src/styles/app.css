@@ -4245,6 +4245,11 @@ select:focus {
   filter: brightness(1.06);
 }
 
+/* Terminating: the send button becomes a red stop. */
+.ai-send-btn.is-stop {
+  background: var(--danger);
+}
+
 .ai-send-btn:disabled {
   opacity: 0.42;
   cursor: default;

@@ -75,7 +75,7 @@ export function chatToWire(messages: ChatMessage[]): WireMessage[] {
 export function trimWireHistory(
   msgs: WireMessage[],
   budget = 12000,
-): WireMessage[] {
+): { messages: WireMessage[]; memory: string } {
   const sizeOf = (m: WireMessage) =>
     (m.content?.length ?? 0) +
     (m.images?.reduce((n, i) => n + i.dataUrl.length, 0) ?? 0) +
@@ -86,7 +86,9 @@ export function trimWireHistory(
       i < list.length - 3 && m.images?.length ? { ...m, images: undefined } : m,
     );
 
-  if (msgs.length <= 6) return stripOldImages(msgs);
+  if (msgs.length <= 6) {
+    return { messages: stripOldImages(msgs), memory: "" };
+  }
 
   let total = 0;
   let start = msgs.length;
@@ -98,7 +100,32 @@ export function trimWireHistory(
   }
   // Keep the assistant turn that issued any retained tool result.
   while (start > 0 && msgs[start].role === "tool") start--;
-  return stripOldImages(msgs.slice(start));
+
+  const dropped = msgs.slice(0, start);
+  return {
+    messages: stripOldImages(msgs.slice(start)),
+    memory: buildMemoryNote(dropped),
+  };
+}
+
+/**
+ * Extractive memory of what the trim dropped: the original ask plus the
+ * last reply, so a long session keeps its task line without re-sending
+ * every old message.
+ */
+function buildMemoryNote(dropped: WireMessage[]): string {
+  if (!dropped.length) return "";
+  const firstUser = dropped.find((m) => m.role === "user")?.content?.trim();
+  const lastReply = [...dropped]
+    .reverse()
+    .find((m) => m.role === "assistant")
+    ?.content?.trim();
+  const lines = [
+    `（为控制上下文长度，更早的 ${dropped.length} 条对话已省略，以下是要点记忆：）`,
+  ];
+  if (firstUser) lines.push(`用户最初的要求：${firstUser.slice(0, 400)}`);
+  if (lastReply) lines.push(`AI 此前的最后回复：${lastReply.slice(0, 400)}`);
+  return lines.join("\n");
 }
 
 /* ===================== HTTP via Rust proxy ===================== */

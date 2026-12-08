@@ -199,6 +199,7 @@ export const enUS: Record<MessageKey, string> = {
   "ai.suggest.rewrite": "Rewrite section two more formally",
   "ai.suggest.abstract": "Write an abstract for this document",
   "ai.suggestHint": "Runs the command immediately",
+  "ai.stop": "Stop",
   "ai.placeholderAgent": "Ask the Agent to write, edit, look up… (/ commands · Enter to send)",
   "ai.placeholderChat": "Chat with AI… (/ commands · Enter to send)",
   "ai.send": "Send",

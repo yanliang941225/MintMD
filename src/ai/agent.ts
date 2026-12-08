@@ -11,6 +11,14 @@ import {
   type WireMessage,
 } from "./providers";
 import { findTool, toolSchemasForAgent } from "./tools";
+
+/** Set by cancelAgentTurn; runAgentTurn checks it between turns. */
+let turnCancelled = false;
+
+/** Abort the current agent turn after the in-flight request settles. */
+export function cancelAgentTurn(): void {
+  turnCancelled = true;
+}
 import type { ToolSchema } from "./providers";
 import {
   checkPermission,
@@ -62,11 +70,15 @@ export async function runAgentTurn(opts: {
   /** tool name → real MCP server/tool (third-party names may contain "_"). */
   toolRoutes?: Record<string, { serverId: string; toolName: string }>;
 }): Promise<void> {
-  const { profile, systemPrompt, permissions, host, callbacks, useTools } = opts;
+  const { profile, permissions, host, callbacks, useTools } = opts;
+  const { messages: hist, memory } = trimWireHistory(opts.wire);
+  // The trim drops old turns for request size — feed their outline back in
+  // so a long session keeps its task line.
   const wire: WireMessage[] = [
-    { role: "system", content: systemPrompt },
-    ...trimWireHistory(opts.wire),
+    { role: "system", content: memory ? `${opts.systemPrompt}\n\n${memory}` : opts.systemPrompt },
+    ...hist,
   ];
+  turnCancelled = false;
   const tools = useTools
     ? [
         ...toolSchemasForAgent(),
@@ -75,6 +87,7 @@ export async function runAgentTurn(opts: {
     : [];
 
   for (let turn = 0; turn < MAX_TURNS; turn++) {
+    if (turnCancelled) break;
     let text = "";
     let toolCalls: ToolRequest[] = [];
     await chatWithProfile(profile, wire, tools, {
@@ -96,6 +109,9 @@ export async function runAgentTurn(opts: {
       content: text,
       toolCalls: toolCalls.map((t) => ({ id: t.id, name: t.name, args: t.args })),
     });
+
+    // Stopped mid-request — keep the partial text, skip tool execution.
+    if (turnCancelled) break;
 
     for (const call of toolCalls) {
       const record: ToolCallRecord = {
