@@ -18,6 +18,17 @@ export const WRITING_STYLES: { id: WritingStyle; label: string }[] = [
   { id: "minimal", label: "极简" },
 ];
 
+/** A newer GitHub release ready to download. */
+export interface UpdateInfo {
+  /** Release tag, e.g. "v0.2.0". */
+  version: string;
+  /** Release notes (markdown). */
+  notes: string;
+  /** Release page URL. */
+  htmlUrl: string;
+  assets: { name: string; url: string }[];
+}
+
 /** Editor surface mode: reading / WYSIWYG / markdown source / source+preview split. */
 export type ViewMode = "read" | "write" | "source" | "split";
 
@@ -43,6 +54,10 @@ export interface AppSettings {
   keymapOverrides: Record<string, string | null>;
   /** Writing style preset for the document surface. */
   writingStyle: WritingStyle;
+  /** GitHub repo (owner/repo) whose Releases feed update checks; empty = off. */
+  updateRepo: string;
+  /** Latest release version the user chose to skip. */
+  updateSkippedVersion: string;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -63,6 +78,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   viewMode: "read",
   keymapOverrides: {},
   writingStyle: "default",
+  updateRepo: "",
+  updateSkippedVersion: "",
 };
 
 /* ===================== AI models & providers ===================== */

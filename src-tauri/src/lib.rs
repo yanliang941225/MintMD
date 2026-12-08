@@ -205,6 +205,66 @@ async fn http_request(
     })
 }
 
+/// Running app version (Cargo package version, kept in sync with tauri.conf).
+#[tauri::command]
+fn app_version() -> String {
+    env!("CARGO_PKG_VERSION").to_string()
+}
+
+/// Download a release installer into the user's Downloads folder and return
+/// its path. Used by the updater; fails loudly but only for the caller that
+/// asked — the app itself never waits on this.
+#[tauri::command]
+async fn download_installer(
+    app: tauri::AppHandle,
+    url: String,
+    filename: String,
+) -> Result<String, String> {
+    use tauri::Manager;
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(180))
+        .build()
+        .map_err(|e| format!("http client: {e}"))?;
+    let resp = client
+        .get(&url)
+        .send()
+        .await
+        .map_err(|e| format!("request failed: {e}"))?;
+    if !resp.status().is_success() {
+        return Err(format!("download failed: HTTP {}", resp.status().as_u16()));
+    }
+    let bytes = resp
+        .bytes()
+        .await
+        .map_err(|e| format!("read body: {e}"))?;
+    let dir = app
+        .path()
+        .download_dir()
+        .map_err(|e| format!("download dir: {e}"))?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("create dir: {e}"))?;
+    let dest = dir.join(filename);
+    std::fs::write(&dest, &bytes).map_err(|e| format!("write file: {e}"))?;
+    Ok(dest.to_string_lossy().to_string())
+}
+
+/// Open a local file (installer) or URL with the platform default handler.
+#[tauri::command]
+fn open_external(target: String) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    let status = std::process::Command::new("open").arg(&target).status();
+    #[cfg(target_os = "windows")]
+    let status = std::process::Command::new("cmd")
+        .args(["/C", "start", "", &target])
+        .status();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let status = std::process::Command::new("xdg-open").arg(&target).status();
+    status
+        .map_err(|e| format!("open: {e}"))?
+        .success()
+        .then_some(())
+        .ok_or_else(|| "无法打开目标".to_string())
+}
+
 #[derive(serde::Serialize)]
 struct ShellResult {
     code: Option<i32>,
@@ -940,6 +1000,9 @@ pub fn run() {
             path_exists,
             ai_request,
             http_request,
+            app_version,
+            download_installer,
+            open_external,
             run_shell_command,
             secret_set,
             secret_get,

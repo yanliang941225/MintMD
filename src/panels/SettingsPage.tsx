@@ -20,6 +20,7 @@ import {
 } from "../types";
 import { McpEditor, SkillEditor } from "./ExtensionEditors";
 import { ShortcutsSettings } from "./ShortcutsSettings";
+import { UpdateSection } from "./UpdateSection";
 import { listModels, testProfile } from "../ai/providers";
 import { clearSessionGrants } from "../ai/permissions";
 import {
@@ -42,6 +43,7 @@ type CategoryId =
   | "permissions"
   | "images"
   | "extensions"
+  | "update"
   | "about";
 
 const CATEGORIES: { id: CategoryId; label: MessageKey }[] = [
@@ -53,6 +55,7 @@ const CATEGORIES: { id: CategoryId; label: MessageKey }[] = [
   { id: "permissions", label: "settings.permissions" },
   { id: "images", label: "settings.images" },
   { id: "extensions", label: "settings.extensions" },
+  { id: "update", label: "settings.update" },
   { id: "about", label: "settings.about" },
 ];
 
@@ -1236,6 +1239,8 @@ export function SettingsPage({ onOpenHelp }: { onOpenHelp?: () => void }) {
         return <ImageHostSection />;
       case "extensions":
         return <ExtensionsSection />;
+      case "update":
+        return <UpdateSection />;
       case "about":
         return (
           <div className="about-page">

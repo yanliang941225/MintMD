@@ -34,6 +34,8 @@ import {
   type ImageEditorSource,
 } from "./panels/ImageEditor";
 import { WebClipper } from "./panels/WebClipper";
+import { UpdateBanner } from "./ui/UpdateBanner";
+import { checkForUpdates } from "./lib/updater";
 import { HelpPanel } from "./panels/HelpPanel";
 import { ImportDialog } from "./panels/ImportDialog";
 import { WhiteboardEditor } from "./panels/WhiteboardEditor";
@@ -166,6 +168,23 @@ function AppInner() {
     })();
     return () => unlisten?.();
   }, [closeTab]);
+
+  // Silent startup update check — a bad network must never disturb the app.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const info = await checkForUpdates(
+            useSettings.getState().settings.updateRepo,
+          );
+          if (info) useUi.getState().setUpdateInfo(info);
+        } catch {
+          /* offline or slow — stay quiet */
+        }
+      })();
+    }, 3000);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   // Window close (red button / Alt+F4 / quit) must not silently drop
   // unsaved work.
@@ -1255,6 +1274,7 @@ function AppInner() {
       />
       <HelpPanel open={helpOpen} onClose={() => setHelpOpen(false)} />
       <SettingsPage onOpenHelp={() => setHelpOpen(true)} />
+      <UpdateBanner />
       {ui.toast && (
         <div className="toast">
           {ui.toast}

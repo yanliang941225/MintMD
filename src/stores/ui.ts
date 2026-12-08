@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { ChatMessage, OutlineItem, ViewMode } from "../types";
+import { ChatMessage, OutlineItem, UpdateInfo, ViewMode } from "../types";
 
 interface UiState {
   leftPanel: "files" | "outline" | "hidden";
@@ -20,6 +20,8 @@ interface UiState {
   charCount: number;
   toast: string | null;
   toastAction: { label: string; run: () => void } | null;
+  /** Available update from the startup check (null = none). */
+  updateInfo: UpdateInfo | null;
 
   setLeftPanel: (p: UiState["leftPanel"]) => void;
   toggleAi: () => void;
@@ -38,6 +40,7 @@ interface UiState {
   setCounts: (wordCount: number, charCount: number) => void;
   showToast: (msg: string, action?: { label: string; run: () => void }) => void;
   dismissToast: () => void;
+  setUpdateInfo: (info: UpdateInfo | null) => void;
 }
 
 let toastTimer: number | undefined;
@@ -58,6 +61,7 @@ export const useUi = create<UiState>((set) => ({
   charCount: 0,
   toast: null,
   toastAction: null,
+  updateInfo: null,
 
   setLeftPanel: (p) => set({ leftPanel: p }),
   toggleAi: () => set((s) => ({ aiOpen: !s.aiOpen })),
@@ -86,6 +90,7 @@ export const useUi = create<UiState>((set) => ({
     if (toastTimer) window.clearTimeout(toastTimer);
     set({ toast: null, toastAction: null });
   },
+  setUpdateInfo: (info) => set({ updateInfo: info }),
 }));
 
 interface AiState {
