@@ -481,7 +481,7 @@ function ModelsSection() {
               setAi({
                 chatQueue: {
                   enabled: e.target.checked,
-                  mode: ai.chatQueue?.mode ?? "chat",
+                  mode: ai.chatQueue?.mode ?? "insert",
                 },
               })
             }
@@ -490,7 +490,7 @@ function ModelsSection() {
         </label>
         <Field label={t("queue.defaultMode")}>
           <select
-            value={ai.chatQueue?.mode ?? "chat"}
+            value={ai.chatQueue?.mode ?? "insert"}
             onChange={(e) =>
               setAi({
                 chatQueue: {

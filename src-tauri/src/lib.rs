@@ -265,6 +265,49 @@ fn open_external(target: String) -> Result<(), String> {
         .ok_or_else(|| "无法打开目标".to_string())
 }
 
+/// Stream an SSE chat completion to the frontend, one message per complete
+/// line. The plain `http_request` command buffers the whole body, which
+/// killed token-by-token rendering — this streams chunks as they arrive.
+#[tauri::command]
+async fn ai_stream_chat(
+    url: String,
+    headers: std::collections::HashMap<String, String>,
+    body: String,
+    on_chunk: tauri::ipc::Channel<String>,
+) -> Result<(), String> {
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(300))
+        .build()
+        .map_err(|e| format!("http client: {e}"))?;
+    let mut req = client.post(&url);
+    for (k, v) in &headers {
+        req = req.header(k, v);
+    }
+    let mut resp = req
+        .body(body)
+        .send()
+        .await
+        .map_err(|e| format!("request failed: {e}"))?;
+    let status = resp.status().as_u16();
+    if status >= 400 {
+        let text = resp.text().await.unwrap_or_default();
+        let brief: String = text.chars().take(300).collect();
+        return Err(format!("HTTP {status}: {brief}"));
+    }
+    let mut buf = String::new();
+    while let Some(chunk) = resp.chunk().await.map_err(|e| format!("stream: {e}"))? {
+        buf.push_str(&String::from_utf8_lossy(&chunk));
+        while let Some(pos) = buf.find('\n') {
+            let line: String = buf.drain(..=pos).collect();
+            on_chunk.send(line).map_err(|e| format!("channel: {e}"))?;
+        }
+    }
+    if !buf.is_empty() {
+        on_chunk.send(buf).map_err(|e| format!("channel: {e}"))?;
+    }
+    Ok(())
+}
+
 #[derive(serde::Serialize)]
 struct ShellResult {
     code: Option<i32>,
@@ -1003,6 +1046,7 @@ pub fn run() {
             app_version,
             download_installer,
             open_external,
+            ai_stream_chat,
             run_shell_command,
             secret_set,
             secret_get,

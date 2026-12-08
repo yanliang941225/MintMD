@@ -38,9 +38,9 @@ describe("recommended presets", () => {
 });
 
 describe("queue & insert mode defaults", () => {
-  it("ships queue enabled in chat mode by default", async () => {
+  it("ships queue enabled in insert mode by default", async () => {
     const { DEFAULT_AI_SETTINGS } = await import("../../types");
     expect(DEFAULT_AI_SETTINGS.chatQueue.enabled).toBe(true);
-    expect(DEFAULT_AI_SETTINGS.chatQueue.mode).toBe("chat");
+    expect(DEFAULT_AI_SETTINGS.chatQueue.mode).toBe("insert");
   });
 });

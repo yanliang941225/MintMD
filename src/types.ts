@@ -477,7 +477,7 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
   activeProfileId: "openai-default",
   permissions: DEFAULT_PERMISSIONS,
   agentMode: true,
-  chatQueue: { enabled: true, mode: "chat" },
+  chatQueue: { enabled: true, mode: "insert" },
   extensions: {
     // Start clean — nothing is installed until the user opts in
     // from the recommended catalog in Settings → Agent 扩展.

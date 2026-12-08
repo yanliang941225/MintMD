@@ -129,6 +129,11 @@ export const useSettings = create<SettingsState>((set, get) => ({
           if (savedAi && savedAi.agentMode === false) ai.agentMode = true;
           migrations.add("agent-mode-default-on");
         }
+        if (!migrations.has("insert-mode-default-on")) {
+          // Replies write into the document by default; 撤销 covers mistakes.
+          if (ai.chatQueue.mode === "chat") ai.chatQueue.mode = "insert";
+          migrations.add("insert-mode-default-on");
+        }
         if (!migrations.has("extensions-start-clean")) {
           // Older builds auto-seeded the catalog on first run, which made the
           // page look pre-installed. Drop those seeds once — the user installs

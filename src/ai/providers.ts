@@ -72,18 +72,23 @@ interface HttpResult {
   body: string;
 }
 
-async function httpPost(
+/**
+ * Stream a chat completion over the IPC Channel — one callback per complete
+ * SSE line, as chunks arrive — token-by-token display instead of one shot.
+ */
+async function httpStream(
   url: string,
   headers: Record<string, string>,
   payload: unknown,
-): Promise<HttpResult> {
-  const { invoke } = await import("@tauri-apps/api/core");
-  return invoke<HttpResult>("http_request", {
+  onLine: (line: string) => void,
+): Promise<void> {
+  const { invoke, Channel } = await import("@tauri-apps/api/core");
+  const channel = new Channel<string>((line) => onLine(line));
+  await invoke("ai_stream_chat", {
     url,
-    method: "POST",
     headers,
     body: JSON.stringify(payload),
-    timeoutSec: 180,
+    onChunk: channel,
   });
 }
 
@@ -172,96 +177,106 @@ async function chatOpenAi(
     payload.tool_choice = "auto";
   }
 
-  const res = await httpPost(
+  const parser = createOpenAiStream(handlers);
+  await httpStream(
     url,
     {
       "Content-Type": "application/json",
       Authorization: `Bearer ${profile.apiKey}`,
     },
     payload,
+    (line) => parser.push(line),
   );
-  if (res.status >= 400) {
-    handlers.onError(`HTTP ${res.status}: ${res.body.slice(0, 300)}`);
-    return;
-  }
-  parseOpenAiStream(res.body, handlers);
+  parser.finish();
 }
 
-function parseOpenAiStream(body: string, handlers: StreamHandlers): void {
-  // Non-streaming JSON fallback
-  const trimmed = body.trim();
-  if (!trimmed.includes("data:")) {
-    try {
-      const parsed = JSON.parse(trimmed) as {
-        choices?: {
-          message?: {
-            content?: string | null;
-            tool_calls?: {
-              id: string;
-              function: { name: string; arguments: string };
-            }[];
-          };
-        }[];
-      };
-      const msg = parsed.choices?.[0]?.message;
-      const content = msg?.content ?? "";
-      const toolCalls = (msg?.tool_calls ?? []).map((t) => ({
-        id: t.id,
-        name: t.function.name,
-        args: safeJson(t.function.arguments),
-      }));
-      if (content) handlers.onTextDelta(content);
-      handlers.onDone({ content, toolCalls });
-      return;
-    } catch {
-      handlers.onError(trimmed.slice(0, 300));
-      return;
-    }
-  }
-
+/**
+ * Incremental OpenAI SSE parser — feed one line at a time as the transport
+ * streams them, then call finish(). A plain JSON body (gateways without SSE)
+ * is replayed through the same non-streaming fallback as before.
+ */
+export function createOpenAiStream(handlers: StreamHandlers): {
+  push: (line: string) => void;
+  finish: () => void;
+} {
   let full = "";
+  let raw = "";
+  let sawSse = false;
   const toolAcc = new Map<number, { id: string; name: string; args: string }>();
-  for (const line of trimmed.split("\n")) {
-    const l = line.trim();
-    if (!l.startsWith("data:")) continue;
-    const data = l.slice(5).trim();
-    if (data === "[DONE]") continue;
-    try {
-      const json = JSON.parse(data) as {
-        choices?: {
-          delta?: {
-            content?: string;
-            tool_calls?: {
-              index?: number;
-              id?: string;
-              function?: { name?: string; arguments?: string };
+  return {
+    push(rawLine: string) {
+      raw += rawLine;
+      const l = rawLine.trim();
+      if (!l.startsWith("data:")) return;
+      sawSse = true;
+      const data = l.slice(5).trim();
+      if (data === "[DONE]") return;
+      try {
+        const json = JSON.parse(data) as {
+          choices?: {
+            delta?: {
+              content?: string;
+              tool_calls?: {
+                index?: number;
+                id?: string;
+                function?: { name?: string; arguments?: string };
+              }[];
+            };
+          }[];
+        };
+        const delta = json.choices?.[0]?.delta;
+        if (delta?.content) {
+          full += delta.content;
+          handlers.onTextDelta(delta.content);
+        }
+        for (const tc of delta?.tool_calls ?? []) {
+          const idx = tc.index ?? 0;
+          const cur = toolAcc.get(idx) ?? { id: "", name: "", args: "" };
+          if (tc.id) cur.id = tc.id;
+          if (tc.function?.name) cur.name += tc.function.name;
+          if (tc.function?.arguments) cur.args += tc.function.arguments;
+          toolAcc.set(idx, cur);
+        }
+      } catch {
+        /* keep-alives */
+      }
+    },
+    finish() {
+      if (!sawSse) {
+        try {
+          const parsed = JSON.parse(raw.trim()) as {
+            choices?: {
+              message?: {
+                content?: string | null;
+                tool_calls?: {
+                  id: string;
+                  function: { name: string; arguments: string };
+                }[];
+              };
             }[];
           };
-        }[];
-      };
-      const delta = json.choices?.[0]?.delta;
-      if (delta?.content) {
-        full += delta.content;
-        handlers.onTextDelta(delta.content);
+          const msg = parsed.choices?.[0]?.message;
+          const content = msg?.content ?? "";
+          const toolCalls = (msg?.tool_calls ?? []).map((t) => ({
+            id: t.id,
+            name: t.function.name,
+            args: safeJson(t.function.arguments),
+          }));
+          if (content) handlers.onTextDelta(content);
+          handlers.onDone({ content, toolCalls });
+        } catch {
+          handlers.onError(raw.slice(0, 300));
+        }
+        return;
       }
-      for (const tc of delta?.tool_calls ?? []) {
-        const idx = tc.index ?? 0;
-        const cur = toolAcc.get(idx) ?? { id: "", name: "", args: "" };
-        if (tc.id) cur.id = tc.id;
-        if (tc.function?.name) cur.name += tc.function.name;
-        if (tc.function?.arguments) cur.args += tc.function.arguments;
-        toolAcc.set(idx, cur);
-      }
-    } catch {
-      /* keep-alives */
-    }
-  }
-  const toolCalls = [...toolAcc.values()].map((t) => ({
-    id: t.id || `call_${Math.random().toString(36).slice(2)}`,
-    name: t.name,
-    args: safeJson(t.args),
-  }));
-  handlers.onDone({ content: full, toolCalls });
+      const toolCalls = [...toolAcc.values()].map((t) => ({
+        id: t.id || `call_${Math.random().toString(36).slice(2)}`,
+        name: t.name,
+        args: safeJson(t.args),
+      }));
+      handlers.onDone({ content: full, toolCalls });
+    },
+  };
 }
 
 /* ===================== Anthropic ===================== */
@@ -342,7 +357,8 @@ async function chatAnthropic(
     }));
   }
 
-  const res = await httpPost(
+  const parser = createAnthropicStream(handlers);
+  await httpStream(
     url,
     {
       "Content-Type": "application/json",
@@ -350,89 +366,98 @@ async function chatAnthropic(
       "anthropic-version": "2023-06-01",
     },
     payload,
+    (line) => parser.push(line),
   );
-  if (res.status >= 400) {
-    handlers.onError(`HTTP ${res.status}: ${res.body.slice(0, 300)}`);
-    return;
-  }
-  parseAnthropicStream(res.body, handlers);
+  parser.finish();
 }
 
-function parseAnthropicStream(body: string, handlers: StreamHandlers): void {
-  const trimmed = body.trim();
-  if (!trimmed.includes("event:")) {
-    try {
-      const parsed = JSON.parse(trimmed) as {
-        content?: { type: string; text?: string; id?: string; name?: string; input?: unknown }[];
-      };
-      const content = (parsed.content ?? [])
-        .filter((b) => b.type === "text")
-        .map((b) => b.text ?? "")
-        .join("");
-      const toolCalls = (parsed.content ?? [])
-        .filter((b) => b.type === "tool_use")
-        .map((b) => ({
-          id: b.id ?? `call_${Math.random().toString(36).slice(2)}`,
-          name: b.name ?? "",
-          args: (b.input ?? {}) as Record<string, unknown>,
-        }));
-      if (content) handlers.onTextDelta(content);
-      handlers.onDone({ content, toolCalls });
-      return;
-    } catch {
-      handlers.onError(trimmed.slice(0, 300));
-      return;
-    }
-  }
-
+/**
+ * Incremental Anthropic SSE parser — same contract as createOpenAiStream.
+ */
+export function createAnthropicStream(handlers: StreamHandlers): {
+  push: (line: string) => void;
+  finish: () => void;
+} {
   let full = "";
+  let raw = "";
+  let sawSse = false;
   const toolAcc = new Map<number, { id: string; name: string; args: string }>();
-  for (const line of trimmed.split("\n")) {
-    const l = line.trim();
-    if (!l.startsWith("data:")) continue;
-    const data = l.slice(5).trim();
-    try {
-      const json = JSON.parse(data) as {
-        type?: string;
-        index?: number;
-        delta?: {
+  return {
+    push(rawLine: string) {
+      raw += rawLine;
+      const l = rawLine.trim();
+      if (!l.startsWith("data:")) return;
+      sawSse = true;
+      const data = l.slice(5).trim();
+      try {
+        const json = JSON.parse(data) as {
           type?: string;
-          text?: string;
-          partial_json?: string;
-          name?: string;
+          index?: number;
+          delta?: { type?: string; text?: string; partial_json?: string };
+          content_block?: { type?: string; id?: string; name?: string };
         };
-        content_block?: { type?: string; id?: string; name?: string };
-      };
-      if (json.type === "content_block_delta") {
-        if (json.delta?.type === "text_delta" && json.delta.text) {
-          full += json.delta.text;
-          handlers.onTextDelta(json.delta.text);
-        } else if (json.delta?.type === "input_json_delta") {
-          const idx = json.index ?? 0;
-          const cur = toolAcc.get(idx) ?? { id: "", name: "", args: "" };
-          cur.args += json.delta.partial_json ?? "";
-          toolAcc.set(idx, cur);
+        if (json.type === "content_block_delta") {
+          if (json.delta?.type === "text_delta" && json.delta.text) {
+            full += json.delta.text;
+            handlers.onTextDelta(json.delta.text);
+          } else if (json.delta?.type === "input_json_delta") {
+            const idx = json.index ?? 0;
+            const cur = toolAcc.get(idx) ?? { id: "", name: "", args: "" };
+            cur.args += json.delta.partial_json ?? "";
+            toolAcc.set(idx, cur);
+          }
+        } else if (json.type === "content_block_start") {
+          if (json.content_block?.type === "tool_use") {
+            const idx = json.index ?? 0;
+            toolAcc.set(idx, {
+              id: json.content_block.id ?? `call_${idx}`,
+              name: json.content_block.name ?? "",
+              args: "",
+            });
+          }
         }
-      } else if (json.type === "content_block_start") {
-        if (json.content_block?.type === "tool_use") {
-          const idx = json.index ?? 0;
-          toolAcc.set(idx, {
-            id: json.content_block.id ?? `call_${idx}`,
-            name: json.content_block.name ?? "",
-            args: "",
-          });
-        }
+      } catch {
+        /* keep-alives */
       }
-    } catch {
-      /* keep-alives */
-    }
-  }
-  const toolCalls = [...toolAcc.values()].map((t) => ({
-    id: t.id || `call_${Math.random().toString(36).slice(2)}`,
-    name: t.name,
-    args: safeJson(t.args),
-  }));
-  handlers.onDone({ content: full, toolCalls });
+    },
+    finish() {
+      if (!sawSse) {
+        try {
+          const parsed = JSON.parse(raw.trim()) as {
+            content?: {
+              type: string;
+              text?: string;
+              id?: string;
+              name?: string;
+              input?: unknown;
+            }[];
+          };
+          const content = (parsed.content ?? [])
+            .filter((b) => b.type === "text")
+            .map((b) => b.text ?? "")
+            .join("");
+          const toolCalls = (parsed.content ?? [])
+            .filter((b) => b.type === "tool_use")
+            .map((b) => ({
+              id: b.id ?? `call_${Math.random().toString(36).slice(2)}`,
+              name: b.name ?? "",
+              args: (b.input ?? {}) as Record<string, unknown>,
+            }));
+          if (content) handlers.onTextDelta(content);
+          handlers.onDone({ content, toolCalls });
+        } catch {
+          handlers.onError(raw.slice(0, 300));
+        }
+        return;
+      }
+      const toolCalls = [...toolAcc.values()].map((t) => ({
+        id: t.id || `call_${Math.random().toString(36).slice(2)}`,
+        name: t.name,
+        args: safeJson(t.args),
+      }));
+      handlers.onDone({ content: full, toolCalls });
+    },
+  };
 }
 
 function safeJson(raw: string): Record<string, unknown> {
