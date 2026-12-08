@@ -293,6 +293,8 @@ export const enUS: Record<MessageKey, string> = {
   "clip.urlPlaceholder": "Paste a URL, e.g. https://example.com/article",
   "clip.load": "Load page",
   "clip.loading": "Loading…",
+  "clip.loaded": "Loaded",
+  "clip.loadFailed": "Load failed",
   "clip.hint": "Click blocks to toggle · Drag a rectangle to box-select ·",
   "clip.selectedCount": "{count} selected",
   "clip.previewTitle": "Markdown preview",

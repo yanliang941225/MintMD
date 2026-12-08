@@ -294,6 +294,8 @@ export const zhCN = {
   "clip.urlPlaceholder": "粘贴网址，例如 https://example.com/article",
   "clip.load": "加载页面",
   "clip.loading": "加载中…",
+  "clip.loaded": "已加载",
+  "clip.loadFailed": "加载失败",
   "clip.hint": "点击块级元素勾选 · 在页面上拖拽矩形可框选区域 ·",
   "clip.selectedCount": "已选 {count} 块",
   "clip.previewTitle": "生成的 Markdown 预览",

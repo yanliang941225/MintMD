@@ -43,7 +43,26 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ClipPayload | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
+  const [loadState, setLoadState] = useState<"idle" | "loading" | "ready" | "failed">("idle");
   const stageRef = useRef<HTMLDivElement>(null);
+  const loadTimer = useRef<number>(0);
+
+  // Embedded webview page-load feedback (blank preview = visible status).
+  useEffect(() => {
+    if (!open || !isTauri()) return;
+    let unlisten: (() => void) | undefined;
+    void (async () => {
+      try {
+        const { listen } = await import("@tauri-apps/api/event");
+        unlisten = await listen<string>("mintmd://clipper-load", (e) => {
+          setLoadState(e.payload === "ready" ? "ready" : "loading");
+        });
+      } catch {
+        /* browser dev */
+      }
+    })();
+    return () => unlisten?.();
+  }, [open]);
 
   /** Report the preview area rect so the embedded webview fills it. */
   const syncBounds = useCallback(() => {
@@ -77,6 +96,7 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
     if (!open && isTauri()) {
       void invokeClip("clip_embed_close").catch(() => undefined);
     }
+    if (!open) window.clearTimeout(loadTimer.current);
   }, [open]);
 
   const openWindow = async () => {
@@ -103,7 +123,17 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
       });
       setUrl(normalized);
       setBusy(true);
+      setLoadState("loading");
+      window.clearTimeout(loadTimer.current);
+      // No Finished event within 10s ⇒ navigation was blocked or failed.
+      loadTimer.current = window.setTimeout(
+        () => setLoadState((s) => (s === "loading" ? "failed" : s)),
+        10_000,
+      );
       window.setTimeout(() => setBusy(false), 600);
+      // Re-sync once layout settles — the first rect can be measured mid-render.
+      window.setTimeout(syncBounds, 150);
+      window.setTimeout(syncBounds, 600);
     } catch (e) {
       setError(String(e));
     }
@@ -218,6 +248,24 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
             <Icon name="target" size={13} />
             {fullscreen ? t("whiteboard.exitFullscreen") : t("whiteboard.fullscreen")}
           </button>
+          {loadState !== "idle" && (
+            <span
+              className={`clip-load-state is-${loadState}`}
+              title={t(
+                loadState === "ready"
+                  ? "clip.loaded"
+                  : loadState === "failed"
+                    ? "clip.loadFailed"
+                    : "clip.loading",
+              )}
+            >
+              {loadState === "ready"
+                ? t("clip.loaded")
+                : loadState === "failed"
+                  ? t("clip.loadFailed")
+                  : t("clip.loading")}
+            </span>
+          )}
         </div>
 
         {error && (

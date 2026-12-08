@@ -573,14 +573,19 @@ const CLIPPER_INIT: &str = r#"
     .mint-clip-bar button.on { background: #10b981; color: #042f2e; }
     .mint-clip-hint { opacity: 0.8; padding: 7px 4px; }
   `;
-  const style = document.createElement('style');
-  style.textContent = css;
-  document.documentElement.appendChild(style);
 
   // The script is injected at document-start when <body> may not exist yet —
   // building the toolbar there used to throw and kill all selection hooks.
+  // Style injection lives in install() too: document.documentElement is null
+  // at document-start, and a throw there aborted everything after it.
   function install() {
     if (!document.body || document.querySelector('.mint-clip-bar')) return;
+    if (!document.querySelector('#mint-clip-style')) {
+      const style = document.createElement('style');
+      style.id = 'mint-clip-style';
+      style.textContent = css;
+      document.documentElement.appendChild(style);
+    }
 
     const bar = document.createElement('div');
     bar.className = 'mint-clip-bar';
@@ -718,12 +723,21 @@ fn clip_embed(
         .get_webview_window("main")
         .ok_or("主窗口未打开")?;
     let target = url.parse::<tauri::Url>().map_err(|e| format!("非法网址: {e}"))?;
+    let app_for_load = app.clone();
     window
         .as_ref()
         .window()
         .add_child(
             WebviewBuilder::new("clipper", WebviewUrl::External(target))
-                .initialization_script(CLIPPER_INIT),
+                .initialization_script(CLIPPER_INIT)
+                .on_page_load(move |_webview, payload| {
+                    use tauri::Emitter;
+                    let state = match payload.event() {
+                        tauri::webview::PageLoadEvent::Started => "loading",
+                        tauri::webview::PageLoadEvent::Finished => "ready",
+                    };
+                    let _ = app_for_load.emit("mintmd://clipper-load", state);
+                }),
             LogicalPosition::new(x, y),
             LogicalSize::new(w, h),
         )
