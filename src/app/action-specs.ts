@@ -19,6 +19,7 @@ export const ACTION_SPECS: ActionSpec[] = [
   { id: "file.open", label: "act.fileOpen", group: "group.file", defaultBinding: "Mod+O" },
   { id: "file.save", label: "act.fileSave", group: "group.file", defaultBinding: "Mod+S" },
   { id: "file.saveAs", label: "act.fileSaveAs", group: "group.file", defaultBinding: "Mod+Shift+S" },
+  { id: "file.closeTab", label: "act.fileCloseTab", group: "group.file", defaultBinding: "Mod+W" },
 
   // ---- 编辑 ----
   { id: "edit.undo", label: "act.editUndo", group: "group.edit", defaultBinding: "Mod+Z" },

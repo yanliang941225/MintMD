@@ -43,7 +43,9 @@ import { WRITING_STYLES } from "./types";
 import {
   I18nProvider,
   detectLocale,
+  getLocale,
   setGlobalLocale,
+  translate,
   useI18n,
   type LocaleId,
 } from "./i18n";
@@ -125,6 +127,68 @@ function AppInner() {
     const s = useUi.getState();
     if (s.leftPanel === "hidden") s.setLeftPanel("files");
   };
+
+  // Closing tabs: ⌘W (and the tab ×) close one tab; when the last tab is
+  // gone, ask before quitting instead of tearing the app down silently.
+  const lastCloseTabAt = useRef(0);
+  const closeTab = useCallback(async (id?: string) => {
+    if (id === undefined) {
+      // The macOS menu item and the webview key handler can both fire for
+      // one key press — ignore a repeat within 300ms.
+      const now = Date.now();
+      if (now - lastCloseTabAt.current < 300) return;
+      lastCloseTabAt.current = now;
+    }
+    const target = id ?? useWorkspace.getState().getActive()?.id;
+    if (target) await useWorkspace.getState().closeFile(target);
+    if (useWorkspace.getState().files.length === 0) {
+      if (window.confirm(translate(getLocale(), "app.quitConfirm"))) {
+        try {
+          const { getCurrentWindow } = await import("@tauri-apps/api/window");
+          await getCurrentWindow().close();
+        } catch {
+          /* browser dev */
+        }
+      }
+    }
+  }, []);
+
+  // macOS menu 「关闭标签页 ⌘W」 → same handler as the key binding.
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    void (async () => {
+      try {
+        const { listen } = await import("@tauri-apps/api/event");
+        unlisten = await listen("mintmd://close-tab", () => void closeTab());
+      } catch {
+        /* browser dev */
+      }
+    })();
+    return () => unlisten?.();
+  }, [closeTab]);
+
+  // Window close (red button / Alt+F4 / quit) must not silently drop
+  // unsaved work.
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    void (async () => {
+      try {
+        const { getCurrentWindow } = await import("@tauri-apps/api/window");
+        unlisten = await getCurrentWindow().onCloseRequested((event) => {
+          const dirty = useWorkspace.getState().files.some((f) => f.dirty);
+          if (
+            dirty &&
+            !window.confirm(translate(getLocale(), "app.dirtyQuitConfirm"))
+          ) {
+            event.preventDefault();
+          }
+        });
+      } catch {
+        /* browser dev */
+      }
+    })();
+    return () => unlisten?.();
+  }, []);
 
   // Left sidebar drag-to-resize (same affordance as the AI sidebar)
   const leftResize = usePanelResize({
@@ -404,6 +468,7 @@ function AppInner() {
       openDoc: () => void handleOpen(),
       save: () => void handleSave(),
       saveAs: () => void handleSaveAs(),
+      closeTab: () => void closeTab(),
       find: () => ui.setFindOpen(true),
       replace: () => ui.setFindOpen(true),
       setViewMode,
@@ -663,7 +728,7 @@ function AppInner() {
                 className="tab-close"
                 onClick={(e) => {
                   e.stopPropagation();
-                  void ws.closeFile(f.id);
+                  void closeTab(f.id);
                 }}
               >
                 ×

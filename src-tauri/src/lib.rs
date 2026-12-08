@@ -866,9 +866,64 @@ fn take_pending_open_file() -> Option<String> {
         .and_then(|mut p| p.take())
 }
 
+/// macOS app menu. Built by hand so ⌘W means 「关闭标签页」 (forwarded to
+/// the webview) instead of the default Close Window, while the standard
+/// Edit items keep ⌘C/⌘V/⌘Z working.
+#[cfg(target_os = "macos")]
+fn macos_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
+    let app_menu = Submenu::with_items(
+        app,
+        "MintMD",
+        true,
+        &[
+            &PredefinedMenuItem::about(app, None, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::hide(app, None)?,
+            &PredefinedMenuItem::quit(app, None)?,
+        ],
+    )?;
+    let file_menu = Submenu::with_items(
+        app,
+        "File",
+        true,
+        &[&MenuItem::with_id(
+            app,
+            "close-tab",
+            "Close Tab",
+            true,
+            Some("CmdOrCtrl+W"),
+        )?],
+    )?;
+    let edit_menu = Submenu::with_items(
+        app,
+        "Edit",
+        true,
+        &[
+            &PredefinedMenuItem::undo(app, None)?,
+            &PredefinedMenuItem::redo(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::cut(app, None)?,
+            &PredefinedMenuItem::copy(app, None)?,
+            &PredefinedMenuItem::paste(app, None)?,
+            &PredefinedMenuItem::select_all(app, None)?,
+        ],
+    )?;
+    let window_menu = Submenu::with_items(
+        app,
+        "Window",
+        true,
+        &[
+            &PredefinedMenuItem::minimize(app, None)?,
+            &PredefinedMenuItem::maximize(app, None)?,
+        ],
+    )?;
+    Menu::with_items(app, &[&app_menu, &file_menu, &edit_menu, &window_menu])
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_shell::init())
@@ -901,7 +956,19 @@ pub fn run() {
             mcp_connect,
             mcp_request,
             mcp_disconnect,
-        ])
+        ]);
+
+    // macOS: the menu's ⌘W becomes 「Close Tab」 and is forwarded to the
+    // webview — the default Close Window would tear the app down.
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(macos_menu).on_menu_event(|app, event| {
+        if event.id().0 == "close-tab" {
+            use tauri::Emitter;
+            let _ = app.emit("mintmd://close-tab", ());
+        }
+    });
+
+    let app = builder
         .build(tauri::generate_context!())
         .expect("error while running MintMD");
 

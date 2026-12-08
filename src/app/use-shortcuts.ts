@@ -16,6 +16,7 @@ export interface ShortcutHandlers {
   openDoc: () => void;
   save: () => void;
   saveAs: () => void;
+  closeTab: () => void;
   find: () => void;
   replace: () => void;
   setViewMode: (m: ViewMode) => void;
@@ -95,6 +96,8 @@ export function useShortcuts(handlers: ShortcutHandlers, overrides: KeymapOverri
             return h.save();
           case "file.saveAs":
             return h.saveAs();
+          case "file.closeTab":
+            return h.closeTab();
           case "edit.find":
             return h.find();
           case "edit.replace":
