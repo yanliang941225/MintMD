@@ -178,6 +178,14 @@ function ModelEditor({
                 >
                   {t("models.saveKey")}
                 </button>
+                <button
+                  type="button"
+                  className="ghost-btn"
+                  disabled={!keyDraft}
+                  onClick={() => setKeyDraft("")}
+                >
+                  {t("common.cancel")}
+                </button>
               </>
             )}
           </div>
