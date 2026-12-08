@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createOpenAiStream, createAnthropicStream } from "../providers";
+import {
+  createOpenAiStream,
+  createAnthropicStream,
+  trimWireHistory,
+} from "../providers";
 import type { StreamHandlers } from "../providers";
 
 function collectors() {
@@ -112,5 +116,65 @@ describe("createAnthropicStream", () => {
     p.push('{"content":[{"type":"text","text":"整段回复"}]}');
     p.finish();
     expect(c.done?.content).toBe("整段回复");
+  });
+});
+
+
+describe("trimWireHistory", () => {
+  const msg = (role: string, content: string, extra: Record<string, unknown> = {}) => ({
+    role,
+    content,
+    ...extra,
+  }) as never;
+
+  it("keeps short histories intact", () => {
+    const msgs = [msg("user", "你好"), msg("assistant", "你好！")];
+    expect(trimWireHistory(msgs)).toHaveLength(2);
+  });
+
+  it("caps long histories to the budget with a minimum tail", () => {
+    const msgs = Array.from({ length: 60 }, (_, i) =>
+      msg(i % 2 ? "assistant" : "user", `消息 ${i}：`.padEnd(800, "字")),
+    );
+    const kept = trimWireHistory(msgs, 4000);
+    expect(kept.length).toBeLessThan(60);
+    expect(kept.length).toBeGreaterThanOrEqual(4);
+    // newest message survives
+    expect(kept[kept.length - 1].content).toContain("消息 59");
+  });
+
+  it("never orphans a tool result from its assistant turn", () => {
+    const msgs = [
+      msg("user", "改一下"),
+      msg("assistant", "好的", { toolCalls: [{ id: "c1", name: "edit_document", args: {} }] }),
+      msg("tool", "x".repeat(5000), { toolCallId: "c1" }),
+      msg("assistant", "改完了"),
+      msg("user", "继续"),
+      msg("assistant", "好"),
+      msg("user", "再来"),
+      msg("assistant", "好"),
+      msg("user", "最后一句"),
+      msg("assistant", "收到"),
+    ];
+    const kept = trimWireHistory(msgs, 500);
+    expect(kept[0].role).not.toBe("tool");
+    // the retained tool result always keeps its issuing assistant
+    const firstTool = kept.findIndex((m) => m.role === "tool");
+    if (firstTool >= 0) {
+      expect(kept[firstTool - 1].role).toBe("assistant");
+      expect(kept[firstTool - 1].toolCalls?.length).toBe(1);
+    }
+  });
+
+  it("drops old image payloads but keeps recent ones", () => {
+    const img = (n: number) => ({
+      role: "user",
+      content: `图 ${n}`,
+      images: [{ dataUrl: "data:image/png;base64," + "A".repeat(500), mimeType: "image/png", name: `${n}.png` }],
+    }) as never;
+    const msgs = [img(1), img(2), img(3), img(4), img(5), img(6), img(7), img(8)];
+    const kept = trimWireHistory(msgs);
+    expect(kept[kept.length - 1].images?.length).toBe(1);
+    expect(kept[0].images).toBeUndefined();
   });
 });

@@ -6,6 +6,7 @@ import type {
 } from "../types";
 import {
   chatWithProfile,
+  trimWireHistory,
   type ToolRequest,
   type WireMessage,
 } from "./providers";
@@ -64,7 +65,7 @@ export async function runAgentTurn(opts: {
   const { profile, systemPrompt, permissions, host, callbacks, useTools } = opts;
   const wire: WireMessage[] = [
     { role: "system", content: systemPrompt },
-    ...opts.wire,
+    ...trimWireHistory(opts.wire),
   ];
   const tools = useTools
     ? [

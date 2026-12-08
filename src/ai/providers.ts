@@ -65,6 +65,42 @@ export function chatToWire(messages: ChatMessage[]): WireMessage[] {
   });
 }
 
+/**
+ * Cap what we re-send each turn. Long sessions (and old image dataUrls)
+ * made every request enormous — the dominant cost in time-to-first-token.
+ * Never orphans a tool result: if the cut lands on one, pull in the
+ * assistant turn that issued it. Images ride along only on the newest
+ * turns; dataUrls are huge and the model only needs recent visuals.
+ */
+export function trimWireHistory(
+  msgs: WireMessage[],
+  budget = 12000,
+): WireMessage[] {
+  const sizeOf = (m: WireMessage) =>
+    (m.content?.length ?? 0) +
+    (m.images?.reduce((n, i) => n + i.dataUrl.length, 0) ?? 0) +
+    48;
+
+  const stripOldImages = (list: WireMessage[]) =>
+    list.map((m, i) =>
+      i < list.length - 3 && m.images?.length ? { ...m, images: undefined } : m,
+    );
+
+  if (msgs.length <= 6) return stripOldImages(msgs);
+
+  let total = 0;
+  let start = msgs.length;
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const size = sizeOf(msgs[i]);
+    if (total + size > budget && msgs.length - i >= 4) break;
+    total += size;
+    start = i;
+  }
+  // Keep the assistant turn that issued any retained tool result.
+  while (start > 0 && msgs[start].role === "tool") start--;
+  return stripOldImages(msgs.slice(start));
+}
+
 /* ===================== HTTP via Rust proxy ===================== */
 
 interface HttpResult {
@@ -83,7 +119,10 @@ async function httpStream(
   onLine: (line: string) => void,
 ): Promise<void> {
   const { invoke, Channel } = await import("@tauri-apps/api/core");
-  const channel = new Channel<string>((line) => onLine(line));
+  // Rust batches complete lines into chunks — split them back apart here.
+  const channel = new Channel<string>((chunk) => {
+    for (const line of chunk.split("\n")) onLine(line);
+  });
   await invoke("ai_stream_chat", {
     url,
     headers,

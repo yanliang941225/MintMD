@@ -39,7 +39,10 @@ export function Foldable({
     const ro = new ResizeObserver(check);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [children, collapsedHeight, disabled]);
+    // Deliberately NOT depending on children: during streaming every token
+    // re-renders the list, and re-creating the observer forced a synchronous
+    // reflow on every message. The ResizeObserver already fires on growth.
+  }, [collapsedHeight, disabled]);
 
   const showToggle = !disabled && overflowing;
 

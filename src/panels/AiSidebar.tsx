@@ -400,6 +400,7 @@ export function AiSidebar() {
       });
 
     let acc = "";
+    let textFlush = false;
     const toolRecords: ToolCallRecord[] = [];
 
     const diagramHint = diagramCtx
@@ -441,7 +442,15 @@ export function AiSidebar() {
       callbacks: {
         onText: (d: string) => {
           acc += d;
-          updateMessage(asstId, { content: acc, streaming: true });
+          // Flush at most every 50ms — per-token commits re-render the whole
+          // message list and made fast models feel janky.
+          if (!textFlush) {
+            textFlush = true;
+            window.setTimeout(() => {
+              textFlush = false;
+              updateMessage(asstId, { content: acc, streaming: true });
+            }, 50);
+          }
         },
         onToolUpdate: (record: ToolCallRecord) => {
           const idx = toolRecords.findIndex((t) => t.id === record.id);

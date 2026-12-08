@@ -295,15 +295,25 @@ async fn ai_stream_chat(
         return Err(format!("HTTP {status}: {brief}"));
     }
     let mut buf = String::new();
+    let mut pending = String::new();
+    let mut last_flush = std::time::Instant::now();
     while let Some(chunk) = resp.chunk().await.map_err(|e| format!("stream: {e}"))? {
         buf.push_str(&String::from_utf8_lossy(&chunk));
         while let Some(pos) = buf.find('\n') {
             let line: String = buf.drain(..=pos).collect();
-            on_chunk.send(line).map_err(|e| format!("channel: {e}"))?;
+            pending.push_str(&line);
+            // Batch complete lines — one IPC roundtrip per token made fast
+            // models feel janky on the UI side.
+            if last_flush.elapsed() >= std::time::Duration::from_millis(40)
+                || pending.len() >= 8192
+            {
+                on_chunk.send(std::mem::take(&mut pending)).map_err(|e| format!("channel: {e}"))?;
+                last_flush = std::time::Instant::now();
+            }
         }
     }
-    if !buf.is_empty() {
-        on_chunk.send(buf).map_err(|e| format!("channel: {e}"))?;
+    if !pending.is_empty() {
+        on_chunk.send(pending).map_err(|e| format!("channel: {e}"))?;
     }
     Ok(())
 }
