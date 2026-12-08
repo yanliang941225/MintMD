@@ -693,7 +693,7 @@ export function AiSidebar() {
                   type="button"
                   className="ai-suggest-card"
                   title={t("ai.suggestHint")}
-                  onClick={() => setInput(`/${cmd} `)}
+                  onClick={() => void send(`/${cmd}`)}
                 >
                   <span className="ai-suggest-icon">
                     <Icon name={icon} size={14} />

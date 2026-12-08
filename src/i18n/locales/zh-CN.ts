@@ -199,7 +199,7 @@ export const zhCN = {
   "ai.suggest.diagram": "画一个用户登录的时序图",
   "ai.suggest.rewrite": "把第二节改写得更正式",
   "ai.suggest.abstract": "给当前文档写论文摘要",
-  "ai.suggestHint": "点击即填入对应 / 指令",
+  "ai.suggestHint": "点击即执行该指令",
   "ai.placeholderAgent": "让 Agent 帮你写、改、查…（/ 命令 · Enter 发送）",
   "ai.placeholderChat": "和 AI 对话…（/ 命令 · Enter 发送）",
   "ai.send": "发送",
