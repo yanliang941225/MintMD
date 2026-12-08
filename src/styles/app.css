@@ -12,8 +12,11 @@
   flex-direction: column;
   border-right: 1px solid var(--border);
   background: var(--bg-elevated);
-  min-width: 180px;
-  max-width: 420px;
+  /* Keep in sync with usePanelResize (min 200 / max 520). */
+  min-width: 200px;
+  max-width: 520px;
+  /* Anchor for the absolute resize handle on its right edge. */
+  position: relative;
 }
 
 .sidebar-tabs {
