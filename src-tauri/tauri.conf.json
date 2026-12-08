@@ -33,7 +33,7 @@
       {
         "ext": ["md", "markdown", "mdown", "mkd", "mdwn", "mdx"],
         "name": "Markdown",
-        "description": "Markdown 文档",
+        "description": "Markdown document",
         "role": "Editor",
         "rank": "Owner",
         "mimeType": "text/markdown"
@@ -41,7 +41,7 @@
       {
         "ext": ["txt"],
         "name": "Plain Text",
-        "description": "纯文本文档",
+        "description": "Plain text document",
         "role": "Editor",
         "rank": "Default",
         "mimeType": "text/plain"
