@@ -220,21 +220,31 @@ export function useShortcuts(handlers: ShortcutHandlers, overrides: KeymapOverri
           });
         }
         if (spec.id === "mark.link") {
-          if (sourceMode && src) {
-            const url = window.prompt("链接地址", "https://");
-            if (url !== null) src.wrap("[", `](${url})`, "链接文字");
-            return;
-          }
-          return runOnEditor((ed) => {
-            const prev = ed.getAttributes("link").href as string | undefined;
-            const url = window.prompt("链接地址", prev || "https://");
+          const liveEd = getLiveEditor();
+          const prev =
+            !sourceMode && liveEd
+              ? (liveEd.getAttributes("link").href as string | undefined)
+              : undefined;
+          void (async () => {
+            const { promptDlg } = await import("../lib/dialogs");
+            const url = await promptDlg(
+              "链接地址",
+              sourceMode ? "https://" : prev || "https://",
+            );
             if (url === null) return;
+            if (sourceMode && src) {
+              src.wrap("[", `](${url})`, "链接文字");
+              return;
+            }
+            const ed = getLiveEditor();
+            if (!ed) return;
             if (url === "") {
               ed.chain().focus().extendMarkRange("link").unsetLink().run();
               return;
             }
             ed.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
-          });
+          })();
+          return;
         }
 
         // --- inserts ---

@@ -8,6 +8,7 @@ import {
   normalizeBinding,
 } from "../app/keymap";
 import { ACTION_SPECS } from "../app/action-specs";
+import { confirmDlg } from "../lib/dialogs";
 import { useSettings } from "../stores/settings";
 import { useUi } from "../stores/ui";
 
@@ -26,7 +27,7 @@ export function ShortcutsSettings() {
   // Capture keystrokes while recording
   useEffect(() => {
     if (!recordingId) return;
-    const onKey = (e: KeyboardEvent) => {
+    const onKey = async (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
       if (e.key === "Escape") {
@@ -43,7 +44,7 @@ export function ShortcutsSettings() {
       }
       const conflict = findConflict(binding, recordingId, overrides);
       if (conflict) {
-        const ok = window.confirm(
+        const ok = await confirmDlg(
           t("shortcuts.conflict", {
             key: displayBinding(binding),
             label: t(conflict.label as MessageKey),

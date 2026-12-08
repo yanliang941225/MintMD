@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { OpenFile } from "../types";
 import { readTextFile, writeTextFile } from "../lib/tauri";
+import { confirmDlg } from "../lib/dialogs";
 import { useSettings as useSettingsStorage } from "./settings";
 
 function uid(): string {
@@ -100,7 +101,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       } else {
         // Never silently discard unsaved work.
         const label = file.path ?? file.name;
-        const ok = window.confirm(`「${label}」有未保存的修改，仍要关闭吗？`);
+        const ok = await confirmDlg(`「${label}」有未保存的修改，仍要关闭吗？`);
         if (!ok) return;
       }
     }

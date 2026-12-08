@@ -1043,20 +1043,30 @@ pub fn run() {
     }
 
     app.run(|handle, event| {
-        // macOS: Finder "Open With" / default-app double-click arrives here.
-        // RunEvent::Opened only exists on Apple/Android targets — keep the
-        // match behind cfg so Linux/Windows builds still compile.
-        #[cfg(any(target_os = "macos", target_os = "ios", target_os = "android"))]
-        if let tauri::RunEvent::Opened { urls } = event {
-            for url in urls {
-                if let Ok(path) = url.to_file_path() {
-                    emit_open_file(handle, path);
+        match event {
+            // macOS: Finder "Open With" / default-app double-click arrives here.
+            // RunEvent::Opened only exists on Apple/Android targets — keep the
+            // arm behind cfg so Linux/Windows builds still compile.
+            #[cfg(any(target_os = "macos", target_os = "ios", target_os = "android"))]
+            tauri::RunEvent::Opened { urls } => {
+                for url in urls {
+                    if let Ok(path) = url.to_file_path() {
+                        emit_open_file(handle, path);
+                    }
                 }
             }
-        }
-        #[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "android")))]
-        {
-            let _ = (handle, event);
+            // Last window destroyed → quit. macOS keeps the process alive
+            // after the final window closes (dock icon lingers); a single
+            // window editor should exit with it.
+            tauri::RunEvent::WindowEvent {
+                event: tauri::WindowEvent::Destroyed,
+                ..
+            } => {
+                if handle.webview_windows().is_empty() {
+                    handle.exit(0);
+                }
+            }
+            _ => {}
         }
     });
 }

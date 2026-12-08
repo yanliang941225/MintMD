@@ -8,6 +8,7 @@ import {
 } from "../lib/tauri";
 import { useWorkspace } from "../stores/workspace";
 import { useUi } from "../stores/ui";
+import { promptDlg } from "../lib/dialogs";
 import { Icon } from "../ui/Icon";
 
 async function pickFolder(): Promise<string | null> {
@@ -191,7 +192,7 @@ export function FileTree() {
                 type="button"
                 className="ghost-btn"
                 onClick={async () => {
-                  const name = window.prompt(t("prompt.newFile"), "untitled.md");
+                  const name = await promptDlg(t("prompt.newFile"), "untitled.md");
                   if (!name || !workspacePath) return;
                   const path = `${workspacePath.replace(/[/\\]$/, "")}/${name}`;
                   await openPath(path).catch(() => {
@@ -211,7 +212,7 @@ export function FileTree() {
                 type="button"
                 className="ghost-btn"
                 onClick={async () => {
-                  const name = window.prompt(t("prompt.newFolder"), "new-folder");
+                  const name = await promptDlg(t("prompt.newFolder"), "new-folder");
                   if (!name || !workspacePath) return;
                   await createDirectory(
                     `${workspacePath.replace(/[/\\]$/, "")}/${name}`,

@@ -36,6 +36,7 @@ import {
 import { WebClipper } from "./panels/WebClipper";
 import { UpdateBanner } from "./ui/UpdateBanner";
 import { checkForUpdates } from "./lib/updater";
+import { confirmDlg } from "./lib/dialogs";
 import { HelpPanel } from "./panels/HelpPanel";
 import { ImportDialog } from "./panels/ImportDialog";
 import { WhiteboardEditor } from "./panels/WhiteboardEditor";
@@ -144,7 +145,7 @@ function AppInner() {
     const target = id ?? useWorkspace.getState().getActive()?.id;
     if (target) await useWorkspace.getState().closeFile(target);
     if (useWorkspace.getState().files.length === 0) {
-      if (window.confirm(translate(getLocale(), "app.quitConfirm"))) {
+      if (await confirmDlg(translate(getLocale(), "app.quitConfirm"))) {
         try {
           const { getCurrentWindow } = await import("@tauri-apps/api/window");
           await getCurrentWindow().close();
@@ -193,11 +194,11 @@ function AppInner() {
     void (async () => {
       try {
         const { getCurrentWindow } = await import("@tauri-apps/api/window");
-        unlisten = await getCurrentWindow().onCloseRequested((event) => {
+        unlisten = await getCurrentWindow().onCloseRequested(async (event) => {
           const dirty = useWorkspace.getState().files.some((f) => f.dirty);
           if (
             dirty &&
-            !window.confirm(translate(getLocale(), "app.dirtyQuitConfirm"))
+            !(await confirmDlg(translate(getLocale(), "app.dirtyQuitConfirm")))
           ) {
             event.preventDefault();
           }
