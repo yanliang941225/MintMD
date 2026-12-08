@@ -628,6 +628,11 @@
   z-index: 200;
 }
 
+/* Help opens from About inside settings — must stack above the settings modal. */
+.help-backdrop {
+  z-index: 210;
+}
+
 .modal {
   width: min(560px, calc(100vw - 32px));
   max-height: min(80vh, 720px);
