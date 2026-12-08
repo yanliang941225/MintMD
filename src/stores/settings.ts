@@ -134,6 +134,19 @@ export const useSettings = create<SettingsState>((set, get) => ({
           if (ai.chatQueue.mode === "chat") ai.chatQueue.mode = "insert";
           migrations.add("insert-mode-default-on");
         }
+        if (!migrations.has("de-ai-skill-default")) {
+          // 去 AI 味道 ships on for everyone — one-shot install.
+          if (!ai.extensions.skills.some((s) => s.id === "skill-de-ai")) {
+            const tpl = BUILTIN_SKILLS.find((s) => s.id === "skill-de-ai");
+            if (tpl) {
+              ai.extensions.skills = [
+                ...ai.extensions.skills,
+                { ...tpl, enabled: true },
+              ];
+            }
+          }
+          migrations.add("de-ai-skill-default");
+        }
         if (!migrations.has("extensions-start-clean")) {
           // Older builds auto-seeded the catalog on first run, which made the
           // page look pre-installed. Drop those seeds once — the user installs

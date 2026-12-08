@@ -37,6 +37,29 @@ describe("recommended presets", () => {
   });
 });
 
+describe("de-AI skill defaults", () => {
+  it("ships 去 AI 味道 installed and enabled by default", async () => {
+    const { DEFAULT_AI_SETTINGS, BUILTIN_SKILLS } = await import("../../types");
+    const installed = DEFAULT_AI_SETTINGS.extensions.skills.find(
+      (s) => s.id === "skill-de-ai",
+    );
+    expect(installed).toBeTruthy();
+    expect(installed?.enabled).toBe(true);
+    expect(installed?.builtin).toBe(true);
+    const catalog = BUILTIN_SKILLS.find((s) => s.id === "skill-de-ai");
+    expect(catalog?.enabled).toBe(true);
+    expect(catalog?.content.length).toBeGreaterThan(100);
+  });
+
+  it("injects the de-AI rules into the system prompt", async () => {
+    const { DEFAULT_AI_SETTINGS } = await import("../../types");
+    const prompt = skillsToPrompt(DEFAULT_AI_SETTINGS.extensions.skills);
+    expect(prompt).toContain("去 AI 味道技能");
+    expect(prompt).toContain("翻案腔");
+    expect(prompt).toContain("不作为改写理由");
+  });
+});
+
 describe("queue & insert mode defaults", () => {
   it("ships queue enabled in insert mode by default", async () => {
     const { DEFAULT_AI_SETTINGS } = await import("../../types");
