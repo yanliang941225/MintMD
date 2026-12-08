@@ -64,9 +64,13 @@ function Field(props: {
   label: string;
   children: React.ReactNode;
   checkbox?: boolean;
+  /** Span the full grid row (wide controls like the model list). */
+  full?: boolean;
 }) {
   return (
-    <label className={`field${props.checkbox ? " checkbox" : ""}`}>
+    <label
+      className={`field${props.checkbox ? " checkbox" : ""}${props.full ? " field-full" : ""}`}
+    >
       {!props.checkbox && <span>{props.label}</span>}
       {props.checkbox ? (
         <>
@@ -178,7 +182,7 @@ function ModelEditor({
             )}
           </div>
         </Field>
-        <Field label={t("models.modelList")}>
+        <Field label={t("models.modelList")} full>
           <div className="model-list">
             {profile.models.map((m, i) => (
               <div key={m.id} className="model-row">

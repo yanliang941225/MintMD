@@ -707,6 +707,17 @@
   color: var(--fg);
   outline: none;
   font-family: var(--font-ui);
+  min-width: 0;
+}
+
+/* Sliders fill their cell without the input chrome. */
+.field input[type="range"] {
+  width: 100%;
+  min-width: 0;
+  border: none;
+  padding: 0;
+  background: transparent;
+  accent-color: var(--accent);
 }
 
 /* selects share the chrome but use background-color so the chevron shows */
@@ -1331,8 +1342,20 @@ select:focus {
 
 .model-card-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* minmax(0, 1fr): columns must be able to shrink below their content's
+     intrinsic width — plain 1fr = minmax(auto, 1fr) overflows the card. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px 14px;
+}
+
+/* Grid items shrink with their column instead of pushing it wider. */
+.model-card-grid > * {
+  min-width: 0;
+}
+
+/* The model list is the widest control — give it the full row. */
+.model-card-grid > .field-full {
+  grid-column: 1 / -1;
 }
 
 /* Tool call cards */
@@ -2108,6 +2131,7 @@ select:focus {
 
 .key-row input {
   flex: 1;
+  min-width: 0;
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 7px 10px;
@@ -2115,6 +2139,12 @@ select:focus {
   color: var(--fg);
   font-family: var(--font-mono);
   font-size: 12px;
+}
+
+/* The save/clear button must never be crushed into a vertical strip. */
+.key-row button {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .key-mask {
