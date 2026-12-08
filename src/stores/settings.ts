@@ -19,13 +19,16 @@ import {
 import type { ModelEntry, ModelProfile } from "../types";
 
 const SETTINGS_KEY = "settings";
+/** Single-flight hydration — StrictMode fires effects twice. */
+let initInFlight: Promise<boolean> | null = null;
 const AI_KEY = "ai";
 
 interface SettingsState {
   ready: boolean;
   settings: AppSettings;
   ai: AiSettings;
-  init: () => Promise<void>;
+  /** Hydrate from disk. Resolves `true` when saved settings existed. */
+  init: () => Promise<boolean>;
   setSetting: <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => void;
   setTheme: (theme: ThemeMode) => void;
   setAi: (patch: Partial<AiSettings>) => void;
@@ -83,148 +86,159 @@ export const useSettings = create<SettingsState>((set, get) => ({
   ai: DEFAULT_AI_SETTINGS,
   resolvedTheme: "light",
 
-  init: async () => {
-    const [saved, savedAi] = await Promise.all([
-      loadJson<Partial<AppSettings>>(SETTINGS_KEY),
-      loadJson<Partial<AiSettings>>(AI_KEY),
-    ]);
-    const settings = { ...DEFAULT_SETTINGS, ...saved };
-    // Old default 1.75 felt loose; adopt the tighter default once.
-    if (saved?.lineHeight === 1.75) settings.lineHeight = DEFAULT_SETTINGS.lineHeight;
-    const ai: AiSettings = {
-      ...DEFAULT_AI_SETTINGS,
-      ...savedAi,
-      profiles: (savedAi?.profiles?.length
-        ? savedAi.profiles.map(upgradeProfile)
-        : DEFAULT_AI_SETTINGS.profiles.map((p) => ({ ...p, models: p.models.map((m) => ({ ...m })) }))),
-      permissions: {
-        ...DEFAULT_AI_SETTINGS.permissions,
-        ...(savedAi?.permissions ?? {}),
-      },
-      extensions: {
-        mcpServers: savedAi?.extensions?.mcpServers ?? DEFAULT_AI_SETTINGS.extensions.mcpServers,
-        skills: savedAi?.extensions?.skills ?? DEFAULT_AI_SETTINGS.extensions.skills,
-      },
-      imageHost: {
-        ...DEFAULT_AI_SETTINGS.imageHost,
-        ...(savedAi?.imageHost ?? {}),
-        configs: {
-          ...DEFAULT_AI_SETTINGS.imageHost.configs,
-          ...(savedAi?.imageHost?.configs ?? {}),
-        },
-      },
-    };
-
-    // One-shot defaults migrations. Run once per id, then remember.
-    // Turning a default on must not fight a later, explicit user choice.
-    const migrations = new Set(ai.migrations ?? []);
-    if (!migrations.has("agent-mode-default-on")) {
-      if (savedAi && savedAi.agentMode === false) ai.agentMode = true;
-      migrations.add("agent-mode-default-on");
-    }
-    if (!migrations.has("extensions-start-clean")) {
-      // Older builds auto-seeded the catalog on first run, which made the
-      // page look pre-installed. Drop those seeds once — the user installs
-      // from the catalog on purpose. Custom entries (other ids) are kept.
-      if (savedAi) {
-        const seedMcp = new Set(RECOMMENDED_MCP.map((s) => s.id));
-        const seedSkills = new Set(BUILTIN_SKILLS.map((s) => s.id));
-        ai.extensions = {
-          ...ai.extensions,
-          mcpServers: ai.extensions.mcpServers.filter((s) => !seedMcp.has(s.id)),
-          skills: ai.extensions.skills.filter((s) => !seedSkills.has(s.id)),
+  init: () => {
+    // StrictMode (always on) runs effects twice — share one hydration so
+    // a second run cannot overwrite state with a stale read.
+    if (!initInFlight) {
+      initInFlight = (async () => {
+        const [saved, savedAi] = await Promise.all([
+          loadJson<Partial<AppSettings>>(SETTINGS_KEY),
+          loadJson<Partial<AiSettings>>(AI_KEY),
+        ]);
+        const settings = { ...DEFAULT_SETTINGS, ...saved };
+        // Old default 1.75 felt loose; adopt the tighter default once.
+        if (saved?.lineHeight === 1.75) settings.lineHeight = DEFAULT_SETTINGS.lineHeight;
+        const ai: AiSettings = {
+          ...DEFAULT_AI_SETTINGS,
+          ...savedAi,
+          profiles: (savedAi?.profiles?.length
+            ? savedAi.profiles.map(upgradeProfile)
+            : DEFAULT_AI_SETTINGS.profiles.map((p) => ({ ...p, models: p.models.map((m) => ({ ...m })) }))),
+          permissions: {
+            ...DEFAULT_AI_SETTINGS.permissions,
+            ...(savedAi?.permissions ?? {}),
+          },
+          extensions: {
+            mcpServers: savedAi?.extensions?.mcpServers ?? DEFAULT_AI_SETTINGS.extensions.mcpServers,
+            skills: savedAi?.extensions?.skills ?? DEFAULT_AI_SETTINGS.extensions.skills,
+          },
+          imageHost: {
+            ...DEFAULT_AI_SETTINGS.imageHost,
+            ...(savedAi?.imageHost ?? {}),
+            configs: {
+              ...DEFAULT_AI_SETTINGS.imageHost.configs,
+              ...(savedAi?.imageHost?.configs ?? {}),
+            },
+          },
         };
-      }
-      migrations.add("extensions-start-clean");
-    }
-    if (!migrations.has("models-start-clean")) {
-      // Older builds seeded OpenAI/Anthropic demo profiles with no keys —
-      // a list of models that cannot run. Drop the seeds once.
-      if (savedAi) {
-        const seedIds = new Set(["openai-default", "anthropic-default"]);
-        ai.profiles = ai.profiles.filter((p) => !seedIds.has(p.id));
-        if (!ai.profiles.some((p) => p.id === ai.activeProfileId)) {
-          ai.activeProfileId = ai.profiles[0]?.id ?? "";
-        }
-      }
-      migrations.add("models-start-clean");
-    }
-    if (migrations.size !== (ai.migrations?.length ?? 0)) {
-      ai.migrations = [...migrations];
-    }
 
-    // Hydrate image-host secrets (OSS secret keys, tokens) from the keychain.
-    for (const [hostId, cfg] of Object.entries(ai.imageHost.configs)) {
-      try {
-        const secret = await secretGet(`host:${hostId}`);
-        if (secret) {
-          // secret is a JSON map of secret field values
-          const parsed = JSON.parse(secret) as Record<string, string>;
-          (ai.imageHost.configs as Record<string, Record<string, unknown>>)[hostId] =
-            { ...(cfg ?? {}), ...parsed };
+        // One-shot defaults migrations. Run once per id, then remember.
+        // Turning a default on must not fight a later, explicit user choice.
+        const migrations = new Set(ai.migrations ?? []);
+        if (!migrations.has("agent-mode-default-on")) {
+          if (savedAi && savedAi.agentMode === false) ai.agentMode = true;
+          migrations.add("agent-mode-default-on");
         }
-      } catch {
-        /* ignore */
-      }
-    }
-
-    // Hydrate API keys from the OS keychain; migrate any legacy plaintext.
-    for (const profile of ai.profiles) {
-      let key = "";
-      try {
-        key = await secretGet(profile.id);
-      } catch {
-        /* keychain unavailable — leave empty */
-      }
-      // Legacy: older builds stored the key inside the JSON config.
-      const legacy = (profile as unknown as { apiKey?: string }).apiKey;
-      if (!key && looksLikeSecret(legacy)) {
-        key = legacy;
-        try {
-          await secretSet(profile.id, key);
-        } catch {
-          /* keep in-memory only */
+        if (!migrations.has("extensions-start-clean")) {
+          // Older builds auto-seeded the catalog on first run, which made the
+          // page look pre-installed. Drop those seeds once — the user installs
+          // from the catalog on purpose. Custom entries (other ids) are kept.
+          if (savedAi) {
+            const seedMcp = new Set(RECOMMENDED_MCP.map((s) => s.id));
+            const seedSkills = new Set(BUILTIN_SKILLS.map((s) => s.id));
+            ai.extensions = {
+              ...ai.extensions,
+              mcpServers: ai.extensions.mcpServers.filter((s) => !seedMcp.has(s.id)),
+              skills: ai.extensions.skills.filter((s) => !seedSkills.has(s.id)),
+            };
+          }
+          migrations.add("extensions-start-clean");
         }
-      }
-      profile.apiKey = key;
-      profile.hasKey = !!key;
-      profile.apiKeyLast4 = key ? maskKey(key).replace(/^…/, "") : "";
-    }
-    // Persist a scrubbed copy immediately so plaintext does not linger on disk.
-    void saveJson(AI_KEY, scrubAiForDisk(ai));
-    const resolvedTheme = resolveTheme(settings.theme);
-    applyTheme(resolvedTheme);
-    applyEyeCare(settings.eyeCare);
-    document.documentElement.setAttribute("data-writing-style", String(settings.writingStyle));
-    document.documentElement.style.setProperty(
-      "--editor-font-size",
-      `${settings.fontSize}px`,
-    );
-    document.documentElement.style.setProperty(
-      "--editor-line-height",
-      String(settings.lineHeight),
-    );
-    document.documentElement.style.setProperty(
-      "--editor-font-family",
-      settings.fontFamily,
-    );
-    set({ settings, ai, resolvedTheme, ready: true });
+        if (!migrations.has("models-start-clean")) {
+          // Older builds seeded OpenAI/Anthropic demo profiles with no keys —
+          // a list of models that cannot run. Drop the seeds once.
+          if (savedAi) {
+            const seedIds = new Set(["openai-default", "anthropic-default"]);
+            ai.profiles = ai.profiles.filter((p) => !seedIds.has(p.id));
+            if (!ai.profiles.some((p) => p.id === ai.activeProfileId)) {
+              ai.activeProfileId = ai.profiles[0]?.id ?? "";
+            }
+          }
+          migrations.add("models-start-clean");
+        }
+        if (migrations.size !== (ai.migrations?.length ?? 0)) {
+          ai.migrations = [...migrations];
+        }
 
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    media.addEventListener("change", () => {
-      const { settings: s } = get();
-      if (s.theme === "system") {
-        const t = resolveTheme("system");
-        applyTheme(t);
-        set({ resolvedTheme: t });
-      }
-    });
+        // Hydrate image-host secrets (OSS secret keys, tokens) from the keychain.
+        for (const [hostId, cfg] of Object.entries(ai.imageHost.configs)) {
+          try {
+            const secret = await secretGet(`host:${hostId}`);
+            if (secret) {
+              // secret is a JSON map of secret field values
+              const parsed = JSON.parse(secret) as Record<string, string>;
+              (ai.imageHost.configs as Record<string, Record<string, unknown>>)[hostId] =
+                { ...(cfg ?? {}), ...parsed };
+            }
+          } catch {
+            /* ignore */
+          }
+        }
+
+        // Hydrate API keys from the OS keychain; migrate any legacy plaintext.
+        for (const profile of ai.profiles) {
+          let key = "";
+          try {
+            key = await secretGet(profile.id);
+          } catch {
+            /* keychain unavailable — leave empty */
+          }
+          // Legacy: older builds stored the key inside the JSON config.
+          const legacy = (profile as unknown as { apiKey?: string }).apiKey;
+          if (!key && looksLikeSecret(legacy)) {
+            key = legacy;
+            try {
+              await secretSet(profile.id, key);
+            } catch {
+              /* keep in-memory only */
+            }
+          }
+          profile.apiKey = key;
+          profile.hasKey = !!key;
+          profile.apiKeyLast4 = key ? maskKey(key).replace(/^…/, "") : "";
+        }
+        // Persist a scrubbed copy immediately so plaintext does not linger on disk.
+        void saveJson(AI_KEY, scrubAiForDisk(ai));
+        const resolvedTheme = resolveTheme(settings.theme);
+        applyTheme(resolvedTheme);
+        applyEyeCare(settings.eyeCare);
+        document.documentElement.setAttribute("data-writing-style", String(settings.writingStyle));
+        document.documentElement.style.setProperty(
+          "--editor-font-size",
+          `${settings.fontSize}px`,
+        );
+        document.documentElement.style.setProperty(
+          "--editor-line-height",
+          String(settings.lineHeight),
+        );
+        document.documentElement.style.setProperty(
+          "--editor-font-family",
+          settings.fontFamily,
+        );
+        set({ settings, ai, resolvedTheme, ready: true });
+
+        const media = window.matchMedia("(prefers-color-scheme: dark)");
+        media.addEventListener("change", () => {
+          const { settings: s } = get();
+          if (s.theme === "system") {
+            const t = resolveTheme("system");
+            applyTheme(t);
+            set({ resolvedTheme: t });
+          }
+        });
+        return !!saved;
+      })();
+    }
+    return initInFlight;
   },
 
   setSetting: (key, value) => {
     const settings = { ...get().settings, [key]: value };
     set({ settings });
-    void saveJson(SETTINGS_KEY, settings);
+    // Never persist before hydration — a pre-ready write would overwrite
+    // the user's saved settings with in-memory defaults (the first-launch
+    // bootstrap races init otherwise).
+    if (get().ready) void saveJson(SETTINGS_KEY, settings);
     if (key === "theme") {
       const t = resolveTheme(value as ThemeMode);
       applyTheme(t);

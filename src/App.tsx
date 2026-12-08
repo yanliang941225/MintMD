@@ -219,11 +219,23 @@ function AppInner() {
     defaultWidth: 240,
   });
 
+  // Hydrate settings first — anything that persists settings must wait
+  // for this, or it would overwrite the saved values with defaults.
+  const bootstrapped = useRef(false);
   useEffect(() => {
-    void initSettings().then(() => {
+    void initSettings().then((hadSaved) => {
       useUi
         .getState()
         .setViewMode(useSettings.getState().settings.viewMode);
+      // Open a blank document once hydration is done (guard StrictMode
+      // double-run). First launch has no saved mode — start in write so
+      // the blank doc is immediately editable.
+      if (bootstrapped.current) return;
+      bootstrapped.current = true;
+      if (useWorkspace.getState().files.length === 0) {
+        useWorkspace.getState().openNew();
+        if (!hadSaved) setViewMode("write");
+      }
     });
   }, [initSettings]);
 
@@ -371,17 +383,6 @@ function AppInner() {
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
   }, [statusStyleOpen, fileMenuOpen]);
-
-  // Open a blank document on first launch (guard StrictMode double-run)
-  const bootstrapped = useRef(false);
-  useEffect(() => {
-    if (bootstrapped.current) return;
-    bootstrapped.current = true;
-    if (useWorkspace.getState().files.length === 0) {
-      useWorkspace.getState().openNew();
-      setViewMode("write");
-    }
-  }, []);
 
   const onContentChange = useCallback((id: string, md: string) => {
     const { files } = useWorkspace.getState();
