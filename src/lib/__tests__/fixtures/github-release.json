@@ -1,0 +1,31 @@
+{
+  "tag_name": "v0.2.0",
+  "name": "MintMD 0.2.0",
+  "body": "### 新增\n- 网页剪藏快捷入口\n\n### 修复\n- 表格外框丢失",
+  "html_url": "https://github.com/yanliang941225/MintMD/releases/tag/v0.2.0",
+  "published_at": "2026-01-15T08:00:00Z",
+  "draft": false,
+  "prerelease": false,
+  "assets": [
+    {
+      "name": "MintMD_0.2.0_universal.dmg",
+      "browser_download_url": "https://github.com/yanliang941225/MintMD/releases/download/v0.2.0/MintMD_0.2.0_universal.dmg",
+      "size": 17825792
+    },
+    {
+      "name": "MintMD_0.2.0_x64-setup.exe",
+      "browser_download_url": "https://github.com/yanliang941225/MintMD/releases/download/v0.2.0/MintMD_0.2.0_x64-setup.exe",
+      "size": 9437184
+    },
+    {
+      "name": "MintMD_0.2.0_amd64.AppImage",
+      "browser_download_url": "https://github.com/yanliang941225/MintMD/releases/download/v0.2.0/MintMD_0.2.0_amd64.AppImage",
+      "size": 86000000
+    },
+    {
+      "name": "MintMD_0.2.0_arm64.deb",
+      "browser_download_url": "https://github.com/yanliang941225/MintMD/releases/download/v0.2.0/MintMD_0.2.0_arm64.deb",
+      "size": 9200000
+    }
+  ]
+}

@@ -1060,3 +1060,17 @@ pub fn run() {
         }
     });
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn app_version_is_semver_shaped() {
+        let v = app_version();
+        assert!(!v.is_empty());
+        let parts: Vec<&str> = v.split('.').collect();
+        assert!(parts.len() >= 2, "version should look like x.y[.z]: {v}");
+        assert!(parts.iter().all(|p| p.chars().all(|c| c.is_ascii_digit())));
+    }
+}

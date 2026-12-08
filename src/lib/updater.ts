@@ -23,6 +23,16 @@ export function isNewer(candidate: string, current: string): boolean {
   return false;
 }
 
+/** The banner shows until the user skips that version (or a newer one lands). */
+export function shouldShowUpdateBanner(
+  info: UpdateInfo | null,
+  skipped: string,
+): boolean {
+  if (!info) return false;
+  if (skipped && !isNewer(info.version, skipped)) return false;
+  return true;
+}
+
 /**
  * Check the GitHub Releases feed for a version newer than the running one.
  * Returns `null` when there is nothing to update (up to date, no repo, no
@@ -38,7 +48,12 @@ export async function checkForUpdates(repo: string): Promise<UpdateInfo | null> 
   const res = await invoke<{ status: number; body: string }>("http_request", {
     url: `https://api.github.com/repos/${slug}/releases/latest`,
     method: "GET",
-    headers: { Accept: "application/vnd.github+json" },
+    // GitHub rejects requests without a User-Agent (403), and reqwest
+    // sends none by default — set it explicitly.
+    headers: {
+      Accept: "application/vnd.github+json",
+      "User-Agent": `MintMD/${current}`,
+    },
     body: "",
     timeoutSec: 15,
   });

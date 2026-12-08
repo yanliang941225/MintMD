@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useI18n } from "../i18n";
 import { useSettings } from "../stores/settings";
 import { useUi } from "../stores/ui";
-import { downloadUpdate, isNewer } from "../lib/updater";
+import { downloadUpdate, shouldShowUpdateBanner } from "../lib/updater";
 import { Icon } from "./Icon";
 
 /**
@@ -18,8 +18,7 @@ export function UpdateBanner() {
   const [busy, setBusy] = useState(false);
 
   if (!info) return null;
-  // A version the user already skipped stays hidden until a newer one lands.
-  if (skipped && !isNewer(info.version, skipped)) return null;
+  if (!shouldShowUpdateBanner(info, skipped)) return null;
 
   const skip = () => {
     useSettings.getState().setSetting("updateSkippedVersion", info.version);
