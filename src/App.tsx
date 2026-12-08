@@ -1256,7 +1256,7 @@ function AppInner() {
         }}
       />
       <HelpPanel open={helpOpen} onClose={() => setHelpOpen(false)} />
-      <SettingsPage />
+      <SettingsPage onOpenHelp={() => setHelpOpen(true)} />
       {ui.toast && (
         <div className="toast">
           {ui.toast}

@@ -1049,7 +1049,7 @@ function ExtensionsSection() {
 
 /* ============================ Shell ============================ */
 
-export function SettingsPage() {
+export function SettingsPage({ onOpenHelp }: { onOpenHelp?: () => void }) {
   const open = useUi((s) => s.settingsOpen);
   const setOpen = useUi((s) => s.setSettingsOpen);
   const { settings, setSetting, resolvedTheme, setTheme } = useSettings();
@@ -1238,11 +1238,85 @@ export function SettingsPage() {
         return <ExtensionsSection />;
       case "about":
         return (
-          <p className="about-text">
-            {t("settings.aboutText")}
-            <br />
-            Tauri 2 · React · TipTap
-          </p>
+          <div className="about-page">
+            <div className="about-hero">
+              <div className="about-logo" aria-hidden="true">M</div>
+              <div className="about-hero-text">
+                <div className="about-name">
+                  MintMD <span className="about-version">v0.1.0</span>
+                </div>
+                <div className="about-tagline">{t("settings.aboutText")}</div>
+              </div>
+            </div>
+
+            <div className="about-highlights">
+              <div className="about-hl">{t("about.local")}</div>
+              <div className="about-hl">{t("about.free")}</div>
+              <div className="about-hl">{t("about.secure")}</div>
+            </div>
+
+            <div className="about-actions">
+              <button
+                type="button"
+                className="primary-btn"
+                onClick={() => onOpenHelp?.()}
+              >
+                {t("about.openHelp")}
+              </button>
+              <button
+                type="button"
+                className="ghost-btn"
+                onClick={() => setCat("shortcuts")}
+              >
+                {t("about.viewShortcuts")}
+              </button>
+            </div>
+
+            <div className="about-section">
+              <div className="about-section-title">{t("about.features")}</div>
+              <div className="about-chips">
+                {[
+                  t("about.f1"),
+                  t("about.f2"),
+                  t("about.f3"),
+                  t("about.f4"),
+                  t("about.f5"),
+                  t("about.f6"),
+                  t("about.f7"),
+                  t("about.f8"),
+                ].map((s) => (
+                  <span key={s} className="about-chip">
+                    {s}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="about-section">
+              <div className="about-section-title">{t("about.techStack")}</div>
+              <div className="about-chips">
+                {[
+                  "Tauri 2",
+                  "React",
+                  "TypeScript",
+                  "TipTap",
+                  "KaTeX",
+                  "Mermaid",
+                  "ECharts",
+                  "Excalidraw",
+                ].map((s) => (
+                  <span key={s} className="about-chip is-quiet">
+                    {s}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="about-section">
+              <div className="about-section-title">{t("about.platform")}</div>
+              <div className="about-platform">Windows · macOS · Linux</div>
+            </div>
+          </div>
         );
     }
   }, [cat, settings, setSetting, resolvedTheme, setTheme, t, locale, setLocale]);
