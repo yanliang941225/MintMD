@@ -428,6 +428,8 @@ export const zhCN = {
   "about.f8": "夜读模式",
   "about.techStack": "技术栈",
   "about.platform": "支持平台",
+  "about.repo": "开源地址",
+  "about.repoHint": "免费开源 · 欢迎 Star 与 Issue 反馈",
   "settings.close": "关闭设置",
 
   /* shortcuts settings */

@@ -427,6 +427,8 @@ export const enUS: Record<MessageKey, string> = {
   "about.f8": "Night reading",
   "about.techStack": "Tech stack",
   "about.platform": "Platforms",
+  "about.repo": "Open source",
+  "about.repoHint": "Free and open source · stars and issues welcome",
   "settings.close": "Close settings",
 
   /* shortcuts settings */

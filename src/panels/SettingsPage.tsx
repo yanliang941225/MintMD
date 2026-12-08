@@ -8,6 +8,7 @@ import {
 } from "../i18n";
 import { useSettings } from "../stores/settings";
 import { useUi } from "../stores/ui";
+import { DEFAULT_GITHUB_REPO } from "../lib/updater";
 import {
   MODEL_TEMPLATES,
   WRITING_STYLES,
@@ -1320,6 +1321,24 @@ export function SettingsPage({ onOpenHelp }: { onOpenHelp?: () => void }) {
             <div className="about-section">
               <div className="about-section-title">{t("about.platform")}</div>
               <div className="about-platform">Windows · macOS · Linux</div>
+            </div>
+
+            <div className="about-section">
+              <div className="about-section-title">{t("about.repo")}</div>
+              <button
+                type="button"
+                className="about-link"
+                onClick={() => {
+                  void import("@tauri-apps/api/core").then(({ invoke }) =>
+                    invoke("open_external", {
+                      target: `https://github.com/${DEFAULT_GITHUB_REPO}`,
+                    }),
+                  );
+                }}
+              >
+                github.com/{DEFAULT_GITHUB_REPO}
+              </button>
+              <div className="update-hint">{t("about.repoHint")}</div>
             </div>
           </div>
         );
