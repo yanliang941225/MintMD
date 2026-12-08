@@ -26,6 +26,7 @@ export interface ShortcutHandlers {
   toggleSidebar: () => void;
   toggleAi: () => void;
   insertImage: () => void;
+  openClipper: () => void;
   getSource: () => SourceEditorHandle | null;
   /** True when the editable surface is markdown source (源码/分栏). */
   isSourceMode: () => boolean;
@@ -122,6 +123,8 @@ export function useShortcuts(handlers: ShortcutHandlers, overrides: KeymapOverri
             return h.toggleAi();
           case "insert.image":
             return h.insertImage();
+          case "clip.webClip":
+            return h.openClipper();
         }
 
         // --- undo / redo ---

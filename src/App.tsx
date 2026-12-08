@@ -494,6 +494,7 @@ function AppInner() {
         ui.setLeftPanel(ui.leftPanel === "hidden" ? "files" : "hidden"),
       toggleAi: () => ui.toggleAi(),
       insertImage: () => void handleInsertImage(),
+      openClipper: () => setClipOpen(true),
       getSource: () => sourceRef.current,
       isSourceMode: () => {
         const m = useUi.getState().viewMode;
@@ -783,6 +784,16 @@ function AppInner() {
           >
             <Icon name="typewriter" size={15} />
             <span className="tb-label">{k("act.viewTypewriterShort")}</span>
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            title={k("action.webClip", { shortcut: "⌘⇧C" })}
+            aria-label={k("act.webClipShort")}
+            onClick={() => setClipOpen(true)}
+          >
+            <Icon name="globe" size={15} />
+            <span className="tb-label">{k("act.webClipShort")}</span>
           </button>
           <button
             type="button"

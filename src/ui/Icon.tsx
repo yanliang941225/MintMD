@@ -69,7 +69,8 @@ export type IconName =
   | "shield"
   | "text"
   | "calendar"
-  | "help";
+  | "help"
+  | "globe";
 
 const P: Record<IconName, string> = {
   undo: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>',
@@ -146,6 +147,9 @@ const P: Record<IconName, string> = {
   calendar:
     '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M8 3v4"/><path d="M16 3v4"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.2 9.2a2.8 2.8 0 1 1 4 3.7c-.8.5-1.2 1-1.2 1.8"/><path d="M12 18h.01"/>',
+  // globe = web clipper (capture a page from the internet)
+  globe:
+    '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 4 9 15 15 0 0 1-4 9 15 15 0 0 1-4-9 15 15 0 0 1 4-9z"/>',
 };
 
 export interface IconProps {

@@ -58,6 +58,7 @@ export const ACTION_SPECS: ActionSpec[] = [
   { id: "insert.mathInline", label: "act.insertMathInline", group: "group.insert", defaultBinding: "Mod+Shift+M" },
   { id: "insert.mathBlock", label: "act.insertMathBlock", group: "group.insert", defaultBinding: "Mod+Shift+B" },
   { id: "insert.diagram", label: "act.insertDiagram", group: "group.insert", defaultBinding: "Mod+Shift+D" },
+  { id: "clip.webClip", label: "action.webClip", group: "group.insert", defaultBinding: "Mod+Shift+C" },
 
   // ---- 视图 ----
   { id: "view.read", label: "act.viewRead", group: "group.view", defaultBinding: "Mod+Shift+R" },
