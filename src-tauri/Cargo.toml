@@ -1,6 +1,6 @@
 [package]
 name = "mintmd"
-version = "0.3.0"
+version = "0.4.0"
 description = "MintMD — a free, beautiful, AI-powered Markdown editor"
 authors = ["MintMD contributors"]
 edition = "2021"
