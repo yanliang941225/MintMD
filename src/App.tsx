@@ -150,8 +150,10 @@ function AppInner() {
         try {
           const { getCurrentWindow } = await import("@tauri-apps/api/window");
           await getCurrentWindow().close();
-        } catch {
-          /* browser dev */
+        } catch (e) {
+          // Never swallow silently — a missing window permission here just
+          // made the quit dialog's OK do nothing.
+          console.error("close window failed", e);
         }
       }
     }
