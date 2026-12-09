@@ -167,18 +167,32 @@
   min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
-  scrollbar-width: thin;
+  /* Scroll with wheel/trackpad — no chunky bar in the titlebar. */
+  scrollbar-width: none;
   -webkit-app-region: no-drag;
   padding: 0 8px;
 }
 
 .titlebar-tabs::-webkit-scrollbar {
-  height: 3px;
+  display: none;
 }
 
-.titlebar-tabs::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: 999px;
+/* Fade the edges when tabs overflow, so it's obvious more are scrollable. */
+.titlebar-tabs.has-overflow {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 18px,
+    #000 calc(100% - 26px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 18px,
+    #000 calc(100% - 26px),
+    transparent 100%
+  );
 }
 
 .tab {
@@ -222,17 +236,17 @@
 }
 
 .titlebar-tabs.is-compact .tab-name {
-  max-width: 84px;
+  max-width: 72px;
 }
 
 .titlebar-tabs.is-tight .tab {
-  padding: 5px 6px;
+  padding: 5px 5px;
   gap: 3px;
-  font-size: 11.5px;
+  font-size: 11px;
 }
 
 .titlebar-tabs.is-tight .tab-name {
-  max-width: 52px;
+  max-width: 44px;
 }
 
 .tab-close {

@@ -85,6 +85,7 @@ function AppInner() {
   const saveTimers = useRef<Map<string, number>>(new Map());
   const lastAutoSnapshot = useRef<Map<string, number>>(new Map());
   const sourceRef = useRef<SourceEditorHandle>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
   const [imageEdit, setImageEdit] = useState<ImageEditorSource | null>(null);
   const [clipOpen, setClipOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -186,6 +187,29 @@ function AppInner() {
     }, 3000);
     return () => window.clearTimeout(timer);
   }, []);
+
+  // Tab strip overflow → fade edges so wheel-scrollable tabs stay discoverable.
+  useEffect(() => {
+    const el = tabsRef.current;
+    if (!el) return;
+    const update = () => {
+      const overflow = el.scrollWidth > el.clientWidth + 4;
+      el.classList.toggle("has-overflow", overflow);
+      el.classList.toggle("at-start", el.scrollLeft <= 2);
+      el.classList.toggle(
+        "at-end",
+        el.scrollLeft + el.clientWidth >= el.scrollWidth - 2,
+      );
+    };
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener("scroll", update);
+      ro.disconnect();
+    };
+  }, [ws.files.length]);
 
   // Window close (red button / Alt+F4 / quit) must not silently drop
   // unsaved work.
@@ -707,9 +731,10 @@ function AppInner() {
         </nav>
 
         <div
+          ref={tabsRef}
           className={`titlebar-tabs${
-            ws.files.length >= 6 ? " is-compact" : ""
-          }${ws.files.length >= 11 ? " is-tight" : ""}`}
+            ws.files.length >= 5 ? " is-compact" : ""
+          }${ws.files.length >= 8 ? " is-tight" : ""}`}
         >
           {ws.files.map((f) => (
             <button
