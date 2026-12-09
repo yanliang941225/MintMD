@@ -725,6 +725,45 @@ const CLIPPER_INIT: &str = r#"
 })();
 "#;
 
+/// Shared clipper webview builder (external URL + selection script +
+/// page-load events forwarded to the frontend).
+/// A real browser User-Agent — WKWebView's default UA makes sites like
+/// baidu.com serve an https→http redirect stub, which ATS then blocks,
+/// leaving a blank preview.
+fn clipper_user_agent() -> &'static str {
+    #[cfg(target_os = "macos")]
+    {
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15"
+    }
+    #[cfg(target_os = "windows")]
+    {
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    }
+}
+
+fn clipper_webview_builder(
+    app: &tauri::AppHandle,
+    target: tauri::Url,
+) -> tauri::webview::WebviewBuilder<tauri::Wry> {
+    use tauri::{WebviewBuilder, WebviewUrl};
+    let app_for_load = app.clone();
+    WebviewBuilder::new("clipper", WebviewUrl::External(target))
+        .user_agent(clipper_user_agent())
+        .initialization_script(CLIPPER_INIT)
+        .on_page_load(move |_webview, payload| {
+            use tauri::Emitter;
+            let state = match payload.event() {
+                tauri::webview::PageLoadEvent::Started => "loading",
+                tauri::webview::PageLoadEvent::Finished => "ready",
+            };
+            let _ = app_for_load.emit("mintmd://clipper-load", state);
+        })
+}
+
 /// Embed the clip page as a child webview covering the modal's preview
 /// area — no extra window, and the selection script runs inside it.
 #[tauri::command]
@@ -736,7 +775,7 @@ fn clip_embed(
     w: f64,
     h: f64,
 ) -> Result<(), String> {
-    use tauri::{LogicalPosition, LogicalSize, WebviewBuilder, WebviewUrl};
+    use tauri::{LogicalPosition, LogicalSize};
 
     if let Some(old) = app.get_webview("clipper") {
         let _ = old.close();
@@ -745,26 +784,78 @@ fn clip_embed(
         .get_webview_window("main")
         .ok_or("主窗口未打开")?;
     let target = url.parse::<tauri::Url>().map_err(|e| format!("非法网址: {e}"))?;
-    let app_for_load = app.clone();
     window
         .as_ref()
         .window()
         .add_child(
-            WebviewBuilder::new("clipper", WebviewUrl::External(target))
-                .initialization_script(CLIPPER_INIT)
-                .on_page_load(move |_webview, payload| {
-                    use tauri::Emitter;
-                    let state = match payload.event() {
-                        tauri::webview::PageLoadEvent::Started => "loading",
-                        tauri::webview::PageLoadEvent::Finished => "ready",
-                    };
-                    let _ = app_for_load.emit("mintmd://clipper-load", state);
-                }),
+            clipper_webview_builder(&app, target),
             LogicalPosition::new(x, y),
             LogicalSize::new(w, h),
         )
         .map_err(|e| format!("打开剪藏视图失败: {e}"))?;
     Ok(())
+}
+
+/// Dev self-test (`MINTMD_CLIP_TEST=1`): embed a clipper webview at a
+/// fixed rect, sample URL / position / size / page state for ~6s, write
+/// `/tmp/clip-test.json`, exit. Diagnoses blank or shaking previews
+/// without needing to drive the GUI.
+fn spawn_clip_self_test(app: tauri::AppHandle) {
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(2500));
+        let url = std::env::var("MINTMD_CLIP_TEST_URL")
+            .unwrap_or_else(|_| "https://www.baidu.com".into());
+        let Some(window) = app.get_webview_window("main") else {
+            let _ = std::fs::write("/tmp/clip-test.json", r#"{"error":"no main window"}"#);
+            std::process::exit(0);
+        };
+        let Ok(target) = url.parse::<tauri::Url>() else {
+            let _ = std::fs::write("/tmp/clip-test.json", r#"{"error":"bad url"}"#);
+            std::process::exit(0);
+        };
+        if let Err(e) = window.as_ref().window().add_child(
+            clipper_webview_builder(&app, target),
+            tauri::LogicalPosition::new(80.0, 120.0),
+            tauri::LogicalSize::new(800.0, 500.0),
+        ) {
+            let _ = std::fs::write("/tmp/clip-test.json", format!(r#"{{"error":"{e}"}}"#));
+            std::process::exit(0);
+        }
+
+        let mut samples: Vec<serde_json::Value> = Vec::new();
+        for i in 0..40u32 {
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            let mut s = serde_json::json!({ "t_ms": i * 150 });
+            if let Some(wv) = app.get_webview("clipper") {
+                s["url"] = serde_json::Value::String(
+                    wv.url().map(|u| u.to_string()).unwrap_or_default(),
+                );
+                if let Ok(p) = wv.position() {
+                    s["pos"] = serde_json::json!([p.x, p.y]);
+                }
+                if let Ok(sz) = wv.size() {
+                    s["size"] = serde_json::json!([sz.width, sz.height]);
+                }
+                let (tx, rx) = std::sync::mpsc::channel();
+                let js = "JSON.stringify({href:location.href,rs:document.readyState,title:document.title,len:document.body?document.body.innerHTML.length:-1,head:document.documentElement?document.documentElement.outerHTML.slice(0,160):null,res:performance.getEntriesByType('resource').length,mint:!!window.__mintClipInstalled})";
+                if wv.eval_with_callback(js, move |r| {
+                    let _ = tx.send(r);
+                }).is_ok()
+                {
+                    if let Ok(v) = rx.recv_timeout(std::time::Duration::from_millis(300)) {
+                        s["page"] = serde_json::Value::String(v);
+                    }
+                }
+            }
+            if let Ok(p) = window.outer_position() {
+                s["win"] = serde_json::json!([p.x, p.y]);
+            }
+            samples.push(s);
+        }
+        let out = serde_json::to_string_pretty(&samples).unwrap_or_else(|_| "[]".into());
+        let _ = std::fs::write("/tmp/clip-test.json", out);
+        std::process::exit(0);
+    });
 }
 
 /// Keep the embedded clip webview aligned with the preview area.
@@ -1118,6 +1209,10 @@ pub fn run() {
     let app = builder
         .build(tauri::generate_context!())
         .expect("error while running MintMD");
+
+    if std::env::var("MINTMD_CLIP_TEST").is_ok() {
+        spawn_clip_self_test(app.handle().clone());
+    }
 
     let app_handle = app.handle().clone();
 
