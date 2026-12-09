@@ -248,7 +248,10 @@ async function executeTool(
       }>("run_shell_command", {
         command: String(call.args.command ?? ""),
         cwd: host.workspacePath(),
-        timeoutSec: 30,
+        // Disk scans (du over a big home dir) routinely need minutes —
+        // 30s killed them before the AI's own `timeout N` wrapper could
+        // return partial output.
+        timeoutSec: Number(call.args.timeout_sec) || 120,
       });
       const out = [res.stdout, res.stderr].filter(Boolean).join("\n").trim();
       return (out || "(无输出)").slice(0, 4000) + `\n[exit ${res.code ?? 0}]`;

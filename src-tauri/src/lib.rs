@@ -378,7 +378,7 @@ async fn run_shell_command(
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
 
     let out = tokio::time::timeout(
-        std::time::Duration::from_secs(timeout_sec.unwrap_or(30)),
+        std::time::Duration::from_secs(timeout_sec.unwrap_or(120)),
         cmd.output(),
     )
     .await

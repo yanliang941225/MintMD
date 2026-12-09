@@ -112,12 +112,16 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
     schema: {
       name: "run_command",
       description:
-        "在用户机器上执行 shell 命令（受权限控制）。仅在必要时使用，并说明目的。",
+        "在用户机器上执行 shell 命令（受权限控制）。仅在必要时使用，并说明目的。默认 120 秒超时；磁盘扫描等长命令请传更大的 timeout_sec（如 300），或在命令内用 `timeout N cmd` 限制——到点会返回已产生的输出而不是整体失败。",
       parameters: {
         type: "object",
         properties: {
           command: { type: "string", description: "要执行的命令" },
           purpose: { type: "string", description: "为什么需要执行此命令" },
+          timeout_sec: {
+            type: "number",
+            description: "超时秒数，默认 120；大目录扫描建议 300",
+          },
         },
         required: ["command"],
       },
