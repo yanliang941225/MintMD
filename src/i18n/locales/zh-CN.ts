@@ -412,6 +412,7 @@ export const zhCN = {
   "update.found": "发现新版本 {version}",
   "update.download": "下载更新",
   "update.downloading": "正在下载…",
+  "update.downloadingPct": "下载中 {pct}%",
   "update.downloaded": "已下载，正在打开安装程序",
   "update.downloadFailed": "下载失败，请稍后重试",
   "update.skip": "跳过",

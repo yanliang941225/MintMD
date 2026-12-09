@@ -16,6 +16,7 @@ export function UpdateSection() {
   const showToast = useUi((s) => s.showToast);
   const [status, setStatus] = useState<Status>("idle");
   const [version, setVersion] = useState("");
+  const [progress, setProgress] = useState<number | null>(null);
 
   useEffect(() => {
     void (async () => {
@@ -51,13 +52,17 @@ export function UpdateSection() {
 
   const installNow = async () => {
     if (!updateInfo) return;
+    setProgress(0);
     try {
-      await downloadUpdate(updateInfo);
+      await downloadUpdate(updateInfo, (frac) => setProgress(frac));
       showToast(t("update.downloaded"));
     } catch {
       showToast(t("update.downloadFailed"));
+    } finally {
+      setProgress(null);
     }
   };
+  const pct = progress != null ? Math.round(progress * 100) : null;
 
   return (
     <div className="update-section">
@@ -94,7 +99,9 @@ export function UpdateSection() {
             className="ghost-btn"
             onClick={() => void installNow()}
           >
-            {t("update.install")}
+            {pct != null
+              ? t("update.downloadingPct", { pct })
+              : t("update.install")}
           </button>
         )}
       </div>

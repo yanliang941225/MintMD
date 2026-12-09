@@ -212,17 +212,19 @@ fn app_version() -> String {
 }
 
 /// Download a release installer into the user's Downloads folder and return
-/// its path. Used by the updater; fails loudly but only for the caller that
-/// asked — the app itself never waits on this.
+/// its path. Streams to disk and reports progress (0..1) on `on_progress`
+/// when provided; fails loudly but only for the caller that asked — the
+/// app itself never waits on this.
 #[tauri::command]
 async fn download_installer(
     app: tauri::AppHandle,
     url: String,
     filename: String,
+    on_progress: tauri::ipc::Channel<f64>,
 ) -> Result<String, String> {
     use tauri::Manager;
     let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(180))
+        .timeout(std::time::Duration::from_secs(600))
         .build()
         .map_err(|e| format!("http client: {e}"))?;
     let resp = client
@@ -233,17 +235,31 @@ async fn download_installer(
     if !resp.status().is_success() {
         return Err(format!("download failed: HTTP {}", resp.status().as_u16()));
     }
-    let bytes = resp
-        .bytes()
-        .await
-        .map_err(|e| format!("read body: {e}"))?;
+    let total = resp.content_length();
     let dir = app
         .path()
         .download_dir()
         .map_err(|e| format!("download dir: {e}"))?;
     std::fs::create_dir_all(&dir).map_err(|e| format!("create dir: {e}"))?;
     let dest = dir.join(filename);
-    std::fs::write(&dest, &bytes).map_err(|e| format!("write file: {e}"))?;
+    let mut file = std::fs::File::create(&dest).map_err(|e| format!("create file: {e}"))?;
+    let mut resp = resp;
+    let mut received: u64 = 0;
+    let mut last_report = std::time::Instant::now();
+    while let Some(chunk) = resp.chunk().await.map_err(|e| format!("stream: {e}"))? {
+        std::io::Write::write_all(&mut file, &chunk).map_err(|e| format!("write: {e}"))?;
+        received += chunk.len() as u64;
+        if last_report.elapsed() >= std::time::Duration::from_millis(120) {
+            let ch = &on_progress;
+            if let Some(t) = total {
+                if t > 0 {
+                    let _ = ch.send((received as f64 / t as f64).min(1.0));
+                }
+            }
+            last_report = std::time::Instant::now();
+        }
+    }
+    let _ = on_progress.send(1.0);
     Ok(dest.to_string_lossy().to_string())
 }
 

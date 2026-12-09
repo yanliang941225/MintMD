@@ -411,6 +411,7 @@ export const enUS: Record<MessageKey, string> = {
   "update.found": "New version {version} available",
   "update.download": "Download update",
   "update.downloading": "Downloading…",
+  "update.downloadingPct": "Downloading {pct}%",
   "update.downloaded": "Downloaded — opening installer",
   "update.downloadFailed": "Download failed, try again later",
   "update.skip": "Skip",

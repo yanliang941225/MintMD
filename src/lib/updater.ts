@@ -113,16 +113,21 @@ export function pickInstallerAsset(
  * Falls back to the release page when no matching asset exists.
  * Throws on network failure — callers decide how loudly to say it.
  */
-export async function downloadUpdate(info: UpdateInfo): Promise<string | null> {
-  const { invoke } = await import("@tauri-apps/api/core");
+export async function downloadUpdate(
+  info: UpdateInfo,
+  onProgress?: (frac: number) => void,
+): Promise<string | null> {
+  const { invoke, Channel } = await import("@tauri-apps/api/core");
   const asset = pickInstallerAsset(info.assets);
   if (!asset) {
     if (info.htmlUrl) await invoke("open_external", { target: info.htmlUrl });
     return null;
   }
+  const channel = new Channel<number>((frac) => onProgress?.(frac));
   const path = await invoke<string>("download_installer", {
     url: asset.url,
     filename: asset.name,
+    onProgress: channel,
   });
   await invoke("open_external", { target: path });
   return path;

@@ -312,7 +312,8 @@
   border-bottom: 1px solid var(--border);
   background: var(--bg-elevated);
   user-select: none;
-  scrollbar-width: thin;
+  /* Wheel-scroll when narrow — no chunky bar under the buttons. */
+  scrollbar-width: none;
 }
 
 /* Popover menus must escape the toolbar's scroll clip.
@@ -326,12 +327,7 @@
 }
 
 .editor-toolbar::-webkit-scrollbar {
-  height: 4px;
-}
-
-.editor-toolbar::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: 999px;
+  display: none;
 }
 
 /* Compact mode (set by JS when the row would overflow):
