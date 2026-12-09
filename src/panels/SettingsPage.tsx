@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   detectLocale,
   LOCALES,
@@ -1071,6 +1071,18 @@ export function SettingsPage({ onOpenHelp }: { onOpenHelp?: () => void }) {
   const { settings, setSetting, resolvedTheme, setTheme } = useSettings();
   const { t, locale, setLocale } = useI18n();
   const [cat, setCat] = useState<CategoryId>("general");
+  const [appVer, setAppVer] = useState("");
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const { invoke } = await import("@tauri-apps/api/core");
+        setAppVer(await invoke<string>("app_version"));
+      } catch {
+        /* browser dev */
+      }
+    })();
+  }, []);
 
   const body = useMemo(() => {
     switch (cat) {
@@ -1261,7 +1273,10 @@ export function SettingsPage({ onOpenHelp }: { onOpenHelp?: () => void }) {
               <div className="about-logo" aria-hidden="true">M</div>
               <div className="about-hero-text">
                 <div className="about-name">
-                  MintMD <span className="about-version">v0.1.0</span>
+                  MintMD{" "}
+                  <span className="about-version">
+                    {appVer ? `v${appVer}` : "…"}
+                  </span>
                 </div>
                 <div className="about-tagline">{t("settings.aboutText")}</div>
               </div>
@@ -1355,7 +1370,7 @@ export function SettingsPage({ onOpenHelp }: { onOpenHelp?: () => void }) {
           </div>
         );
     }
-  }, [cat, settings, setSetting, resolvedTheme, setTheme, t, locale, setLocale]);
+  }, [cat, settings, setSetting, resolvedTheme, setTheme, t, locale, setLocale, appVer]);
 
   if (!open) return null;
 
