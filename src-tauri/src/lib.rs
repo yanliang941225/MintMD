@@ -351,9 +351,19 @@ struct ShellResult {
     code: Option<i32>,
     stdout: String,
     stderr: String,
+    /// True when we hit the wall-clock cap — stdout/stderr hold whatever
+    /// arrived before the kill, so the agent still gets partial data.
+    timed_out: bool,
 }
 
-/// Run a shell command (agent tool). Hard-capped so it cannot hang forever.
+/// Run a shell command (agent tool).
+///
+/// Timeout scheme: default 300s (disk scans over a big home dir need it),
+/// hard cap 1800s via `timeout_sec`. On timeout the process is killed but
+/// everything captured so far is returned with `timed_out: true` — a slow
+/// `du` still yields the directories it finished. Output is capped at 1MB
+/// (discard, keep reading) so a runaway `find` cannot OOM or deadlock the
+/// pipe.
 #[tauri::command]
 async fn run_shell_command(
     command: String,
@@ -361,7 +371,11 @@ async fn run_shell_command(
     timeout_sec: Option<u64>,
 ) -> Result<ShellResult, String> {
     use std::process::Stdio;
+    use tokio::io::AsyncReadExt;
     use tokio::process::Command;
+
+    const OUTPUT_CAP: usize = 1_000_000;
+    let timeout = timeout_sec.unwrap_or(300).min(1800);
 
     let mut cmd = if cfg!(target_os = "windows") {
         let mut c = Command::new("cmd");
@@ -377,18 +391,71 @@ async fn run_shell_command(
     }
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
 
-    let out = tokio::time::timeout(
-        std::time::Duration::from_secs(timeout_sec.unwrap_or(120)),
-        cmd.output(),
-    )
-    .await
-    .map_err(|_| "命令超时".to_string())?
-    .map_err(|e| format!("spawn failed: {e}"))?;
+    let mut child = cmd.spawn().map_err(|e| format!("spawn failed: {e}"))?;
+    let mut child_stdout = child.stdout.take().ok_or("no stdout pipe")?;
+    let mut child_stderr = child.stderr.take().ok_or("no stderr pipe")?;
+
+    let mut out_buf: Vec<u8> = Vec::new();
+    let mut err_buf: Vec<u8> = Vec::new();
+    let mut out_done = false;
+    let mut err_done = false;
+    let mut timed_out = false;
+
+    let deadline =
+        tokio::time::Instant::now() + std::time::Duration::from_secs(timeout);
+    let mut out_chunk = [0u8; 8192];
+    let mut err_chunk = [0u8; 8192];
+
+    while !out_done || !err_done {
+        let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+        if remaining.is_zero() {
+            timed_out = true;
+            break;
+        }
+        tokio::select! {
+            biased;
+            r = child_stdout.read(&mut out_chunk), if !out_done => {
+                match r {
+                    Ok(0) => out_done = true,
+                    Ok(n) => {
+                        // Discard past the cap but keep draining so the
+                        // pipe never blocks the child.
+                        if out_buf.len() < OUTPUT_CAP {
+                            let take = n.min(OUTPUT_CAP - out_buf.len());
+                            out_buf.extend_from_slice(&out_chunk[..take]);
+                        }
+                    }
+                    Err(_) => out_done = true,
+                }
+            }
+            r = child_stderr.read(&mut err_chunk), if !err_done => {
+                match r {
+                    Ok(0) => err_done = true,
+                    Ok(n) => {
+                        if err_buf.len() < OUTPUT_CAP {
+                            let take = n.min(OUTPUT_CAP - err_buf.len());
+                            err_buf.extend_from_slice(&err_chunk[..take]);
+                        }
+                    }
+                    Err(_) => err_done = true,
+                }
+            }
+            _ = tokio::time::sleep(std::time::Duration::from_millis(50)) => {
+                // idle wake — re-check the deadline
+            }
+        }
+    }
+
+    if timed_out {
+        let _ = child.kill().await;
+    }
+    let status = child.wait().await.map_err(|e| format!("wait: {e}"))?;
 
     Ok(ShellResult {
-        code: out.status.code(),
-        stdout: String::from_utf8_lossy(&out.stdout).to_string(),
-        stderr: String::from_utf8_lossy(&out.stderr).to_string(),
+        code: status.code(),
+        stdout: String::from_utf8_lossy(&out_buf).to_string(),
+        stderr: String::from_utf8_lossy(&err_buf).to_string(),
+        timed_out,
     })
 }
 
@@ -1277,5 +1344,41 @@ mod tests {
         let parts: Vec<&str> = v.split('.').collect();
         assert!(parts.len() >= 2, "version should look like x.y[.z]: {v}");
         assert!(parts.iter().all(|p| p.chars().all(|c| c.is_ascii_digit())));
+    }
+
+    #[tokio::test]
+    async fn shell_returns_output_without_timeout() {
+        let r = run_shell_command("echo hello".into(), None, Some(5))
+            .await
+            .unwrap();
+        assert!(r.stdout.contains("hello"));
+        assert!(!r.timed_out);
+        assert_eq!(r.code, Some(0));
+    }
+
+    #[tokio::test]
+    async fn shell_timeout_keeps_partial_output() {
+        // Print, then hang past a 1s cap — partial output must survive.
+        let r = run_shell_command("echo start-marker; sleep 30".into(), None, Some(1))
+            .await
+            .unwrap();
+        assert!(r.timed_out, "should have hit the cap");
+        assert!(
+            r.stdout.contains("start-marker"),
+            "partial output must be kept, got: {:?}",
+            r.stdout
+        );
+    }
+
+    #[tokio::test]
+    async fn shell_timeout_cap_is_bounded() {
+        // timeout_sec is capped at 1800 — a huge request must not hang the test.
+        // (We only assert the cap logic by passing an absurd value with a
+        // command that finishes instantly; the cap itself is `min(1800)`.)
+        let r = run_shell_command("echo ok".into(), None, Some(999_999))
+            .await
+            .unwrap();
+        assert!(r.stdout.contains("ok"));
+        assert!(!r.timed_out);
     }
 }

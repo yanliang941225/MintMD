@@ -245,16 +245,17 @@ async function executeTool(
         code: number | null;
         stdout: string;
         stderr: string;
+        timed_out: boolean;
       }>("run_shell_command", {
         command: String(call.args.command ?? ""),
         cwd: host.workspacePath(),
-        // Disk scans (du over a big home dir) routinely need minutes —
-        // 30s killed them before the AI's own `timeout N` wrapper could
-        // return partial output.
-        timeoutSec: Number(call.args.timeout_sec) || 120,
+        timeoutSec: Number(call.args.timeout_sec) || undefined,
       });
       const out = [res.stdout, res.stderr].filter(Boolean).join("\n").trim();
-      return (out || "(无输出)").slice(0, 4000) + `\n[exit ${res.code ?? 0}]`;
+      const tail = res.timed_out
+        ? "\n[超时：以上是超时前已产生的输出。下次请缩小扫描范围、增大 timeout_sec，或用 `timeout N cmd` 让命令自行收尾]"
+        : `\n[exit ${res.code ?? 0}]`;
+      return (out || (res.timed_out ? "(超时前无输出)" : "(无输出)")).slice(0, 4000) + tail;
     }
     default: {
       // MCP tool — resolved via the route table (handles third-party ids
