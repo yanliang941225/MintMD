@@ -54,8 +54,14 @@ export function UpdateSection() {
     if (!updateInfo) return;
     setProgress(0);
     try {
-      await downloadUpdate(updateInfo, (frac) => setProgress(frac));
-      showToast(t("update.downloaded"));
+      const path = await downloadUpdate(updateInfo, (frac) => setProgress(frac));
+      if (path) {
+        showToast(t("update.downloaded"));
+      } else {
+        // No installer matched this platform — the release page opened;
+        // say so instead of looking like a dead button.
+        showToast(t("update.openedRelease"));
+      }
     } catch {
       showToast(t("update.downloadFailed"));
     } finally {
@@ -77,8 +83,8 @@ export function UpdateSection() {
         <input
           id="update-repo"
           className="model-name"
-          value={settings.updateRepo}
-          placeholder={DEFAULT_GITHUB_REPO || "owner/repo"}
+          value={settings.updateRepo || DEFAULT_GITHUB_REPO}
+          placeholder="owner/repo"
           onChange={(e) => setSetting("updateRepo", e.target.value)}
         />
         <div className="update-hint">{t("update.repoHint")}</div>

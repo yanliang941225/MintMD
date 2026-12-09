@@ -415,6 +415,7 @@ export const zhCN = {
   "update.downloadingPct": "下载中 {pct}%",
   "update.downloaded": "已下载，正在打开安装程序",
   "update.downloadFailed": "下载失败，请稍后重试",
+  "update.openedRelease": "未找到当前平台的安装包，已打开发布页",
   "update.skip": "跳过",
   "about.local": "数据本地保存 · 离线可用",
   "about.free": "完全免费 · 无订阅",

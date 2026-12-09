@@ -414,6 +414,7 @@ export const enUS: Record<MessageKey, string> = {
   "update.downloadingPct": "Downloading {pct}%",
   "update.downloaded": "Downloaded — opening installer",
   "update.downloadFailed": "Download failed, try again later",
+  "update.openedRelease": "No installer for this platform — opened the release page",
   "update.skip": "Skip",
   "about.local": "Local-first · works offline",
   "about.free": "Completely free · no subscription",
