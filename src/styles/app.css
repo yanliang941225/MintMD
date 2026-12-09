@@ -3818,15 +3818,15 @@ select:focus {
 
 /* --- tool call cards --- */
 .tool-card {
-  margin-top: 8px;
+  margin-top: 6px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 8px 10px;
+  padding: 6px 10px;
   background: color-mix(in srgb, var(--fg) 3%, transparent);
   font-size: 11px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
 }
 
 .tool-card-head {
@@ -3869,12 +3869,20 @@ select:focus {
   margin-left: auto;
 }
 
+.tool-card-args {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+}
+
 .tool-card-args code {
   font-family: var(--font-mono);
   color: var(--fg-muted);
   font-size: 10px;
-  word-break: break-all;
-  white-space: pre-wrap;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .tool-card-result pre {
@@ -3949,6 +3957,51 @@ select:focus {
   color: var(--fg-muted);
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+/* first-token placeholder: visible activity while nothing has arrived yet */
+.ai-waiting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+
+.ai-waiting-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.ai-waiting-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: ai-wait-blink 1.2s infinite ease-in-out;
+}
+
+.ai-waiting-dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.ai-waiting-dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes ai-wait-blink {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.8);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 /* --- chips --- */

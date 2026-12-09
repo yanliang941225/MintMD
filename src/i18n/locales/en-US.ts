@@ -806,6 +806,7 @@ export const enUS: Record<MessageKey, string> = {
   "ai.expand": "Show more",
   "ai.collapse": "Show less",
   "ai.thinking": "Thinking",
+  "ai.waiting": "Thinking…",
 
   /* ---------- extensions (MCP/Skills) ---------- */
   "ext.intro": "Give the agent external tools (MCP) and reusable skills. Enabled skills join the system prompt; MCP tools appear in the agent tool list.",

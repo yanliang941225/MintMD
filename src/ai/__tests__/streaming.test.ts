@@ -8,10 +8,12 @@ import type { StreamHandlers } from "../providers";
 
 function collectors() {
   const text: string[] = [];
+  const thinking: string[] = [];
   let done: { content: string; toolCalls: { id: string; name: string; args: Record<string, unknown> }[] } | null = null;
   let error: string | null = null;
   const handlers: StreamHandlers = {
     onTextDelta: (d) => text.push(d),
+    onThinking: (d) => thinking.push(d),
     onDone: (r) => {
       done = r;
     },
@@ -22,6 +24,7 @@ function collectors() {
   return {
     handlers,
     text,
+    thinking,
     get done() {
       return done;
     },
@@ -60,13 +63,27 @@ describe("createOpenAiStream", () => {
     ]);
   });
 
+  it("forwards reasoning_content as thinking deltas before the answer", () => {
+    const c = collectors();
+    const p = createOpenAiStream(c.handlers);
+    p.push('data: {"choices":[{"delta":{"reasoning_content":"先想"}}]}\n');
+    p.push('data: {"choices":[{"delta":{"reasoning_content":"一下"}}]}\n');
+    p.push('data: {"choices":[{"delta":{"content":"答"}}]}\n');
+    p.push("data: [DONE]\n");
+    p.finish();
+    expect(c.thinking).toEqual(["先想", "一下"]);
+    expect(c.text).toEqual(["答"]);
+    expect(c.done?.content).toBe("答");
+  });
+
   it("falls back to the non-streaming JSON body", () => {
     const c = collectors();
     const p = createOpenAiStream(c.handlers);
     p.push(
-      '{"choices":[{"message":{"content":"整段回复","tool_calls":[]}}]}',
+      '{"choices":[{"message":{"content":"整段回复","reasoning_content":"推理","tool_calls":[]}}]}',
     );
     p.finish();
+    expect(c.thinking).toEqual(["推理"]);
     expect(c.text).toEqual(["整段回复"]);
     expect(c.done?.content).toBe("整段回复");
   });
@@ -92,6 +109,17 @@ describe("createAnthropicStream", () => {
     expect(c.done?.content).toBe("流式");
   });
 
+  it("forwards thinking_delta as thinking deltas", () => {
+    const c = collectors();
+    const p = createAnthropicStream(c.handlers);
+    p.push('data: {"type":"content_block_delta","delta":{"type":"thinking_delta","thinking":"先"}}\n');
+    p.push('data: {"type":"content_block_delta","delta":{"type":"thinking_delta","thinking":"推理"}}\n');
+    p.push('data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"答案"}}\n');
+    p.finish();
+    expect(c.thinking).toEqual(["先", "推理"]);
+    expect(c.text).toEqual(["答案"]);
+  });
+
   it("collects tool_use blocks from content_block_start + input deltas", () => {
     const c = collectors();
     const p = createAnthropicStream(c.handlers);
@@ -113,8 +141,9 @@ describe("createAnthropicStream", () => {
   it("falls back to the non-streaming JSON body", () => {
     const c = collectors();
     const p = createAnthropicStream(c.handlers);
-    p.push('{"content":[{"type":"text","text":"整段回复"}]}');
+    p.push('{"content":[{"type":"thinking","thinking":"想好了"},{"type":"text","text":"整段回复"}]}');
     p.finish();
+    expect(c.thinking).toEqual(["想好了"]);
     expect(c.done?.content).toBe("整段回复");
   });
 });

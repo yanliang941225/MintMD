@@ -30,6 +30,8 @@ export interface LlmTurnResult {
 
 export interface StreamHandlers {
   onTextDelta: (delta: string) => void;
+  /** Model reasoning (reasoning_content / thinking deltas), token by token. */
+  onThinking?: (delta: string) => void;
   onToolCall?: (req: ToolRequest) => void;
   onDone: (result: LlmTurnResult) => void;
   onError: (err: string) => void;
@@ -282,6 +284,8 @@ export function createOpenAiStream(handlers: StreamHandlers): {
           choices?: {
             delta?: {
               content?: string;
+              reasoning_content?: string;
+              reasoning?: string;
               tool_calls?: {
                 index?: number;
                 id?: string;
@@ -291,6 +295,8 @@ export function createOpenAiStream(handlers: StreamHandlers): {
           }[];
         };
         const delta = json.choices?.[0]?.delta;
+        const think = delta?.reasoning_content ?? delta?.reasoning;
+        if (think) handlers.onThinking?.(think);
         if (delta?.content) {
           full += delta.content;
           handlers.onTextDelta(delta.content);
@@ -314,6 +320,7 @@ export function createOpenAiStream(handlers: StreamHandlers): {
             choices?: {
               message?: {
                 content?: string | null;
+                reasoning_content?: string | null;
                 tool_calls?: {
                   id: string;
                   function: { name: string; arguments: string };
@@ -323,6 +330,7 @@ export function createOpenAiStream(handlers: StreamHandlers): {
           };
           const msg = parsed.choices?.[0]?.message;
           const content = msg?.content ?? "";
+          if (msg?.reasoning_content) handlers.onThinking?.(msg.reasoning_content);
           const toolCalls = (msg?.tool_calls ?? []).map((t) => ({
             id: t.id,
             name: t.function.name,
@@ -459,13 +467,20 @@ export function createAnthropicStream(handlers: StreamHandlers): {
         const json = JSON.parse(data) as {
           type?: string;
           index?: number;
-          delta?: { type?: string; text?: string; partial_json?: string };
+          delta?: {
+            type?: string;
+            text?: string;
+            thinking?: string;
+            partial_json?: string;
+          };
           content_block?: { type?: string; id?: string; name?: string };
         };
         if (json.type === "content_block_delta") {
           if (json.delta?.type === "text_delta" && json.delta.text) {
             full += json.delta.text;
             handlers.onTextDelta(json.delta.text);
+          } else if (json.delta?.type === "thinking_delta" && json.delta.thinking) {
+            handlers.onThinking?.(json.delta.thinking);
           } else if (json.delta?.type === "input_json_delta") {
             const idx = json.index ?? 0;
             const cur = toolAcc.get(idx) ?? { id: "", name: "", args: "" };
@@ -493,11 +508,17 @@ export function createAnthropicStream(handlers: StreamHandlers): {
             content?: {
               type: string;
               text?: string;
+              thinking?: string;
               id?: string;
               name?: string;
               input?: unknown;
             }[];
           };
+          const think = (parsed.content ?? [])
+            .filter((b) => b.type === "thinking")
+            .map((b) => b.thinking ?? "")
+            .join("");
+          if (think) handlers.onThinking?.(think);
           const content = (parsed.content ?? [])
             .filter((b) => b.type === "text")
             .map((b) => b.text ?? "")

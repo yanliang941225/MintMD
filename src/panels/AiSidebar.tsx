@@ -422,7 +422,10 @@ export function AiSidebar() {
       });
 
     let acc = "";
+    let thinkAcc = "";
     let textFlush = false;
+    let thinkFlush = false;
+    let finished = false;
     stopRef.current = false;
     const toolRecords: ToolCallRecord[] = [];
 
@@ -471,7 +474,19 @@ export function AiSidebar() {
             textFlush = true;
             window.setTimeout(() => {
               textFlush = false;
+              if (finished) return;
               updateMessage(asstId, { content: acc, streaming: true });
+            }, 50);
+          }
+        },
+        onThinking: (d: string) => {
+          thinkAcc += d;
+          if (!thinkFlush) {
+            thinkFlush = true;
+            window.setTimeout(() => {
+              thinkFlush = false;
+              if (finished) return;
+              updateMessage(asstId, { thinking: thinkAcc, streaming: true });
             }, 50);
           }
         },
@@ -494,14 +509,17 @@ export function AiSidebar() {
             });
           }),
         onError: (e) => {
+          finished = true;
           updateMessage(asstId, { error: e, streaming: false });
           setBusy(false);
         },
       },
     });
 
+    finished = true;
     updateMessage(asstId, {
       content: acc,
+      thinking: thinkAcc,
       streaming: false,
       toolCalls: [...toolRecords],
     });
@@ -808,7 +826,7 @@ export function AiSidebar() {
                     collapsedHeight={72}
                     expandLabel={t("ai.expand")}
                     collapseLabel={t("ai.collapse")}
-                    disabled={m.streaming}
+                    disabled={m.streaming && !m.content}
                   >
                     <div className="ai-think-head">
                       <Icon name="ai" size={11} /> {t("ai.thinking")}
@@ -817,16 +835,17 @@ export function AiSidebar() {
                   </Foldable>
                 </div>
               )}
-              {m.content && (
-                <Foldable
-                  collapsedHeight={132}
-                  expandLabel={t("ai.expand")}
-                  collapseLabel={t("ai.collapse")}
-                  disabled={m.streaming}
-                >
-                  <pre className="ai-msg-text">{m.content}</pre>
-                </Foldable>
+              {m.streaming && !m.content && !m.thinking && (
+                <div className="ai-waiting" aria-busy="true">
+                  <span className="ai-waiting-dots" aria-hidden>
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                  {t("ai.waiting")}
+                </div>
               )}
+              {m.content && <pre className="ai-msg-text">{m.content}</pre>}
               {m.toolCalls?.map((tc) => (
                 <div
                   key={tc.id}
@@ -850,18 +869,15 @@ export function AiSidebar() {
                                 : t("ai.toolPending")}
                     </span>
                   </div>
-                  <Foldable
-                    className="tool-card-args"
-                    collapsedHeight={16}
-                    expandLabel={t("ai.expand")}
-                    collapseLabel={t("ai.collapse")}
-                  >
-                    <code>{JSON.stringify(tc.args)}</code>
-                  </Foldable>
+                  {Object.keys(tc.args ?? {}).length > 0 && (
+                    <span className="tool-card-args" title={JSON.stringify(tc.args)}>
+                      <code>{JSON.stringify(tc.args)}</code>
+                    </span>
+                  )}
                   {tc.result && (
                     <Foldable
                       className="tool-card-result"
-                      collapsedHeight={64}
+                      collapsedHeight={48}
                       expandLabel={t("ai.expand")}
                       collapseLabel={t("ai.collapse")}
                     >
@@ -871,7 +887,7 @@ export function AiSidebar() {
                   {tc.error && (
                     <Foldable
                       className="tool-card-result is-error"
-                      collapsedHeight={48}
+                      collapsedHeight={40}
                       expandLabel={t("ai.expand")}
                       collapseLabel={t("ai.collapse")}
                     >

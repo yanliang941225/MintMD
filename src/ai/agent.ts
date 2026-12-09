@@ -45,6 +45,8 @@ export interface AgentHostContext {
 
 export interface AgentCallbacks {
   onText: (delta: string) => void;
+  /** Model reasoning deltas (shown while waiting for the first answer token). */
+  onThinking?: (delta: string) => void;
   onToolUpdate: (record: ToolCallRecord) => void;
   /** Return true to allow, false to deny. */
   requestPermission: (
@@ -95,6 +97,7 @@ export async function runAgentTurn(opts: {
         text += d;
         callbacks.onText(d);
       },
+      onThinking: (d) => callbacks.onThinking?.(d),
       onDone: (r) => {
         text = r.content || text;
         toolCalls = r.toolCalls;

@@ -803,6 +803,7 @@ export const zhCN = {
   "ai.expand": "展开全部",
   "ai.collapse": "收起",
   "ai.thinking": "思考过程",
+  "ai.waiting": "正在思考…",
 
   /* ---------- extensions (MCP/Skills) ---------- */
   "ext.intro": "为 Agent 接入外部工具（MCP）与可复用技能（Skills）。启用的技能会注入系统提示，MCP 工具会出现在 Agent 工具表中。",
