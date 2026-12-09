@@ -299,6 +299,69 @@
   min-height: 100%;
 }
 
+/* No-document empty state — centered hero, not a bare hint line */
+.editor-empty {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  padding: 24px;
+}
+
+.editor-empty-logo {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+  color: var(--fg-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 6px;
+}
+
+.editor-empty-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 680;
+  color: var(--fg);
+  letter-spacing: -0.01em;
+}
+
+.editor-empty-sub {
+  margin: 0;
+  font-size: 13px;
+  color: var(--fg-muted);
+  line-height: 1.6;
+  max-width: 380px;
+}
+
+.editor-empty-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+/* split view shows one per column — icon + title only */
+.editor-empty.is-compact {
+  gap: 4px;
+  padding: 12px;
+}
+
+.editor-empty.is-compact .editor-empty-logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  margin-bottom: 2px;
+}
+
+.editor-empty.is-compact .editor-empty-title {
+  font-size: 14px;
+}
+
 /* Toolbar */
 .editor-toolbar {
   display: flex;

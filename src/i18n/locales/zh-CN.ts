@@ -24,6 +24,8 @@ export const zhCN = {
   "status.autoSaveOffHint": "自动保存已关闭（点击开启）",
   "status.exporting": "导出中…",
   "status.noDoc": "没有打开的文档",
+  "empty.noDocSub": "新建一个文档开始写作，或打开文件夹管理你的 Markdown 文件",
+  "empty.noDocSubInFolder": "从左侧文件列表打开一个文档，或新建一个开始写作",
   "mode.read": "阅读",
   "mode.write": "写作",
   "mode.source": "源码",

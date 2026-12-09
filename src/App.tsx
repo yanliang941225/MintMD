@@ -123,6 +123,58 @@ function AppInner() {
     ui.setViewMode(mode);
   };
 
+  // Empty editor state — a centered hero instead of a bare hint line.
+  const noDocEmpty = (compact = false) => (
+    <div className={`editor-empty${compact ? " is-compact" : ""}`}>
+      <span className="editor-empty-logo" aria-hidden>
+        <Icon name="fileNew" size={22} />
+      </span>
+      <p className="editor-empty-title">{k("status.noDoc")}</p>
+      {!compact && (
+        <>
+          <p className="editor-empty-sub">
+            {ws.workspacePath
+              ? k("empty.noDocSubInFolder")
+              : k("empty.noDocSub")}
+          </p>
+          <div className="editor-empty-actions">
+            <button
+              type="button"
+              className="primary-btn"
+              onClick={() => {
+                ws.openNew();
+                setViewMode("write");
+              }}
+            >
+              {k("act.fileNew")}
+            </button>
+            <button
+              type="button"
+              className="ghost-btn"
+              onClick={() => {
+                void (async () => {
+                  try {
+                    const { open } = await import("@tauri-apps/plugin-dialog");
+                    const dir = await open({
+                      directory: true,
+                      multiple: false,
+                      title: k("files.openFolder"),
+                    });
+                    if (typeof dir === "string") ws.openFolder(dir);
+                  } catch (e) {
+                    console.error("open folder failed", e);
+                  }
+                })();
+              }}
+            >
+              {k("files.openFolderBtn")}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+
   // Opening a document for reading: land on the outline so the headings
   // are ready to navigate.
   const openInReadMode = () => {
@@ -985,7 +1037,7 @@ function AppInner() {
                   editable={false}
                 />
               ) : (
-                <div className="app-hint">{k("status.noDoc")}</div>
+                noDocEmpty()
               )}
             </div>
           ) : viewMode === "split" ? (
@@ -1003,7 +1055,7 @@ function AppInner() {
                       onScrollRatio={handleSourceScroll}
                     />
                   ) : (
-                    <div className="app-hint">{k("status.noDoc")}</div>
+                    noDocEmpty(true)
                   )}
                 </div>
               </div>
@@ -1021,7 +1073,7 @@ function AppInner() {
                       editable={false}
                     />
                   ) : (
-                    <div className="app-hint">{k("status.noDoc")}</div>
+                    noDocEmpty(true)
                   )}
                 </div>
               </div>
@@ -1037,7 +1089,7 @@ function AppInner() {
                   fontFamily={settings.fontFamily}
                 />
               ) : (
-                <div className="app-hint">{k("status.noDoc")}</div>
+                noDocEmpty()
               )}
             </div>
           ) : (
@@ -1049,7 +1101,7 @@ function AppInner() {
                   onChange={(md) => onContentChange(active.id, md)}
                 />
               ) : (
-                <div className="app-hint">{k("status.noDoc")}</div>
+                noDocEmpty()
               )}
             </div>
           )}

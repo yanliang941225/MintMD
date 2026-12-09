@@ -23,6 +23,8 @@ export const enUS: Record<MessageKey, string> = {
   "status.autoSaveOffHint": "Auto-save is off (click to turn on)",
   "status.exporting": "Exporting…",
   "status.noDoc": "No document open",
+  "empty.noDocSub": "Create a document to start writing, or open a folder to manage your Markdown files",
+  "empty.noDocSubInFolder": "Open a file from the sidebar, or create a new one to start writing",
   "mode.read": "Read",
   "mode.write": "Write",
   "mode.source": "Source",

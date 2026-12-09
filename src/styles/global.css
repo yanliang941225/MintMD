@@ -98,11 +98,6 @@ body {
   overflow: auto;
 }
 
-.app-hint {
-  color: var(--fg-muted);
-  font-size: 14px;
-}
-
 /* Slim scrollbars everywhere — the webview default thumb is too chunky. */
 * {
   scrollbar-width: thin;
