@@ -101,6 +101,24 @@ Markdown / HTML / PDF / Word，一键带走。
 - Windows：`.msi` / `.exe`
 - Linux：`.AppImage` / `.deb`
 
+#### macOS 提示「已阻止 / 身份不明的开发者」？
+
+App 尚未做 Apple 公证，首次打开会被 Gatekeeper 拦截。把 `MintMD.app` 拖进「应用程序」后，任选一种方式放行：
+
+**方式一：右键打开（推荐，一次生效）**
+
+在「应用程序」中**右键点击**（或按住 `Control` 点击）`MintMD.app` → 选「打开」→ 再次点「打开」。之后双击即可正常启动。
+
+**方式二：终端一条命令（去掉隔离属性）**
+
+```bash
+xattr -cr /Applications/MintMD.app
+```
+
+**方式三：系统设置放行**
+
+双击被拦截后，打开 系统设置 → 隐私与安全性 → 页面底部会出现「仍要打开」，确认即可。
+
 ### 从源码构建
 
 ```bash
