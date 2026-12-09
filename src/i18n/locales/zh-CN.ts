@@ -793,6 +793,7 @@ export const zhCN = {
   "ai.queueTitle": "队列（{count}）",
   "ai.queueClear": "清空",
   "ai.queueRemove": "移出队列",
+  "ai.queueInsert": "插入",
   "ai.enqueue": "入队",
   "ai.enqueueHint": "把这条加入队列，回答完上一条后自动处理",
   "ai.insertMode": "插入",

@@ -796,6 +796,7 @@ export const enUS: Record<MessageKey, string> = {
   "ai.queueTitle": "Queue ({count})",
   "ai.queueClear": "Clear",
   "ai.queueRemove": "Remove from queue",
+  "ai.queueInsert": "Insert",
   "ai.enqueue": "Queue",
   "ai.enqueueHint": "Queue this prompt — it runs after the current answer",
   "ai.insertMode": "Insert",

@@ -598,6 +598,37 @@ export function AiSidebar() {
     }, 300);
   };
 
+  /** Parked prompt → straight into the document, no waiting for the AI. */
+  const insertQueued = (text: string, id: string) => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    const guard = beforeAiEdit("AI 插入前");
+    const ed = getLiveEditor();
+    if (ed && useUi.getState().viewMode === "write") {
+      ed
+        .chain()
+        .focus()
+        .insertContentAt(ed.state.doc.content.size, `\n\n${trimmed}\n\n`)
+        .run();
+    } else {
+      const active = useWorkspace.getState().getActive();
+      if (active) {
+        useWorkspace
+          .getState()
+          .setContent(active.id, `${active.content}\n\n${trimmed}\n\n`);
+      }
+    }
+    setQueue((list) => list.filter((x) => x.id !== id));
+    if (guard) {
+      showToast(t("toast.aiInsert"), {
+        label: t("ai.undo"),
+        run: () => guard.undo(),
+      });
+    } else {
+      showToast(t("toast.aiInsert"));
+    }
+  };
+
   const insertAnswer = (asstId: string) => {
     const msg = messages.find((m) => m.id === asstId);
     if (!msg?.content.trim()) return;
@@ -1078,6 +1109,14 @@ export function AiSidebar() {
             <div key={q.id} className="ai-queue-item">
               <span className="ai-queue-idx">{i + 1}</span>
               <span className="ai-queue-text">{q.text}</span>
+              <button
+                type="button"
+                className="ghost-btn ai-queue-insert"
+                title={t("ai.insertToDoc")}
+                onClick={() => insertQueued(q.text, q.id)}
+              >
+                {t("ai.queueInsert")}
+              </button>
               <button
                 type="button"
                 className="icon-btn"

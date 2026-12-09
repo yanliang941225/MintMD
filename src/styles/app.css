@@ -4348,6 +4348,12 @@ select:focus {
   white-space: nowrap;
 }
 
+.ai-queue-insert {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  font-size: 11px;
+}
+
 .ai-queue-item .icon-btn {
   width: 22px;
   height: 22px;
