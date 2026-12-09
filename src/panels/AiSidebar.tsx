@@ -1350,9 +1350,36 @@ export function AiSidebar() {
               onChange={(e) => addFiles(e.target.files)}
             />
             {ai.chatQueue?.mode === "insert" && (
-              <span className="ai-mode-badge" title={t("ai.insertModeHint")}>
-                <Icon name="export" size={11} /> {t("ai.insertMode")}
-              </span>
+              <button
+                type="button"
+                className="ai-mode-badge"
+                title={t("ai.insertModeHint")}
+                aria-label={t("ai.insertMode")}
+                onClick={() => {
+                  setAi({
+                    chatQueue: { ...ai.chatQueue, mode: "chat" },
+                  });
+                  showToast(t("toast.aiModeChat"));
+                }}
+              >
+                <Icon name="fileNew" size={11} /> {t("ai.insertMode")}
+              </button>
+            )}
+            {ai.chatQueue?.mode !== "insert" && (
+              <button
+                type="button"
+                className="ai-mode-badge is-chat"
+                title={t("ai.chatModeHint")}
+                aria-label={t("ai.chatMode")}
+                onClick={() => {
+                  setAi({
+                    chatQueue: { ...ai.chatQueue, mode: "insert" },
+                  });
+                  showToast(t("toast.aiModeInsert"));
+                }}
+              >
+                <Icon name="edit" size={11} /> {t("ai.chatMode")}
+              </button>
             )}
           </div>
           <button

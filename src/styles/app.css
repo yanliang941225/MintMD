@@ -4360,6 +4360,8 @@ select:focus {
 
 
 .ai-mode-badge {
+  appearance: none;
+  border: none;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -4369,6 +4371,17 @@ select:focus {
   background: var(--accent-soft);
   border-radius: 999px;
   padding: 3px 9px;
+  cursor: pointer;
+}
+
+.ai-mode-badge:hover {
+  filter: brightness(0.96);
+}
+
+/* Chat mode: muted chip — click to switch back to insert. */
+.ai-mode-badge.is-chat {
+  color: var(--fg-muted);
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
 }
 
 /* ===== History version compare (inline in the editor surface) ===== */
