@@ -11,6 +11,7 @@
     "core:window:default",
     "core:window:allow-set-title",
     "core:window:allow-start-dragging",
+    "core:window:allow-destroy",
     "core:app:default",
     "dialog:default",
     "dialog:allow-open",
