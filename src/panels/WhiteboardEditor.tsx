@@ -73,6 +73,23 @@ export function serializeScene(scene: WhiteboardScene): string {
   return JSON.stringify(scene);
 }
 
+type SnapRect = { x: number; y: number; width: number; height: number };
+
+/** Distance from a point to a bounding box (0 when the point is inside). */
+function rectPointDistance(px: number, py: number, r: SnapRect): number {
+  const dx = Math.max(r.x - px, 0, px - (r.x + r.width));
+  const dy = Math.max(r.y - py, 0, py - (r.y + r.height));
+  return Math.hypot(dx, dy);
+}
+
+/** Closest point on a bounding box to the given point (perimeter clamp). */
+function clampToRect(px: number, py: number, r: SnapRect): { x: number; y: number } {
+  return {
+    x: Math.min(Math.max(px, r.x), r.x + r.width),
+    y: Math.min(Math.max(py, r.y), r.y + r.height),
+  };
+}
+
 export interface WhiteboardEditorProps {
   /** Current scene JSON (string). */
   value: string;
@@ -269,13 +286,11 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
       };
       const find = (pt: { x: number; y: number }, excludeId: string) => {
         let best: E | null = null;
-        let bestD = 220; // snap radius
+        let bestD = 220; // snap radius, measured to the box edge
         for (const el of existing) {
           if (el.id === excludeId) continue;
           if (!bindableKinds.has(el.type)) continue;
-          const cx = el.x + el.width / 2;
-          const cy = el.y + el.height / 2;
-          const d = Math.hypot(cx - pt.x, cy - pt.y);
+          const d = rectPointDistance(pt.x, pt.y, el);
           if (d < bestD) {
             bestD = d;
             best = el;
@@ -346,19 +361,14 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
       return p;
     };
 
-    const nearest = (px_: number, py: number, exclude: string) => {
+    const nearest = (px: number, py: number, exclude: string) => {
       let best: E | null = null;
-      let bestD = 90; // snap radius (scene units)
+      let bestD = 100; // snap radius (scene units, measured to the box edge)
       for (const s of shapes) {
         if (s.id === exclude) continue;
-        const cx = s.x + s.width / 2;
-        const cy = s.y + s.height / 2;
-        const d = Math.hypot(cx - px_, cy - py);
-        // also accept if the endpoint is inside the shape
-        const inside =
-          px_ >= s.x && px_ <= s.x + s.width && py >= s.y && py <= s.y + s.height;
-        if (inside || d < bestD) {
-          bestD = inside ? 0 : d;
+        const d = rectPointDistance(px, py, s);
+        if (d < bestD) {
+          bestD = d;
           best = s;
         }
       }
@@ -464,29 +474,32 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
       };
     };
 
-    const nearestShape = (pt: { x: number; y: number }, excludeId: string, all: ShapeEl[]) => {
+    const BINDABLE = ["rectangle", "ellipse", "diamond"];
+    const nearestShape = (
+      pt: { x: number; y: number },
+      excludeId: string,
+      all: ShapeEl[],
+    ): { shape: ShapeEl; snap: { x: number; y: number } } | null => {
       let best: ShapeEl | null = null;
-      let bestD = 90;
+      let bestD = 100; // snap radius (scene units, measured to the box edge)
       for (const s of all) {
         if (s.id === excludeId || s.isDeleted) continue;
-        if (!["rectangle", "ellipse", "diamond"].includes(s.type)) continue;
-        const cx = s.x + s.width / 2;
-        const cy = s.y + s.height / 2;
-        const inside =
-          pt.x >= s.x && pt.x <= s.x + s.width && pt.y >= s.y && pt.y <= s.y + s.height;
-        const d = inside ? 0 : Math.hypot(cx - pt.x, cy - pt.y);
+        if (!BINDABLE.includes(s.type)) continue;
+        const d = rectPointDistance(pt.x, pt.y, s);
         if (d < bestD) {
           bestD = d;
           best = s;
         }
       }
-      return best;
+      if (!best) return null;
+      return { shape: best, snap: clampToRect(pt.x, pt.y, best) };
     };
 
     const commitArrow = (
       from: { x: number; y: number },
       to: { x: number; y: number },
       fromShapeId: string,
+      targetEl: ShapeEl | null,
     ) => {
       const api = excalidrawApi.current as unknown as {
         getSceneElements: () => unknown[];
@@ -495,7 +508,7 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
       if (!api) return;
       const els = api.getSceneElements() as unknown as ShapeEl[];
       const live = els.filter((e) => !e.isDeleted);
-      const target = nearestShape(to, fromShapeId, live);
+      const target = targetEl ?? nearestShape(to, fromShapeId, live)?.shape ?? null;
       const arrow = {
         id: `pal-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
         type: "arrow",
@@ -582,6 +595,10 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
         dot.addEventListener("pointerdown", (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
+          const api = excalidrawApi.current;
+          const liveShapes = ((api?.getSceneElements() ?? []) as ShapeEl[]).filter(
+            (e) => !e.isDeleted,
+          );
           const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
           svg.classList.add("wb-connect-preview");
           const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
@@ -593,9 +610,18 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
           svg.appendChild(line);
           layer.appendChild(svg);
           preview = svg;
+          // Snap the endpoint to the nearest shape's perimeter while dragging.
+          const resolve = (clientX: number, clientY: number) => {
+            const pt = toScene(clientX, clientY);
+            const hit = nearestShape(pt, shape.id, liveShapes);
+            return { hit, end: hit ? hit.snap : pt };
+          };
           const move = (mv: PointerEvent) => {
-            line.setAttribute("x2", String(mv.clientX));
-            line.setAttribute("y2", String(mv.clientY));
+            const { hit, end } = resolve(mv.clientX, mv.clientY);
+            const sp = toScreen(end.x, end.y);
+            line.setAttribute("x2", String(sp.x));
+            line.setAttribute("y2", String(sp.y));
+            svg.classList.toggle("is-snapped", !!hit);
           };
           const up = (uv: PointerEvent) => {
             window.removeEventListener("pointermove", move);
@@ -604,8 +630,8 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
               preview.remove();
               preview = null;
             }
-            const end = toScene(uv.clientX, uv.clientY);
-            commitArrow({ x: a.x, y: a.y }, end, shape.id);
+            const { hit, end } = resolve(uv.clientX, uv.clientY);
+            commitArrow({ x: a.x, y: a.y }, end, shape.id, hit?.shape ?? null);
           };
           window.addEventListener("pointermove", move);
           window.addEventListener("pointerup", up);
