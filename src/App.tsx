@@ -225,6 +225,23 @@ function AppInner() {
     return () => unlisten?.();
   }, [closeTab]);
 
+  // macOS menu 「全选 ⌘A」 → focus the editor and select everything.
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    void (async () => {
+      try {
+        const { listen } = await import("@tauri-apps/api/event");
+        unlisten = await listen("mintmd://select-all", () => {
+          const ed = getLiveEditor();
+          ed?.chain().focus().selectAll().run();
+        });
+      } catch {
+        /* browser dev */
+      }
+    })();
+    return () => unlisten?.();
+  }, []);
+
   // Silent startup update check — a bad network must never disturb the app.
   useEffect(() => {
     const timer = window.setTimeout(() => {

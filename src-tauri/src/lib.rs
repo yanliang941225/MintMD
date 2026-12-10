@@ -1222,7 +1222,15 @@ fn macos_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::
             &PredefinedMenuItem::cut(app, None)?,
             &PredefinedMenuItem::copy(app, None)?,
             &PredefinedMenuItem::paste(app, None)?,
-            &PredefinedMenuItem::select_all(app, None)?,
+            // Custom item so ⌘A is forwarded to the webview and runs the editor's
+            // own select-all (the native responder does not reach ProseMirror).
+            &MenuItem::with_id(
+                app,
+                "select-all",
+                "Select All",
+                true,
+                Some("CmdOrCtrl+A"),
+            )?,
         ],
     )?;
     let window_menu = Submenu::with_items(
@@ -1283,9 +1291,15 @@ pub fn run() {
     // webview — the default Close Window would tear the app down.
     #[cfg(target_os = "macos")]
     let builder = builder.menu(macos_menu).on_menu_event(|app, event| {
-        if event.id().0 == "close-tab" {
-            use tauri::Emitter;
-            let _ = app.emit("mintmd://close-tab", ());
+        use tauri::Emitter;
+        match event.id().0.as_str() {
+            "close-tab" => {
+                let _ = app.emit("mintmd://close-tab", ());
+            }
+            "select-all" => {
+                let _ = app.emit("mintmd://select-all", ());
+            }
+            _ => {}
         }
     });
 

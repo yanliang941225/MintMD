@@ -22,6 +22,7 @@ import {
 import { loadMcpTools, skillsToPrompt } from "../ai/mcp";
 import { beforeAiEdit } from "../ai/doc-edit";
 import type { ToolSchema } from "../ai/providers";
+import { findTool } from "../ai/tools";
 import { collectMentionItems, resolveMentions, type MentionItem } from "../ai/mentions";
 import { editorToMarkdown } from "../editor/MintEditor";
 import {
@@ -41,6 +42,7 @@ import {
 import { Icon } from "../ui/Icon";
 import { usePanelResize } from "../ui/use-panel-resize";
 import { Foldable } from "../ui/Foldable";
+import { renderAiMarkdown, summarizeToolArgs } from "../lib/ai-markdown";
 
 function uid() {
   return Math.random().toString(36).slice(2, 10);
@@ -845,57 +847,81 @@ export function AiSidebar() {
                   {t("ai.waiting")}
                 </div>
               )}
-              {m.content && <pre className="ai-msg-text">{m.content}</pre>}
-              {m.toolCalls?.map((tc) => (
+              {m.content && (
                 <div
-                  key={tc.id}
-                  className={`tool-card is-${tc.status}`}
-                  title={tc.error || tc.result || ""}
-                >
-                  <div className="tool-card-head">
-                    <span className="tool-card-dot" />
-                    <span className="tool-card-name">{tc.name}</span>
-                    <span className="tool-card-status">
-                      {tc.status === "awaiting-permission"
-                        ? t("ai.toolWaiting")
-                        : tc.status === "running"
-                          ? t("ai.toolRunning")
-                          : tc.status === "done"
-                            ? t("ai.toolDone")
-                            : tc.status === "error"
-                              ? t("ai.toolFailed")
-                              : tc.status === "denied"
-                                ? t("ai.toolDenied")
-                                : t("ai.toolPending")}
-                    </span>
+                  className="ai-msg-text ai-msg-md"
+                  dangerouslySetInnerHTML={{ __html: renderAiMarkdown(m.content) }}
+                />
+              )}
+              {m.toolCalls?.map((tc) => {
+                const summary = summarizeToolArgs(tc.name, tc.args ?? {});
+                const kindLabel = findTool(tc.name)?.label;
+                const statusLabel =
+                  tc.status === "awaiting-permission"
+                    ? t("ai.toolWaiting")
+                    : tc.status === "running"
+                      ? t("ai.toolRunning")
+                      : tc.status === "done"
+                        ? t("ai.toolDone")
+                        : tc.status === "error"
+                          ? t("ai.toolFailed")
+                          : tc.status === "denied"
+                            ? t("ai.toolDenied")
+                            : t("ai.toolPending");
+                return (
+                  <div
+                    key={tc.id}
+                    className={`tool-card is-${tc.status}`}
+                    title={tc.error || tc.result || ""}
+                  >
+                    <div className="tool-card-head">
+                      <span className="tool-card-dot" />
+                      <span className="tool-card-name">
+                        {kindLabel && (
+                          <span className="tool-card-kind">{kindLabel}</span>
+                        )}
+                        <span className="tool-card-title">
+                          {summary?.title || tc.name}
+                        </span>
+                      </span>
+                      <span className="tool-card-status">{statusLabel}</span>
+                    </div>
+                    {summary?.detail && (
+                      <div className="tool-card-detail">{summary.detail}</div>
+                    )}
+                    {Object.keys(tc.args ?? {}).length > 0 && (
+                      <Foldable
+                        className="tool-card-args"
+                        collapsedHeight={36}
+                        expandLabel={t("ai.toolArgs")}
+                        collapseLabel={t("ai.collapse")}
+                      >
+                        <code>{JSON.stringify(tc.args)}</code>
+                      </Foldable>
+                    )}
+                    {tc.result && (
+                      <Foldable
+                        className="tool-card-result"
+                        collapsedHeight={48}
+                        expandLabel={t("ai.expand")}
+                        collapseLabel={t("ai.collapse")}
+                      >
+                        <pre>{tc.result}</pre>
+                      </Foldable>
+                    )}
+                    {tc.error && (
+                      <Foldable
+                        className="tool-card-result is-error"
+                        collapsedHeight={40}
+                        expandLabel={t("ai.expand")}
+                        collapseLabel={t("ai.collapse")}
+                      >
+                        <pre>{tc.error}</pre>
+                      </Foldable>
+                    )}
                   </div>
-                  {Object.keys(tc.args ?? {}).length > 0 && (
-                    <span className="tool-card-args" title={JSON.stringify(tc.args)}>
-                      <code>{JSON.stringify(tc.args)}</code>
-                    </span>
-                  )}
-                  {tc.result && (
-                    <Foldable
-                      className="tool-card-result"
-                      collapsedHeight={48}
-                      expandLabel={t("ai.expand")}
-                      collapseLabel={t("ai.collapse")}
-                    >
-                      <pre>{tc.result}</pre>
-                    </Foldable>
-                  )}
-                  {tc.error && (
-                    <Foldable
-                      className="tool-card-result is-error"
-                      collapsedHeight={40}
-                      expandLabel={t("ai.expand")}
-                      collapseLabel={t("ai.collapse")}
-                    >
-                      <pre>{tc.error}</pre>
-                    </Foldable>
-                  )}
-                </div>
-              ))}
+                );
+              })}
               {m.error && <span className="ai-error">{m.error}</span>}
               </div>
               {m.role === "assistant" && !m.streaming && m.content.trim() && (

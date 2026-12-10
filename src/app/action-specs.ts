@@ -24,6 +24,7 @@ export const ACTION_SPECS: ActionSpec[] = [
   // ---- 编辑 ----
   { id: "edit.undo", label: "act.editUndo", group: "group.edit", defaultBinding: "Mod+Z" },
   { id: "edit.redo", label: "act.editRedo", group: "group.edit", defaultBinding: "Mod+Shift+Z" },
+  { id: "edit.selectAll", label: "act.editSelectAll", group: "group.edit", defaultBinding: "Mod+A" },
   { id: "edit.find", label: "act.editFind", group: "group.edit", defaultBinding: "Mod+F" },
   { id: "edit.replace", label: "act.editReplace", group: "group.edit", defaultBinding: "Mod+H" },
 

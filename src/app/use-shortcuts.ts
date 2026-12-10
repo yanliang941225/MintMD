@@ -142,6 +142,11 @@ export function useShortcuts(handlers: ShortcutHandlers, overrides: KeymapOverri
           }
           return runOnEditor((ed) => ed.chain().focus().redo().run());
         }
+        if (spec.id === "edit.selectAll") {
+          // Source textarea / plain input: let the native select-all run.
+          if (sourceMode && src) return;
+          return runOnEditor((ed) => ed.chain().focus().selectAll().run());
+        }
 
         // --- headings / blocks ---
         const headingLevel: Record<string, number> = {
@@ -293,10 +298,12 @@ export function useShortcuts(handlers: ShortcutHandlers, overrides: KeymapOverri
       // Global modifiers (Mod+…) are OK even in inputs except bare-modifier combos
       const action = matchEvent(e, overrides);
       if (!action) return;
-      // Let native undo/redo work in plain text fields
+      // Let native undo/redo/select-all work in plain text fields
       if (
         editable &&
-        (action.id === "edit.undo" || action.id === "edit.redo") &&
+        (action.id === "edit.undo" ||
+          action.id === "edit.redo" ||
+          action.id === "edit.selectAll") &&
         !(target?.closest(".mint-prose, .diagram-source, .source-editor"))
       ) {
         return;
