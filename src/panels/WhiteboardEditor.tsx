@@ -774,6 +774,42 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
             <Icon name="draw" size={18} /> {t("whiteboard.title")}
           </h2>
           <div className="whiteboard-head-actions">
+            {selText && (
+              <div
+                className="wb-font-toolbar"
+                onPointerDown={(e) => e.stopPropagation()}
+              >
+                <span className="wb-font-label">{t("whiteboard.fontSize")}</span>
+                <button
+                  type="button"
+                  className="wb-font-step"
+                  aria-label="-"
+                  onClick={() => applyFontSize(selText.value - 1)}
+                >
+                  −
+                </button>
+                <input
+                  type="number"
+                  min={8}
+                  max={120}
+                  step={1}
+                  className="wb-font-input"
+                  value={selText.value}
+                  onChange={(e) => {
+                    const n = Number(e.target.value);
+                    if (Number.isFinite(n)) applyFontSize(n);
+                  }}
+                />
+                <button
+                  type="button"
+                  className="wb-font-step"
+                  aria-label="+"
+                  onClick={() => applyFontSize(selText.value + 1)}
+                >
+                  +
+                </button>
+              </div>
+            )}
             <button
               type="button"
               className={`ghost-btn${paletteOpen ? " is-on" : ""}`}
@@ -809,42 +845,6 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
         <div className={`whiteboard-stage${paletteOpen ? " has-palette" : ""}`}>
           {paletteOpen && <ShapePalette onInsert={insertPaletteItem} />}
           <div className="whiteboard-canvas" ref={canvasRef} onDoubleClick={onStageDoubleClick}>
-          {selText && (
-            <div
-              className="wb-font-toolbar"
-              onPointerDown={(e) => e.stopPropagation()}
-            >
-              <span className="wb-font-label">{t("whiteboard.fontSize")}</span>
-              <button
-                type="button"
-                className="wb-font-step"
-                aria-label="-"
-                onClick={() => applyFontSize(selText.value - 1)}
-              >
-                −
-              </button>
-              <input
-                type="number"
-                min={8}
-                max={120}
-                step={1}
-                className="wb-font-input"
-                value={selText.value}
-                onChange={(e) => {
-                  const n = Number(e.target.value);
-                  if (Number.isFinite(n)) applyFontSize(n);
-                }}
-              />
-              <button
-                type="button"
-                className="wb-font-step"
-                aria-label="+"
-                onClick={() => applyFontSize(selText.value + 1)}
-              >
-                +
-              </button>
-            </div>
-          )}
           <Excalidraw
             initialData={{
               elements: scene.elements as never,

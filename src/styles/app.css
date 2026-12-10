@@ -2523,24 +2523,19 @@ select:focus {
   position: relative;
 }
 
-.whiteboard-canvas > div {
+.whiteboard-canvas > .excalidraw {
   height: 100%;
 }
 
-/* Numeric font-size floating control (shown when a text element is selected) */
+/* Numeric font-size control (shown in the header when a text element is selected) */
 .wb-font-toolbar {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  z-index: 30;
   display: flex;
   align-items: center;
   gap: 6px;
   padding: 5px 8px;
-  background: var(--bg-elevated);
+  background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 10px;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
 }
 
 .wb-font-label {
