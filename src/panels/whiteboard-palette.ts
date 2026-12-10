@@ -162,6 +162,10 @@ function text(
   e.textAlign = opts.align ?? "center";
   e.verticalAlign = "middle";
   e.containerId = opts.containerId ?? null;
+  // Standalone labels fit the content (no wrapping); text bound to a container
+  // wraps to the container width. Without this flag Excalidraw defaults to
+  // wrap-to-width and a narrow stored width stacks every glyph vertically.
+  e.autoResize = opts.containerId ? false : true;
   e.originalText = content;
   e.lineHeight = 1.25;
   e.strokeColor = opts.color ?? "#1e1e1e";
@@ -176,6 +180,8 @@ function bindText(container: El, textEl: El) {
     { id: textEl.id, type: "text" },
   ];
   textEl.containerId = container.id;
+  // Bound text wraps to the container width rather than fitting its content.
+  textEl.autoResize = false;
   // Bound text must NOT also live in a group — Excalidraw keys font-size
   // and resize behavior off containerId; a groupIds here makes the text
   // a plain group member and the font-size control stops applying to it.

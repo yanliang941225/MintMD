@@ -2613,6 +2613,12 @@ select:focus {
   row-gap: 0.375rem;
 }
 
+/* Hide the built-in S/M/L/XL font-size radios; the header numeric font-size
+   control replaces them. Target the size group by its `font-size` radio group. */
+.whiteboard-canvas .excalidraw .panelColumn fieldset:has(input[name="font-size"]) {
+  display: none;
+}
+
 /* The font picker uses a fixed-width grid track that can overflow a narrow
    dock; let its tracks shrink instead of forcing a wider panel. */
 .whiteboard-canvas .excalidraw .FontPicker__container {

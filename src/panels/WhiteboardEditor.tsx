@@ -8,6 +8,7 @@ import { ShapePalette } from "./ShapePalette";
 import { ClassEditor, type ClassSpec } from "./ClassEditor";
 import {
   classBoxCustom,
+  estimateTextWidth,
   scaleSymbol,
   type PaletteItem,
 } from "./whiteboard-palette";
@@ -21,13 +22,45 @@ export interface WhiteboardScene {
   files?: Record<string, unknown>;
 }
 
+/**
+ * Repair text elements loaded from an older saved board. Previously stored
+ * elements omitted `autoResize`; Excalidraw then treats them as wrap-to-width
+ * and a narrow stored width stacks every glyph vertically. Standalone text
+ * must fit its content; text bound to a container wraps to that container.
+ */
+function repairSceneElements(els: unknown[]): unknown[] {
+  return els.map((raw) => {
+    const e = raw as Record<string, unknown> & {
+      type: string;
+      text?: string;
+      fontSize?: number;
+      lineHeight?: number;
+      containerId?: string | null;
+      autoResize?: boolean;
+      width?: number;
+      height?: number;
+    };
+    if (e.type !== "text") return raw;
+    const size = e.fontSize ?? 15;
+    const bound = !!e.containerId;
+    e.autoResize = bound ? false : true;
+    if (!bound) {
+      e.width = estimateTextWidth(e.text ?? "", size);
+      e.height = (e.lineHeight ?? 1.25) * size;
+    }
+    return e;
+  });
+}
+
 export function parseScene(source: string): WhiteboardScene {
   try {
     const parsed = JSON.parse(source) as Partial<WhiteboardScene>;
     return {
       type: "excalidraw",
       version: 2,
-      elements: Array.isArray(parsed.elements) ? parsed.elements : [],
+      elements: Array.isArray(parsed.elements)
+        ? repairSceneElements(parsed.elements)
+        : [],
       appState: sanitizeAppState(parsed.appState),
       files: parsed.files ?? {},
     };
@@ -136,9 +169,20 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
     const api = excalidrawApi.current;
     if (!api) return [];
     const els = api.getSceneElements() as TextEl[];
-    const state = api.getAppState() as { selectedElementIds?: Record<string, boolean> };
+    const state = api.getAppState() as {
+      selectedElementIds?: Record<string, boolean>;
+      editingTextElement?: { id: string } | null;
+    };
     const sel = state.selectedElementIds ?? {};
-    return els.filter((e) => !e.isDeleted && e.type === "text" && sel[e.id]);
+    // While editing a text box it may not be listed in selectedElementIds,
+    // so also match the element currently being edited.
+    const editingId = state.editingTextElement?.id ?? null;
+    return els.filter(
+      (e) =>
+        !e.isDeleted &&
+        e.type === "text" &&
+        (sel[e.id] || e.id === editingId),
+    );
   }, []);
 
   /** Apply a numeric font size to every selected text element (8–120 px). */
