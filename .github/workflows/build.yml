@@ -68,7 +68,19 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: MintMD ${{ github.ref_name }}
-          releaseBody: See the assets below to download.
+          releaseBody: |
+            ## 本次更新
+
+            ### 画板
+            - 字号支持数字直接输入与「±」步进调节（8–120px），不再只有 S / M / L / XL 预设。
+            - 优化属性面板布局，去除多余的横向滚动条，收紧控件间距，纵向滚动条更细更克制。
+
+            ### 更新与安装
+            - 安装包下载不再受固定超时限制，大包或网络较慢时也能完整下载。
+            - 打开安装包后自动退出当前应用，便于安装时替换旧版本。
+
+            ### 修复
+            - 修复工具调用卡片点击表头无法正确展开 / 收起的问题。
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
