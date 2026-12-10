@@ -1895,7 +1895,7 @@ select:focus {
 .clip-hint {
   font-size: 11px;
   color: var(--fg-muted);
-  padding: 6px 2px 8px;
+  padding: 8px 18px 2px;
 }
 
 .clip-body {

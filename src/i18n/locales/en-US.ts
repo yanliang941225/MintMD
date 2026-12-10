@@ -292,7 +292,7 @@ export const enUS: Record<MessageKey, string> = {
   /* ---------- web clipper ---------- */
   "clip.capture": "Capture selection",
   "clip.capturing": "Capturing…",
-  "clip.hint2": "In the preview below, log in / navigate to the target page, click or box-select content, then hit Capture. Images are downloaded locally.",
+  "clip.hint2": "Open the target page below (browsing, login and links work as usual) → click Select at the top-right of the page → click or box-select content → hit Capture. Images are downloaded locally.",
   "clip.imagesSaved": "images saved locally",
   "clip.footNote2": "Open a page and select content first",
   "clip.title": "Web Clipper",

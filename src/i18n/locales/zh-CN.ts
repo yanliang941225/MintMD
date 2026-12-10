@@ -293,7 +293,7 @@ export const zhCN = {
   /* ---------- web clipper ---------- */
   "clip.capture": "剪藏所选",
   "clip.capturing": "抓取中…",
-  "clip.hint2": "在下方预览区登录/跳转到目标页 → 点选或框选内容 → 点「剪藏所选」。图片会自动下载到本地。",
+  "clip.hint2": "在下方预览区打开目标页（默认可正常浏览、登录、跳转）→ 点页面右上角「选择」→ 点选或框选内容 → 点「剪藏所选」。图片会自动下载到本地。",
   "clip.imagesSaved": "张图片已本地化",
   "clip.footNote2": "先打开网页并选择内容",
   "clip.title": "网页剪藏",

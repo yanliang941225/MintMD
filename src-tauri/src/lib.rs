@@ -702,7 +702,8 @@ const CLIPPER_INIT: &str = r#"
   // Style injection lives in install() too: document.documentElement is null
   // at document-start, and a throw there aborted everything after it.
   const SEL = 'h1,h2,h3,h4,h5,h6,p,li,pre,blockquote,figure,table,img,ul,ol';
-  let mode = true; // 默认进入“选择”模式，而不是把页面当成可点入输入的网页
+  // 默认「浏览」：和普通网页一样正常点；点工具条「选择」才进入框选模式。
+  let mode = false;
   let bar = null;
 
   function ensureStyle() {
@@ -728,10 +729,13 @@ const CLIPPER_INIT: &str = r#"
       bar.appendChild(b);
       return b;
     };
-    const modeBtn = mk('选择', 'on', () => {
+    const hint = document.createElement('span');
+    hint.className = 'mint-clip-hint';
+    const modeBtn = mk('选择', '', () => {
       mode = !mode;
       modeBtn.classList.toggle('on', mode);
-      modeBtn.textContent = mode ? '选择' : '浏览';
+      modeBtn.textContent = mode ? '选择中' : '选择';
+      hint.textContent = mode ? '点击/框选内容' : '点「选择」开始剪藏';
     });
     mk('全选', '', () => {
       document.querySelectorAll(SEL).forEach((el) => el.classList.add('mint-clip-sel'));
@@ -739,9 +743,7 @@ const CLIPPER_INIT: &str = r#"
     mk('清空', '', () => {
       document.querySelectorAll('.mint-clip-sel').forEach((el) => el.classList.remove('mint-clip-sel'));
     });
-    const hint = document.createElement('span');
-    hint.className = 'mint-clip-hint';
-    hint.textContent = '点击/框选内容';
+    hint.textContent = '点「选择」开始剪藏';
     bar.appendChild(hint);
     document.body.appendChild(bar);
   }
@@ -846,7 +848,7 @@ const CLIPPER_INIT: &str = r#"
         } catch (e) {}
       }
       window.__mintClipResult = {
-        html: parts.join('\\n'),
+        html: parts.join('\n'),
         images,
         title: document.title,
         url: location.href,

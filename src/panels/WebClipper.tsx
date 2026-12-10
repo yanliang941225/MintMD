@@ -139,9 +139,12 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
         10_000,
       );
       window.setTimeout(() => setBusy(false), 600);
-      // Re-sync once layout settles — the first rect can be measured mid-render.
-      window.setTimeout(syncBounds, 150);
-      window.setTimeout(syncBounds, 600);
+      // Re-sync a burst of times as layout settles — the first rect can be
+      // measured mid-render, and a missed sync lets the native webview sit
+      // on top of the URL bar.
+      for (const ms of [80, 250, 600, 1000]) {
+        window.setTimeout(syncBounds, ms);
+      }
     } catch (e) {
       setError(String(e));
     }
@@ -223,11 +226,12 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
             className="find-input"
             placeholder={t("clip.urlPlaceholder")}
             value={url}
-            autoCapitalize="off"
+            autoCapitalize="none"
             autoCorrect="off"
             autoComplete="off"
             spellCheck={false}
             onChange={(e) => setUrl(e.target.value)}
+            onFocus={(e) => e.target.select()}
             onKeyDown={(e) => {
               if (e.key === "Enter") void openWindow();
             }}
@@ -288,9 +292,12 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
           </div>
         )}
 
+        {/* Hint lives OUTSIDE the stage: the native clip webview overlays the
+            whole stage, so anything rendered there is invisible once loaded. */}
+        <div className="clip-hint">{t("clip.hint2")}</div>
+
         <div className="clip-body">
           <div className="clip-stage" ref={stageRef} style={{ flex: 1, position: "relative" }}>
-            <div className="clip-hint">{t("clip.hint2")}</div>
             {result ? (
               <pre className="clip-md-preview">{buildNote(result).slice(0, 4000)}</pre>
             ) : (
