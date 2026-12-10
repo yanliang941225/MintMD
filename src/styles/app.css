@@ -1017,14 +1017,29 @@ select:focus {
 
 .update-notes {
   margin: 0;
-  white-space: pre-wrap;
   word-break: break-word;
-  font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 12.5px;
   line-height: 1.6;
   color: var(--fg-muted);
   max-height: 180px;
   overflow-y: auto;
+}
+
+.update-notes .ai-msg-md p {
+  margin: 4px 0;
+}
+
+/* Release card already shows the version title; drop the leading H1 from the body. */
+.update-notes .ai-msg-md h1:first-child {
+  display: none;
+}
+
+.update-notes .ai-msg-md > :first-child {
+  margin-top: 0;
+}
+
+.update-notes .ai-msg-md > :last-child {
+  margin-bottom: 0;
 }
 
 /* Toast */
@@ -3946,9 +3961,35 @@ select:focus {
 }
 
 .tool-card-head {
+  appearance: none;
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 8px;
+  border: none;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.tool-card-chevron {
+  flex-shrink: 0;
+  color: var(--fg-muted);
+  transition: transform 0.15s ease;
+}
+
+.tool-card.is-open .tool-card-chevron {
+  transform: rotate(180deg);
+}
+
+.tool-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 4px;
 }
 
 .tool-card-dot {

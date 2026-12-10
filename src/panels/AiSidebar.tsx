@@ -80,6 +80,95 @@ function HighlightedInput({ text }: { text: string }) {
   );
 }
 
+/**
+ * One tool call. Collapsed to a single header row by default so a batch of
+ * commands doesn't push the final answer off-screen. Live / failing calls
+ * stay open; the header toggles details (purpose, arguments, result).
+ */
+function ToolCallCard({ tc }: { tc: ToolCallRecord }) {
+  const { t } = useI18n();
+  const live =
+    tc.status === "running" ||
+    tc.status === "awaiting-permission" ||
+    tc.status === "error";
+  const [forced, setForced] = useState<boolean | null>(null);
+  const open = forced ?? live;
+
+  const summary = summarizeToolArgs(tc.name, tc.args ?? {});
+  const kindLabel = findTool(tc.name)?.label;
+  const statusLabel =
+    tc.status === "awaiting-permission"
+      ? t("ai.toolWaiting")
+      : tc.status === "running"
+        ? t("ai.toolRunning")
+        : tc.status === "done"
+          ? t("ai.toolDone")
+          : tc.status === "error"
+            ? t("ai.toolFailed")
+            : tc.status === "denied"
+              ? t("ai.toolDenied")
+              : t("ai.toolPending");
+
+  return (
+    <div
+      className={`tool-card is-${tc.status}${open ? " is-open" : ""}`}
+      title={tc.error || tc.result || ""}
+    >
+      <button
+        type="button"
+        className="tool-card-head"
+        aria-expanded={open}
+        onClick={() => setForced(open)}
+      >
+        <span className="tool-card-dot" />
+        <span className="tool-card-name">
+          {kindLabel && <span className="tool-card-kind">{kindLabel}</span>}
+          <span className="tool-card-title">{summary?.title || tc.name}</span>
+        </span>
+        <span className="tool-card-status">{statusLabel}</span>
+        <Icon name="chevronDown" size={12} className="tool-card-chevron" />
+      </button>
+      {open && (
+        <div className="tool-card-body">
+          {summary?.detail && (
+            <div className="tool-card-detail">{summary.detail}</div>
+          )}
+          {Object.keys(tc.args ?? {}).length > 0 && (
+            <Foldable
+              className="tool-card-args"
+              collapsedHeight={36}
+              expandLabel={t("ai.toolArgs")}
+              collapseLabel={t("ai.collapse")}
+            >
+              <code>{JSON.stringify(tc.args)}</code>
+            </Foldable>
+          )}
+          {tc.result && (
+            <Foldable
+              className="tool-card-result"
+              collapsedHeight={48}
+              expandLabel={t("ai.expand")}
+              collapseLabel={t("ai.collapse")}
+            >
+              <pre>{tc.result}</pre>
+            </Foldable>
+          )}
+          {tc.error && (
+            <Foldable
+              className="tool-card-result is-error"
+              collapsedHeight={40}
+              expandLabel={t("ai.expand")}
+              collapseLabel={t("ai.collapse")}
+            >
+              <pre>{tc.error}</pre>
+            </Foldable>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export interface PermissionPrompt {
   kind: string;
   label: string;
@@ -853,75 +942,9 @@ export function AiSidebar() {
                   dangerouslySetInnerHTML={{ __html: renderAiMarkdown(m.content) }}
                 />
               )}
-              {m.toolCalls?.map((tc) => {
-                const summary = summarizeToolArgs(tc.name, tc.args ?? {});
-                const kindLabel = findTool(tc.name)?.label;
-                const statusLabel =
-                  tc.status === "awaiting-permission"
-                    ? t("ai.toolWaiting")
-                    : tc.status === "running"
-                      ? t("ai.toolRunning")
-                      : tc.status === "done"
-                        ? t("ai.toolDone")
-                        : tc.status === "error"
-                          ? t("ai.toolFailed")
-                          : tc.status === "denied"
-                            ? t("ai.toolDenied")
-                            : t("ai.toolPending");
-                return (
-                  <div
-                    key={tc.id}
-                    className={`tool-card is-${tc.status}`}
-                    title={tc.error || tc.result || ""}
-                  >
-                    <div className="tool-card-head">
-                      <span className="tool-card-dot" />
-                      <span className="tool-card-name">
-                        {kindLabel && (
-                          <span className="tool-card-kind">{kindLabel}</span>
-                        )}
-                        <span className="tool-card-title">
-                          {summary?.title || tc.name}
-                        </span>
-                      </span>
-                      <span className="tool-card-status">{statusLabel}</span>
-                    </div>
-                    {summary?.detail && (
-                      <div className="tool-card-detail">{summary.detail}</div>
-                    )}
-                    {Object.keys(tc.args ?? {}).length > 0 && (
-                      <Foldable
-                        className="tool-card-args"
-                        collapsedHeight={36}
-                        expandLabel={t("ai.toolArgs")}
-                        collapseLabel={t("ai.collapse")}
-                      >
-                        <code>{JSON.stringify(tc.args)}</code>
-                      </Foldable>
-                    )}
-                    {tc.result && (
-                      <Foldable
-                        className="tool-card-result"
-                        collapsedHeight={48}
-                        expandLabel={t("ai.expand")}
-                        collapseLabel={t("ai.collapse")}
-                      >
-                        <pre>{tc.result}</pre>
-                      </Foldable>
-                    )}
-                    {tc.error && (
-                      <Foldable
-                        className="tool-card-result is-error"
-                        collapsedHeight={40}
-                        expandLabel={t("ai.expand")}
-                        collapseLabel={t("ai.collapse")}
-                      >
-                        <pre>{tc.error}</pre>
-                      </Foldable>
-                    )}
-                  </div>
-                );
-              })}
+              {m.toolCalls?.map((tc) => (
+                <ToolCallCard key={tc.id} tc={tc} />
+              ))}
               {m.error && <span className="ai-error">{m.error}</span>}
               </div>
               {m.role === "assistant" && !m.streaming && m.content.trim() && (

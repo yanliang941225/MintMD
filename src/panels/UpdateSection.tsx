@@ -3,6 +3,7 @@ import { useI18n } from "../i18n";
 import { useSettings } from "../stores/settings";
 import { useUi } from "../stores/ui";
 import { checkForUpdates, downloadUpdate, DEFAULT_GITHUB_REPO } from "../lib/updater";
+import { renderAiMarkdown } from "../lib/ai-markdown";
 
 type Status = "idle" | "checking" | "upToDate" | "found" | "error";
 
@@ -124,7 +125,12 @@ export function UpdateSection() {
             {t("update.found", { version: updateInfo.version })}
           </div>
           {updateInfo.notes && (
-            <pre className="update-notes">{updateInfo.notes}</pre>
+            <div className="update-notes">
+              <div
+                className="ai-msg-md"
+                dangerouslySetInnerHTML={{ __html: renderAiMarkdown(updateInfo.notes) }}
+              />
+            </div>
           )}
         </div>
       )}
