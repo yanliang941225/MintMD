@@ -1785,13 +1785,15 @@ select:focus {
     color-mix(in srgb, var(--accent) 7%, var(--bg-elevated)),
     color-mix(in srgb, var(--accent) 3%, var(--bg-elevated))
   );
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .ai-diagram-ctx-head {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 8px;
 }
 
 .ai-diagram-badge {
@@ -1817,7 +1819,7 @@ select:focus {
 }
 
 .ai-diagram-ctx-src {
-  margin: 0 0 10px;
+  margin: 0;
   padding: 10px 12px;
   border-radius: 10px;
   background: color-mix(in srgb, var(--fg) 6%, transparent);
@@ -1829,6 +1831,7 @@ select:focus {
   white-space: pre-wrap;
   max-height: 110px;
   overflow: auto;
+  flex: 0 1 auto;
 }
 
 .ai-diagram-actions {
