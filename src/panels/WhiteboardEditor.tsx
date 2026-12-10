@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Excalidraw } from "@excalidraw/excalidraw";
 // Excalidraw ships unstyled DOM — without this CSS the canvas renders broken
 import "@excalidraw/excalidraw/index.css";
@@ -9,6 +10,7 @@ import { ClassEditor, type ClassSpec } from "./ClassEditor";
 import {
   classBoxCustom,
   estimateTextWidth,
+  refitTextFontSize,
   scaleSymbol,
   type PaletteItem,
 } from "./whiteboard-palette";
@@ -158,6 +160,8 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
   } | null>(null);
   const latest = useRef<WhiteboardScene>(scene);
   const [selText, setSelText] = useState<{ value: number } | null>(null);
+  /** Mount node inside Excalidraw's 字体大小 fieldset (right-side panel). */
+  const [fontHost, setFontHost] = useState<HTMLDivElement | null>(null);
 
   type TextEl = {
     id: string;
@@ -196,12 +200,13 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
       if (!texts.length) return;
       const clamped = Math.min(120, Math.max(8, Math.round(size) || 8));
       const selIds = new Set(texts.map((t) => t.id));
-      const next = api.getSceneElements().map((e) => {
-        const el = e as TextEl;
-        if (el.type !== "text" || !selIds.has(el.id)) return e;
-        return { ...(e as Record<string, unknown>), fontSize: clamped };
-      });
-      api.updateScene({ elements: next });
+      // Shallow-copy the WHOLE scene: refit also grows bound containers, and
+      // mutating Excalidraw's stored elements directly would corrupt them.
+      const next = api
+        .getSceneElements()
+        .map((e) => ({ ...(e as Record<string, unknown>) }));
+      refitTextFontSize(next as never, selIds, clamped);
+      api.updateScene({ elements: next as unknown[] });
       setSelText({ value: clamped });
       setDirty(true);
     },
@@ -835,6 +840,47 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
     return () => mo.disconnect();
   }, []);
 
+  /**
+   * Inject the numeric font-size control into Excalidraw's own 字体大小
+   * fieldset (right panel, right under 字体) — where users look for it.
+   * The native S/M/L/XL radios stay hidden by CSS; the fieldset legend
+   * doubles as the section label. The panel mounts/unmounts with the
+   * selection, so a MutationObserver re-attaches the host node.
+   */
+  useEffect(() => {
+    const stage = canvasRef.current;
+    if (!stage) return;
+    let mount: HTMLDivElement | null = null;
+    let raf = 0;
+    const sync = () => {
+      raf = 0;
+      const fs = stage.querySelector(
+        '.panelColumn fieldset:has(input[name="font-size"])',
+      ) as HTMLElement | null;
+      if (fs && mount?.isConnected && mount.parentElement === fs) return;
+      mount?.remove();
+      mount = null;
+      if (fs) {
+        mount = document.createElement("div");
+        mount.className = "wb-font-mount";
+        fs.appendChild(mount);
+      }
+      setFontHost(mount);
+    };
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(sync);
+    };
+    sync();
+    const mo = new MutationObserver(schedule);
+    mo.observe(stage, { childList: true, subtree: true });
+    return () => {
+      mo.disconnect();
+      if (raf) cancelAnimationFrame(raf);
+      mount?.remove();
+      setFontHost(null);
+    };
+  }, []);
+
   // Esc closes (the native fullscreen Esc is handled by the browser first)
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Escape" && !document.fullscreenElement) {
@@ -855,42 +901,6 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
             <Icon name="draw" size={18} /> {t("whiteboard.title")}
           </h2>
           <div className="whiteboard-head-actions">
-            {selText && (
-              <div
-                className="wb-font-toolbar"
-                onPointerDown={(e) => e.stopPropagation()}
-              >
-                <span className="wb-font-label">{t("whiteboard.fontSize")}</span>
-                <button
-                  type="button"
-                  className="wb-font-step"
-                  aria-label="-"
-                  onClick={() => applyFontSize(selText.value - 1)}
-                >
-                  −
-                </button>
-                <input
-                  type="number"
-                  min={8}
-                  max={120}
-                  step={1}
-                  className="wb-font-input"
-                  value={selText.value}
-                  onChange={(e) => {
-                    const n = Number(e.target.value);
-                    if (Number.isFinite(n)) applyFontSize(n);
-                  }}
-                />
-                <button
-                  type="button"
-                  className="wb-font-step"
-                  aria-label="+"
-                  onClick={() => applyFontSize(selText.value + 1)}
-                >
-                  +
-                </button>
-              </div>
-            )}
             <button
               type="button"
               className={`ghost-btn${paletteOpen ? " is-on" : ""}`}
@@ -922,6 +932,47 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
             </button>
           </div>
         </div>
+
+        {fontHost &&
+          selText &&
+          createPortal(
+            <div
+              className="wb-font-toolbar"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                className="wb-font-step"
+                aria-label="-"
+                onClick={() => applyFontSize(selText.value - 1)}
+              >
+                −
+              </button>
+              <input
+                type="number"
+                min={8}
+                max={120}
+                step={1}
+                className="wb-font-input"
+                aria-label={t("whiteboard.fontSize")}
+                value={selText.value}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  if (Number.isFinite(n)) applyFontSize(n);
+                }}
+              />
+              <button
+                type="button"
+                className="wb-font-step"
+                aria-label="+"
+                onClick={() => applyFontSize(selText.value + 1)}
+              >
+                +
+              </button>
+            </div>,
+            fontHost,
+          )}
 
         <div className={`whiteboard-stage${paletteOpen ? " has-palette" : ""}`}>
           {paletteOpen && <ShapePalette onInsert={insertPaletteItem} />}

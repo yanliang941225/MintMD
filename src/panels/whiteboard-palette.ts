@@ -126,16 +126,77 @@ function arrow(x1: number, y1: number, x2: number, y2: number, g: string, opts: 
 export function estimateTextWidth(content: string, size: number): number {
   let w = 0;
   for (const ch of content) {
-    const code = ch.codePointAt(0) ?? 0;
-    const full =
-      (code >= 0x2e80 && code <= 0x9fff) ||
-      (code >= 0xf900 && code <= 0xfaff) ||
-      (code >= 0xff00 && code <= 0xff60) ||
-      (code >= 0x3000 && code <= 0x303f) ||
-      (code >= 0x2000 && code <= 0x206f && ch !== "\u2019"); // general punct incl. CJK quotes
-    w += full ? size * 1.02 : size * 0.62;
+    w += charWidth(ch, size);
   }
   return Math.max(28, Math.ceil(w) + 14);
+}
+
+/** Width of one character at `size` — the shared CJK-vs-latin heuristic. */
+export function charWidth(ch: string, size: number): number {
+  const code = ch.codePointAt(0) ?? 0;
+  const full =
+    (code >= 0x2e80 && code <= 0x9fff) ||
+    (code >= 0xf900 && code <= 0xfaff) ||
+    (code >= 0xff00 && code <= 0xff60) ||
+    (code >= 0x3000 && code <= 0x303f) ||
+    (code >= 0x2000 && code <= 0x206f && ch !== "\u2019"); // general punct incl. CJK quotes
+  return full ? size * 1.02 : size * 0.62;
+}
+
+/**
+ * Line count after greedily wrapping `content` to `boxW` — used to grow a
+ * bound text element (and its container) when the font size changes.
+ */
+export function countWrappedLines(content: string, boxW: number, size: number): number {
+  let count = 0;
+  for (const para of content.split("\n")) {
+    count += 1;
+    let cur = 0;
+    for (const ch of para) {
+      const w = charWidth(ch, size);
+      if (cur > 0 && cur + w > boxW) {
+        count += 1;
+        cur = w;
+      } else {
+        cur += w;
+      }
+    }
+  }
+  return Math.max(1, count);
+}
+
+/**
+ * Re-fit text elements after a fontSize change. Patching `fontSize` through
+ * updateScene does NOT make Excalidraw re-measure, so a bigger font kept the
+ * old box and the glyphs drew clipped. Standalone text re-fits its content;
+ * bound text re-wraps to the container and the container grows to match.
+ * Mutates the elements in place — pass copies, never Excalidraw's store.
+ */
+export function refitTextFontSize(els: El[], selIds: Set<string>, size: number): void {
+  const byId = new Map(els.map((e) => [e.id as string, e]));
+  for (const el of els) {
+    if (el.type !== "text" || !selIds.has(el.id)) continue;
+    el.fontSize = size;
+    const lh = Number(el.lineHeight) || 1.25;
+    const content = String(el.originalText ?? el.text ?? "");
+    if (!el.containerId) {
+      const lines = content.split("\n");
+      let w = 0;
+      for (const line of lines) w = Math.max(w, estimateTextWidth(line, size));
+      el.width = w;
+      el.height = lines.length * lh * size;
+      continue;
+    }
+    // Bound text wraps to the container: grow height, then the container.
+    el.height = countWrappedLines(content, Math.max(20, Number(el.width) - 10), size) * lh * size;
+    const cont = byId.get(el.containerId as string);
+    if (cont) {
+      const needed = Number(el.height) + 10; // Excalidraw's bound-text padding
+      if (Number(cont.height) < needed) cont.height = needed;
+      el.x = Number(cont.x) + (Number(cont.width) - Number(el.width)) / 2;
+      el.y = Number(cont.y) + (Number(cont.height) - Number(el.height)) / 2;
+    }
+  }
 }
 
 /**

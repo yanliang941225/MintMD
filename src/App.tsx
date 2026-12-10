@@ -1242,18 +1242,42 @@ function AppInner() {
           const active = ws.getActive();
 
           if (!ed && active) {
-            // no live editor surface — fall back to the document content
+            // No live editor surface (source/split view) — rewrite the raw
+            // content. Writing active.content back for replace used to be a
+            // silent no-op that dropped every board edit.
             void createSnapshot({
               docKey: docKeyFor(active.path, active.id),
               content: active.content,
               source: "ai",
               label: "写入画板前",
             });
+            if (mode === "replace" && boardEdit?.source) {
+              const re = /```(excalidraw|draw|whiteboard)\n([\s\S]*?)\n```/g;
+              let hit = false;
+              let next = active.content.replace(re, (m, lang, body) => {
+                if (!hit && body === boardEdit.source) {
+                  hit = true;
+                  return `\`\`\`${lang}\n${block}\n\`\`\``;
+                }
+                return m;
+              });
+              if (!hit) {
+                // Source no longer matches (edited elsewhere) → last board wins.
+                const all = [...active.content.matchAll(re)];
+                const last = all[all.length - 1];
+                if (last?.index != null) {
+                  next =
+                    active.content.slice(0, last.index) +
+                    `\`\`\`${last[1]}\n${block}\n\`\`\`` +
+                    active.content.slice(last.index + last[0].length);
+                }
+              }
+              ws.setContent(active.id, next);
+              return;
+            }
             ws.setContent(
               active.id,
-              mode === "replace"
-                ? active.content
-                : `${active.content}\n\n\`\`\`excalidraw\n${block}\n\`\`\``,
+              `${active.content}\n\n\`\`\`excalidraw\n${block}\n\`\`\``,
             );
             return;
           }
@@ -1270,18 +1294,29 @@ function AppInner() {
               })
               .run();
           } else if (ed) {
-            // update the board the user clicked; fall back to the last one
-            let targetPos = boardEdit?.pos ?? -1;
-            if (targetPos < 0) {
-              ed.state.doc.descendants((node, pos) => {
-                if (node.type.name !== "codeBlock") return true;
-                const l = (node.attrs.language as string) || "";
-                if (/^(excalidraw|draw|whiteboard)$/i.test(l)) {
-                  targetPos = pos;
+            // Locate the exact block we opened. Positions shift when the doc
+            // changes while the modal is open, so the captured pos is only a
+            // hint — the opened source is the real identity.
+            const isBoard = (n: { type: { name: string }; attrs: Record<string, unknown> }) =>
+              n.type.name === "codeBlock" &&
+              /^(excalidraw|draw|whiteboard)$/i.test(String(n.attrs.language || ""));
+            const findBoard = (matchSource: string | null) => {
+              let found = -1;
+              ed.state.doc.descendants((n, pos) => {
+                if (found < 0 && isBoard(n) && (matchSource == null || n.textContent === matchSource)) {
+                  found = pos;
                 }
                 return true;
               });
+              return found;
+            };
+            let targetPos = boardEdit?.source ? findBoard(boardEdit.source) : -1;
+            if (targetPos < 0) {
+              const hinted = boardEdit?.pos ?? -1;
+              const node = hinted >= 0 ? ed.state.doc.nodeAt(hinted) : null;
+              if (node && isBoard(node)) targetPos = hinted;
             }
+            if (targetPos < 0) targetPos = findBoard(null);
             const node = targetPos >= 0 ? ed.state.doc.nodeAt(targetPos) : null;
             if (node && node.type.name === "codeBlock") {
               ed
