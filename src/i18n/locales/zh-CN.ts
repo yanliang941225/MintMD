@@ -311,6 +311,7 @@ export const zhCN = {
   "clip.clear": "清空选择",
   "clip.selectAll": "全选",
   "clip.insert": "插入到文档（{count}）",
+  "clip.confirmInsert": "插入到文档",
   "clip.dragging": "框选中…",
   "clip.source": "来源：[{url}]({url})",
 

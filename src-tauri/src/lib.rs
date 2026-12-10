@@ -701,16 +701,24 @@ const CLIPPER_INIT: &str = r#"
   // building the toolbar there used to throw and kill all selection hooks.
   // Style injection lives in install() too: document.documentElement is null
   // at document-start, and a throw there aborted everything after it.
-  function install() {
-    if (!document.body || document.querySelector('.mint-clip-bar')) return;
+  const SEL = 'h1,h2,h3,h4,h5,h6,p,li,pre,blockquote,figure,table,img,ul,ol';
+  let mode = true; // 默认进入“选择”模式，而不是把页面当成可点入输入的网页
+  let bar = null;
+
+  function ensureStyle() {
+    if (!document.documentElement) return;
     if (!document.querySelector('#mint-clip-style')) {
       const style = document.createElement('style');
       style.id = 'mint-clip-style';
       style.textContent = css;
       document.documentElement.appendChild(style);
     }
+  }
 
-    const bar = document.createElement('div');
+  function ensureBar() {
+    if (!document.body) return;
+    if (bar && document.body.contains(bar)) return;
+    bar = document.createElement('div');
     bar.className = 'mint-clip-bar';
     const mk = (label, cls, fn) => {
       const b = document.createElement('button');
@@ -720,14 +728,13 @@ const CLIPPER_INIT: &str = r#"
       bar.appendChild(b);
       return b;
     };
-    let mode = true;
     const modeBtn = mk('选择', 'on', () => {
       mode = !mode;
       modeBtn.classList.toggle('on', mode);
       modeBtn.textContent = mode ? '选择' : '浏览';
     });
     mk('全选', '', () => {
-      document.querySelectorAll('[data-mint-id]').forEach((el) => el.classList.add('mint-clip-sel'));
+      document.querySelectorAll(SEL).forEach((el) => el.classList.add('mint-clip-sel'));
     });
     mk('清空', '', () => {
       document.querySelectorAll('.mint-clip-sel').forEach((el) => el.classList.remove('mint-clip-sel'));
@@ -737,55 +744,78 @@ const CLIPPER_INIT: &str = r#"
     hint.textContent = '点击/框选内容';
     bar.appendChild(hint);
     document.body.appendChild(bar);
+  }
 
-    const SEL = 'h1,h2,h3,h4,h5,h6,p,li,pre,blockquote,figure,table,img,ul,ol';
-    const blocks = Array.from(document.querySelectorAll(SEL));
-    blocks.forEach((el, i) => {
-      el.setAttribute('data-mint-id', 'b' + i);
-      el.addEventListener('mouseenter', () => mode && el.classList.add('mint-clip-hover'));
-      el.addEventListener('mouseleave', () => el.classList.remove('mint-clip-hover'));
-      el.addEventListener('click', (ev) => {
-        if (!mode) return;
-        ev.preventDefault();
-        ev.stopPropagation();
-        el.classList.toggle('mint-clip-sel');
-      });
-    });
+  // Delegated hooks live on document, so they survive the per-page elements that
+  // get replaced after navigation instead of detaching with them.
+  document.addEventListener('mouseover', (e) => {
+    if (!mode) return;
+    const el = e.target.closest && e.target.closest(SEL);
+    if (el) el.classList.add('mint-clip-hover');
+  });
+  document.addEventListener('mouseout', (e) => {
+    const el = e.target.closest && e.target.closest(SEL);
+    if (el) el.classList.remove('mint-clip-hover');
+  });
+  document.addEventListener('click', (ev) => {
+    if (!mode) return;
+    if (ev.target.closest && ev.target.closest('.mint-clip-bar')) return;
+    const block = ev.target.closest && ev.target.closest(SEL);
+    if (block) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      block.classList.toggle('mint-clip-sel');
+      return;
+    }
+    // 选择模式下不激活页面自身的链接/表单控件，避免被当成可点击输入。
+    const ctrl = ev.target.closest && ev.target.closest('a,input,textarea,button,select,label,[role="button"]');
+    if (ctrl) {
+      ev.preventDefault();
+      ev.stopPropagation();
+    }
+  });
 
-    let start = null;
-    let rectEl = null;
-    document.addEventListener('mousedown', (e) => {
-      if (!mode || e.button !== 0) return;
-      if (e.target.closest('.mint-clip-bar')) return;
-      start = { x: e.clientX, y: e.clientY };
-      rectEl = document.createElement('div');
-      rectEl.className = 'mint-clip-rect';
-      document.body.appendChild(rectEl);
+  let start = null;
+  let rectEl = null;
+  document.addEventListener('mousedown', (e) => {
+    if (!mode || e.button !== 0) return;
+    if (e.target.closest('.mint-clip-bar')) return;
+    start = { x: e.clientX, y: e.clientY };
+    rectEl = document.createElement('div');
+    rectEl.className = 'mint-clip-rect';
+    document.body.appendChild(rectEl);
+  });
+  document.addEventListener('mousemove', (e) => {
+    if (!start || !rectEl) return;
+    rectEl.style.left = Math.min(start.x, e.clientX) + 'px';
+    rectEl.style.top = Math.min(start.y, e.clientY) + 'px';
+    rectEl.style.width = Math.abs(e.clientX - start.x) + 'px';
+    rectEl.style.height = Math.abs(e.clientY - start.y) + 'px';
+  });
+  document.addEventListener('mouseup', (e) => {
+    if (!start || !rectEl) return;
+    const x1 = Math.min(start.x, e.clientX);
+    const y1 = Math.min(start.y, e.clientY);
+    const x2 = Math.max(start.x, e.clientX);
+    const y2 = Math.max(start.y, e.clientY);
+    rectEl.remove();
+    rectEl = null;
+    start = null;
+    if (x2 - x1 < 6 && y2 - y1 < 6) return;
+    document.querySelectorAll(SEL).forEach((el) => {
+      const r = el.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      if (cx >= x1 && cx <= x2 && cy >= y1 && cy <= y2) el.classList.add('mint-clip-sel');
     });
-    document.addEventListener('mousemove', (e) => {
-      if (!start || !rectEl) return;
-      rectEl.style.left = Math.min(start.x, e.clientX) + 'px';
-      rectEl.style.top = Math.min(start.y, e.clientY) + 'px';
-      rectEl.style.width = Math.abs(e.clientX - start.x) + 'px';
-      rectEl.style.height = Math.abs(e.clientY - start.y) + 'px';
-    });
-    document.addEventListener('mouseup', (e) => {
-      if (!start || !rectEl) return;
-      const x1 = Math.min(start.x, e.clientX);
-      const y1 = Math.min(start.y, e.clientY);
-      const x2 = Math.max(start.x, e.clientX);
-      const y2 = Math.max(start.y, e.clientY);
-      rectEl.remove();
-      rectEl = null;
-      start = null;
-      if (x2 - x1 < 6 && y2 - y1 < 6) return;
-      blocks.forEach((el) => {
-        const r = el.getBoundingClientRect();
-        const cx = r.left + r.width / 2;
-        const cy = r.top + r.height / 2;
-        if (cx >= x1 && cx <= x2 && cy >= y1 && cy <= y2) el.classList.add('mint-clip-sel');
-      });
-    });
+  });
+
+  function install() {
+    ensureStyle();
+    ensureBar();
+    // Self-heal: if the host page's SPA strips our bar after navigation, put it back.
+    const obs = new MutationObserver(() => ensureBar());
+    obs.observe(document.documentElement, { childList: true, subtree: true });
   }
 
   if (document.readyState === 'loading') {

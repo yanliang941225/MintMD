@@ -92,6 +92,14 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
     };
   }, [open, syncBounds]);
 
+  // Re-align the embedded webview after the target page finishes loading.
+  useEffect(() => {
+    if (open && loadState === "ready") {
+      syncBounds();
+      window.setTimeout(syncBounds, 150);
+    }
+  }, [open, loadState, syncBounds]);
+
   useEffect(() => {
     if (!open && isTauri()) {
       void invokeClip("clip_embed_close").catch(() => undefined);
@@ -139,14 +147,14 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
     }
   };
 
-  const capture = async () => {
+  const collect = useCallback(async (): Promise<ClipPayload | null> => {
     setBusy(true);
     setError(null);
     try {
       const payload = await captureSelection();
       if (!payload || !payload.html) {
         setError("没有选中任何内容——请在预览区中点击/框选");
-        return;
+        return null;
       }
       // Save downloaded images to local assets and rewrite to relative refs
       let html = payload.html;
@@ -171,22 +179,24 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
           /* keep remote ref as fallback */
         }
       }
-      setResult({ ...payload, html });
+      const next = { ...payload, html };
+      setResult(next);
+      return next;
     } catch (e) {
       setError(String(e));
+      return null;
     } finally {
       setBusy(false);
     }
-  };
+  }, []);
 
-  const buildNote = () => {
-    if (!result) return "";
+  const buildNote = useCallback((payload: ClipPayload) => {
     return clipToNote({
-      title: result.title || "网页剪藏",
-      url: result.url,
-      markdown: htmlToMarkdown(result.html),
+      title: payload.title || "网页剪藏",
+      url: payload.url,
+      markdown: htmlToMarkdown(payload.html),
     });
-  };
+  }, []);
 
   if (!open) return null;
 
@@ -213,6 +223,10 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
             className="find-input"
             placeholder={t("clip.urlPlaceholder")}
             value={url}
+            autoCapitalize="off"
+            autoCorrect="off"
+            autoComplete="off"
+            spellCheck={false}
             onChange={(e) => setUrl(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") void openWindow();
@@ -230,7 +244,7 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
             type="button"
             className="ghost-btn"
             disabled={busy}
-            onClick={() => void capture()}
+            onClick={() => void collect()}
           >
             {busy ? t("clip.capturing") : t("clip.capture")}
           </button>
@@ -278,7 +292,7 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
           <div className="clip-stage" ref={stageRef} style={{ flex: 1, position: "relative" }}>
             <div className="clip-hint">{t("clip.hint2")}</div>
             {result ? (
-              <pre className="clip-md-preview">{buildNote().slice(0, 4000)}</pre>
+              <pre className="clip-md-preview">{buildNote(result).slice(0, 4000)}</pre>
             ) : (
               <div className="panel-empty">{t("clip.previewEmpty")}</div>
             )}
@@ -298,15 +312,16 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
             <button
               type="button"
               className="primary-btn"
-              disabled={!result}
-              onClick={() => {
-                if (!result) return;
-                onInsert(buildNote());
+              disabled={busy || (!result && loadState !== "ready")}
+              onClick={async () => {
+                const res = result ?? (await collect());
+                if (!res) return;
+                onInsert(buildNote(res));
                 showToast(t("toast.clipInserted", { count: 1 }));
                 onClose();
               }}
             >
-              {t("import.openDoc")}
+              {t("clip.confirmInsert")}
             </button>
           </div>
         </div>

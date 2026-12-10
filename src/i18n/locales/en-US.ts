@@ -310,6 +310,7 @@ export const enUS: Record<MessageKey, string> = {
   "clip.clear": "Clear selection",
   "clip.selectAll": "Select all",
   "clip.insert": "Insert into document ({count})",
+  "clip.confirmInsert": "Insert into document",
   "clip.dragging": "Box-selecting…",
   "clip.source": "Source: [{url}]({url})",
 
