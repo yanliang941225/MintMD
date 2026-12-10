@@ -149,6 +149,8 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
   const dropCascade = useRef(0);
   /** Wired by the connect-layer effect; called on every Excalidraw change. */
   const syncAnchorsRef = useRef<() => void>(() => {});
+  /** Wired by the connect-layer effect; paints the live snap target while a line is dragged. */
+  const snapHintRef = useRef<(r: SnapRect | null) => void>(() => {});
   const excalidrawApi = useRef<{
     getSceneElements: () => unknown[];
     getAppState: () => Record<string, unknown>;
@@ -420,7 +422,7 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
     };
 
     const out = list.map((e) => {
-      if (e.isDeleted || e.type !== "arrow") return e;
+      if (e.isDeleted || (e.type !== "arrow" && e.type !== "line")) return e;
       const pts = e.points ?? [
         [0, 0],
         [e.width, e.height],
@@ -614,7 +616,11 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
       const selected = Object.keys(s.selectedElementIds ?? {}).filter(
         (k) => s.selectedElementIds?.[k],
       );
-      layer.innerHTML = "";
+      // Selective wipe — innerHTML="" would also eat the live snap hint
+      // that onChange painted earlier in the same tick.
+      layer
+        .querySelectorAll(".wb-anchor-dot, .wb-connect-preview")
+        .forEach((n) => n.remove());
       preview = null;
       if (selected.length !== 1) return;
       const els = api.getSceneElements() as unknown as ShapeEl[];
@@ -684,12 +690,43 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
       }
     };
 
+    /**
+     * Live snap target while dragging an arrow/line: outline the shape the
+     * endpoint will bind to on release. Re-attaches if anything removed the
+     * node (syncDots only wipes its own dots/preview now).
+     */
+    let snapHint: HTMLDivElement | null = null;
+    const showSnapHint = (r: (SnapRect & { kind?: string }) | null) => {
+      if (!r) {
+        snapHint?.remove();
+        snapHint = null;
+        return;
+      }
+      if (!snapHint || !snapHint.isConnected) {
+        snapHint = document.createElement("div");
+        snapHint.className = "wb-snap-hint";
+        layer.appendChild(snapHint);
+      }
+      const api = excalidrawApi.current as unknown as {
+        getAppState: () => { zoom?: { value: number } };
+      } | null;
+      const zoom = api?.getAppState().zoom?.value ?? 1;
+      const p = toScreen(r.x, r.y);
+      snapHint.style.left = `${p.x}px`;
+      snapHint.style.top = `${p.y}px`;
+      snapHint.style.width = `${r.width * zoom}px`;
+      snapHint.style.height = `${r.height * zoom}px`;
+      snapHint.dataset.kind = r.kind ?? "";
+    };
+
     syncDots();
     syncAnchorsRef.current = syncDots;
+    snapHintRef.current = showSnapHint;
     const onSel = () => syncDots();
     document.addEventListener("selectionchange", onSel);
     return () => {
       syncAnchorsRef.current = () => {};
+      snapHintRef.current = () => {};
       document.removeEventListener("selectionchange", onSel);
       layer.remove();
     };
@@ -912,6 +949,55 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
             onChange={(elements, appState, files) => {
               const drawing = (appState as { newElement?: unknown; draggingElement?: unknown }).newElement
                 || (appState as { draggingElement?: unknown }).draggingElement;
+              // Live snap feedback: while dragging an arrow/line, outline the
+              // shape whose edge the endpoint is close enough to bind to
+              // (same 100-unit radius snapUnboundArrows uses on release).
+              // The in-progress element arrives as appState.newElement —
+              // draggingElement is not exposed on onChange's appState.
+              type DragEl = {
+                id: string;
+                type: string;
+                x: number;
+                y: number;
+                points?: number[][];
+              };
+              const drag = (appState as { newElement?: DragEl | null }).newElement;
+              if (drawing && drag && (drag.type === "arrow" || drag.type === "line")) {
+                const pts = drag.points?.length ? drag.points : [[0, 0]];
+                const ends = [
+                  { x: drag.x + pts[0][0], y: drag.y + pts[0][1] },
+                  { x: drag.x + pts[pts.length - 1][0], y: drag.y + pts[pts.length - 1][1] },
+                ];
+                let best: (SnapRect & { kind: string }) | null = null;
+                let bestD = 100;
+                for (const raw of elements as unknown as {
+                  id: string;
+                  type: string;
+                  isDeleted?: boolean;
+                  x: number;
+                  y: number;
+                  width: number;
+                  height: number;
+                }[]) {
+                  if (raw.isDeleted || raw.id === drag.id) continue;
+                  if (
+                    raw.type !== "rectangle" &&
+                    raw.type !== "ellipse" &&
+                    raw.type !== "diamond"
+                  )
+                    continue;
+                  for (const end of ends) {
+                    const d = rectPointDistance(end.x, end.y, raw);
+                    if (d < bestD) {
+                      bestD = d;
+                      best = { x: raw.x, y: raw.y, width: raw.width, height: raw.height, kind: raw.type };
+                    }
+                  }
+                }
+                snapHintRef.current(best);
+              } else {
+                snapHintRef.current(null);
+              }
               // Snap-to-shape only once the arrow is released
               const source = elements as unknown as unknown[];
               const snapped = drawing ? source : snapUnboundArrows(source);
