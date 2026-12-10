@@ -251,6 +251,7 @@ export function AiSidebar() {
   const activeDocId = useWorkspace((s) => s.getActive()?.id ?? null);
   const prevDocId = useRef<string | null>(null);
   const permRef = useRef<HTMLSpanElement>(null);
+  const diagramRef = useRef<HTMLDivElement>(null);
 
   // click outside the permission popover / model menu closes it
   useEffect(() => {
@@ -266,6 +267,19 @@ export function AiSidebar() {
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
   }, [showPerms, showModel]);
+
+  // Clicking anywhere outside the "current diagram" context card dismisses it,
+  // instead of leaving it pinned until the × button is tapped.
+  useEffect(() => {
+    if (!diagramCtx) return;
+    const onDoc = (e: MouseEvent) => {
+      if (diagramRef.current && !diagramRef.current.contains(e.target as Node)) {
+        setDiagramCtx(null);
+      }
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [diagramCtx, setDiagramCtx]);
 
   // Track the editor selection so chat can target it
   useEffect(() => {
@@ -1027,7 +1041,7 @@ export function AiSidebar() {
       )}
 
       {diagramCtx && (
-        <div className="ai-diagram-ctx">
+        <div className="ai-diagram-ctx" ref={diagramRef}>
           <div className="ai-diagram-ctx-head">
             <span className="ai-diagram-badge">
               <Icon name="chart" size={12} />
