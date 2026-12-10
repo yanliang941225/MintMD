@@ -2517,10 +2517,121 @@ select:focus {
   flex: 1;
   min-width: 0;
   height: 100%;
+  position: relative;
 }
 
 .whiteboard-canvas > div {
   height: 100%;
+}
+
+/* Numeric font-size floating control (shown when a text element is selected) */
+.wb-font-toolbar {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+}
+
+.wb-font-label {
+  font-size: 12px;
+  color: var(--fg-muted);
+  font-weight: 600;
+}
+
+.wb-font-step {
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  border-radius: 6px;
+  color: var(--fg);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.wb-font-step:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.wb-font-input {
+  width: 48px;
+  height: 22px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 12px;
+  text-align: center;
+}
+
+.wb-font-input::-webkit-outer-spin-button,
+.wb-font-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.wb-font-input {
+  -moz-appearance: textfield;
+}
+
+/* Built-in Excalidraw properties dock (`.App-menu__left`): drop the
+   redundant horizontal scrollbar, let control rows wrap/shrink to the dock
+   width, and keep any remaining vertical scrollbar slim and unobtrusive. */
+.whiteboard-canvas .excalidraw .App-menu__left,
+.whiteboard-canvas .excalidraw .sidebar {
+  overflow-x: hidden;
+}
+
+.whiteboard-canvas .excalidraw .panelColumn {
+  max-width: 100%;
+  min-width: 0;
+  row-gap: 0.5rem;
+}
+
+.whiteboard-canvas .excalidraw .panelColumn fieldset,
+.whiteboard-canvas .excalidraw .panelColumn .buttonList,
+.whiteboard-canvas .excalidraw .panelColumn .iconSelectList {
+  max-width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.whiteboard-canvas .excalidraw .panelColumn .buttonList {
+  row-gap: 0.375rem;
+}
+
+/* The font picker uses a fixed-width grid track that can overflow a narrow
+   dock; let its tracks shrink instead of forcing a wider panel. */
+.whiteboard-canvas .excalidraw .FontPicker__container {
+  grid-template-columns: minmax(0, 1fr) 1rem minmax(0, auto);
+}
+
+/* Slim the dock's vertical scrollbar; suppress the horizontal track. */
+.whiteboard-canvas .excalidraw .App-menu__left::-webkit-scrollbar,
+.whiteboard-canvas .excalidraw .sidebar::-webkit-scrollbar {
+  width: 6px;
+  height: 0;
+}
+
+.whiteboard-canvas .excalidraw .App-menu__left::-webkit-scrollbar-thumb,
+.whiteboard-canvas .excalidraw .sidebar::-webkit-scrollbar-thumb {
+  border-radius: 6px;
+  background: var(--border);
 }
 
 /* Drag-from-anchor connection layer (fixed overlay, viewport coords) */

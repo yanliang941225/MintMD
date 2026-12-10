@@ -105,6 +105,45 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
     updateScene: (s: { elements: unknown[] }) => void;
   } | null>(null);
   const latest = useRef<WhiteboardScene>(scene);
+  const [selText, setSelText] = useState<{ value: number } | null>(null);
+
+  type TextEl = {
+    id: string;
+    type: string;
+    fontSize: number;
+    isDeleted?: boolean;
+  };
+
+  /** Selected text elements from the live Excalidraw scene. */
+  const getSelectedTexts = useCallback((): TextEl[] => {
+    const api = excalidrawApi.current;
+    if (!api) return [];
+    const els = api.getSceneElements() as TextEl[];
+    const state = api.getAppState() as { selectedElementIds?: Record<string, boolean> };
+    const sel = state.selectedElementIds ?? {};
+    return els.filter((e) => !e.isDeleted && e.type === "text" && sel[e.id]);
+  }, []);
+
+  /** Apply a numeric font size to every selected text element (8–120 px). */
+  const applyFontSize = useCallback(
+    (size: number) => {
+      const api = excalidrawApi.current;
+      if (!api) return;
+      const texts = getSelectedTexts();
+      if (!texts.length) return;
+      const clamped = Math.min(120, Math.max(8, Math.round(size) || 8));
+      const selIds = new Set(texts.map((t) => t.id));
+      const next = api.getSceneElements().map((e) => {
+        const el = e as TextEl;
+        if (el.type !== "text" || !selIds.has(el.id)) return e;
+        return { ...(e as Record<string, unknown>), fontSize: clamped };
+      });
+      api.updateScene({ elements: next });
+      setSelText({ value: clamped });
+      setDirty(true);
+    },
+    [getSelectedTexts],
+  );
 
   const toggleFullscreen = useCallback(() => {
     const el = modalRef.current;
@@ -744,6 +783,42 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
         <div className={`whiteboard-stage${paletteOpen ? " has-palette" : ""}`}>
           {paletteOpen && <ShapePalette onInsert={insertPaletteItem} />}
           <div className="whiteboard-canvas" ref={canvasRef} onDoubleClick={onStageDoubleClick}>
+          {selText && (
+            <div
+              className="wb-font-toolbar"
+              onPointerDown={(e) => e.stopPropagation()}
+            >
+              <span className="wb-font-label">{t("whiteboard.fontSize")}</span>
+              <button
+                type="button"
+                className="wb-font-step"
+                aria-label="-"
+                onClick={() => applyFontSize(selText.value - 1)}
+              >
+                −
+              </button>
+              <input
+                type="number"
+                min={8}
+                max={120}
+                step={1}
+                className="wb-font-input"
+                value={selText.value}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  if (Number.isFinite(n)) applyFontSize(n);
+                }}
+              />
+              <button
+                type="button"
+                className="wb-font-step"
+                aria-label="+"
+                onClick={() => applyFontSize(selText.value + 1)}
+              >
+                +
+              </button>
+            </div>
+          )}
           <Excalidraw
             initialData={{
               elements: scene.elements as never,
@@ -780,6 +855,13 @@ export function WhiteboardEditor({ value, onSave, onClose }: WhiteboardEditorPro
               setDirty(true);
               // selection moved → repaint the connect-anchor dots
               syncAnchorsRef.current();
+              // keep the numeric font-size control in sync with the selection
+              const texts = getSelectedTexts();
+              const nextSize = texts.length ? Math.round(texts[0].fontSize) : null;
+              const prevSize = selText?.value ?? null;
+              if (prevSize !== nextSize) {
+                setSelText(nextSize === null ? null : { value: nextSize });
+              }
             }}
             UIOptions={{
               canvasActions: { toggleTheme: true },

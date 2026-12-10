@@ -118,7 +118,7 @@ function ToolCallCard({ tc }: { tc: ToolCallRecord }) {
         type="button"
         className="tool-card-head"
         aria-expanded={open}
-        onClick={() => setForced(open)}
+        onClick={() => setForced(!open)}
       >
         <span className="tool-card-dot" />
         <span className="tool-card-name">

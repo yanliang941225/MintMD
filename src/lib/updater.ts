@@ -129,6 +129,8 @@ export async function downloadUpdate(
     filename: asset.name,
     onProgress: channel,
   });
-  await invoke("open_external", { target: path });
+  // Open the bundle, then quit the running app so it can be replaced on the
+  // next launch.
+  await invoke("open_installer_and_quit", { target: path });
   return path;
 }

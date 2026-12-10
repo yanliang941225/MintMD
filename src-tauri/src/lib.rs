@@ -223,8 +223,9 @@ async fn download_installer(
     on_progress: tauri::ipc::Channel<f64>,
 ) -> Result<String, String> {
     use tauri::Manager;
+    // No request timeout: installer bundles can be large and links slow;
+    // the download must not be aborted on a fixed clock.
     let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(600))
         .build()
         .map_err(|e| format!("http client: {e}"))?;
     let resp = client
@@ -263,22 +264,39 @@ async fn download_installer(
     Ok(dest.to_string_lossy().to_string())
 }
 
-/// Open a local file (installer) or URL with the platform default handler.
-#[tauri::command]
-fn open_external(target: String) -> Result<(), String> {
+/// Spawn the platform default handler for a local file or URL (detached).
+fn spawn_external(target: &str) -> Result<(), String> {
     #[cfg(target_os = "macos")]
-    let status = std::process::Command::new("open").arg(&target).status();
+    let status = std::process::Command::new("open").arg(target).status();
     #[cfg(target_os = "windows")]
     let status = std::process::Command::new("cmd")
-        .args(["/C", "start", "", &target])
+        .args(["/C", "start", "", target])
         .status();
     #[cfg(all(unix, not(target_os = "macos")))]
-    let status = std::process::Command::new("xdg-open").arg(&target).status();
+    let status = std::process::Command::new("xdg-open").arg(target).status();
     status
         .map_err(|e| format!("open: {e}"))?
         .success()
         .then_some(())
         .ok_or_else(|| "无法打开目标".to_string())
+}
+
+/// Open a local file (installer) or URL with the platform default handler.
+#[tauri::command]
+fn open_external(target: String) -> Result<(), String> {
+    spawn_external(&target)
+}
+
+/// Open the downloaded installer, then quit the running app. The bundle
+/// replaces the app on the next launch; the running instance must not hold
+/// the old bundle open.
+#[tauri::command]
+fn open_installer_and_quit(app: tauri::AppHandle, target: String) -> Result<(), String> {
+    spawn_external(&target)?;
+    // Let the external handler detach before tearing the webview down.
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    app.exit(0);
+    Ok(())
 }
 
 /// Stream an SSE chat completion to the frontend, one message per complete
@@ -1267,6 +1285,7 @@ pub fn run() {
             app_version,
             download_installer,
             open_external,
+            open_installer_and_quit,
             ai_stream_chat,
             ai_cancel,
             run_shell_command,

@@ -721,6 +721,7 @@ export const enUS: Record<MessageKey, string> = {
   "whiteboard.editHint": "Open the visual board (drag shapes, connect, write)",
   "whiteboard.hint": "Pick a tool to draw · arrow to connect · double-click to type",
   "whiteboard.unsaved": "unsaved changes",
+  "whiteboard.fontSize": "Font size",
   "slash.whiteboard": "Whiteboard",
   "slash.whiteboardHint": "Drag-draw shapes, arrows, freehand",
 

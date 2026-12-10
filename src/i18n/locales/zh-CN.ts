@@ -718,6 +718,7 @@ export const zhCN = {
   "whiteboard.editHint": "打开可视化画板（拖拽画图形、连线、写字）",
   "whiteboard.hint": "拖拽左侧工具画图形 · 箭头连线 · 双击写文字",
   "whiteboard.unsaved": "有未保存的修改",
+  "whiteboard.fontSize": "字号",
   "slash.whiteboard": "画板",
   "slash.whiteboardHint": "拖拽画图形、连线、手绘",
 
