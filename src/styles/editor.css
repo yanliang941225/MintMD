@@ -526,6 +526,20 @@
   align-items: stretch;
 }
 
+/* Whiteboards keep an auto-height box so the whole SVG renders without
+   being cropped by the fixed chart height. */
+.diagram-figure.is-board {
+  min-height: 160px;
+  height: auto;
+  overflow: visible;
+  align-items: center;
+}
+
+.diagram-figure.is-board svg {
+  width: 100%;
+  height: auto;
+}
+
 /* Charts fill their box — scope to the chart host only, never ECharts'
    own overlay/tooltip children (stretching those became a blank mask). */
 .diagram-figure.is-chart > div:first-child,

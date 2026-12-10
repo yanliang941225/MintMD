@@ -102,6 +102,7 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
       const lang = (node.attrs.language as string) || "text";
       const renderer = getDiagramLanguageSafe(lang);
       const isDiagram = renderer !== null;
+      const isBoard = /^(excalidraw|draw|whiteboard)$/i.test(lang);
 
       const dom = document.createElement("div");
       dom.className = isDiagram
@@ -129,8 +130,9 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
 
       const figure = document.createElement("div");
       figure.className = "diagram-figure";
-      // Every diagram gets a real box to scale into (not just charts).
-      figure.classList.add("is-chart");
+      // Charts get a fixed-height box to scale their canvas into; whiteboards
+      // keep an auto-height box so the whole SVG is shown (no cropping).
+      figure.classList.add(isBoard ? "is-board" : "is-chart");
 
       // Drag grip to resize charts (persisted on the node's height attr)
       const grip = document.createElement("div");
@@ -178,6 +180,8 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
       let mode: "figure" | "edit" | "data" = isDiagram ? "figure" : "edit";
       let dispose: (() => void) | null = null;
       let cancelled = false;
+      /** Source last rendered into the figure; drives external refreshes. */
+      let lastRenderedSource = "";
 
       const btn = (label: string, title: string, onClick: () => void) => {
         const b = document.createElement("button");
@@ -200,9 +204,11 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
         errorBox.style.display = "none";
         figure.innerHTML = "";
         figure.classList.add("is-loading");
+        const source = codeArea.value;
         try {
           dispose?.();
-          dispose = await renderer.render(figure, codeArea.value, currentTheme());
+          dispose = await renderer.render(figure, source, currentTheme());
+          lastRenderedSource = source;
         } catch (e) {
           errorBox.textContent = String(
             e instanceof Error ? e.message : e,
@@ -242,8 +248,9 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
         codeArea.style.display = "none";
         dataPanel.style.display = "none";
         figure.style.display = "";
-        // The resize grip only makes sense under a rendered figure
-        grip.style.display = "";
+        // The resize grip only makes sense under a rendered figure; boards
+        // keep an auto-height box, so a fixed grip height would crop them.
+        grip.style.display = isBoard ? "none" : "";
       };
 
       const showFigureActions = () => {
@@ -255,7 +262,6 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
               source: codeArea.value,
             });
           });
-          const isBoard = /^(excalidraw|draw|whiteboard)$/i.test(lang);
           const isEcharts = /^echarts/i.test(lang);
           if (isBoard) {
             btn(t("whiteboard.edit"), t("whiteboard.editHint"), () => {
@@ -500,7 +506,6 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
       });
 
       // Clicking the rendered board re-opens the visual editor
-      const isBoard = /^(excalidraw|draw|whiteboard)$/i.test(lang);
       if (isBoard) {
         figure.style.cursor = "pointer";
         figure.title = t("whiteboard.clickEdit");
@@ -588,15 +593,23 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
           if (codeArea.value !== nextText && document.activeElement !== codeArea) {
             codeArea.value = nextText;
           }
-          const nextHeight = Number((updated.attrs as { height?: number }).height ?? 0);
-          if (nextHeight > 0 && figure.style.height !== `${nextHeight}px`) {
-            figure.style.height = `${nextHeight}px`;
+          if (!isBoard) {
+            const nextHeight = Number((updated.attrs as { height?: number }).height ?? 0);
+            if (nextHeight > 0 && figure.style.height !== `${nextHeight}px`) {
+              figure.style.height = `${nextHeight}px`;
+            }
           }
           // Diagram ⇄ plain-code switches rebuild the node view.
           const nowDiagram = isDiagramLanguage(nextLang);
           if (nowDiagram !== isDiagram) return false;
           if (nextLang !== lang) {
             langBadge.textContent = nextLang;
+          }
+          // An external save (e.g. board editor) refreshed the source while we
+          // were in figure mode — re-render the preview instead of showing the
+          // stale one.
+          if (isDiagram && mode === "figure" && codeArea.value !== lastRenderedSource) {
+            void renderFigure();
           }
           // the block may have become the last one (e.g. trailing para deleted)
           window.setTimeout(ensureTrailingParagraph, 0);
