@@ -20,11 +20,11 @@ import { useSettings } from "./stores/settings";
 import { useWorkspace } from "./stores/workspace";
 import { useUi } from "./stores/ui";
 import { useChatSessions } from "./stores/chat-sessions";
-import { isTauri } from "./lib/tauri";
+import { isTauri, pathExists } from "./lib/tauri";
 import { exportDocument } from "./export/export";
 import { pickAndStoreImage, saveImageBytes } from "./lib/image-store";
 import { outlineFromMarkdown } from "./lib/outline-tree";
-import { createSnapshot, docKeyFor } from "./lib/versions";
+import { createSnapshot, docKeyFor, pruneOrphanVersions } from "./lib/versions";
 import {
   onImageEditRequest,
   type ImageEditRequest,
@@ -257,6 +257,26 @@ function AppInner() {
       })();
     }, 3000);
     return () => window.clearTimeout(timer);
+  }, []);
+
+  // Version-history hygiene: age/global caps ride along every snapshot, but
+  // orphans (deleted files, abandoned untitled drafts) need workspace and
+  // disk knowledge that only exists here. Run once after boot; never let a
+  // prune failure disturb startup.
+  useEffect(() => {
+    void (async () => {
+      try {
+        await pruneOrphanVersions({
+          isDocOpen: (key) =>
+            useWorkspace
+              .getState()
+              .files.some((f) => docKeyFor(f.path, f.id) === key),
+          pathExists: async (p) => (isTauri() ? await pathExists(p) : true),
+        });
+      } catch (e) {
+        console.error("version prune failed", e);
+      }
+    })();
   }, []);
 
   // Tab strip overflow → fade edges so wheel-scrollable tabs stay discoverable.

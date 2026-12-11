@@ -9,6 +9,10 @@ import { loadJson, saveJson } from "./persist";
 
 const STORE_KEY = "docVersions";
 const MAX_VERSIONS_PER_DOC = 30;
+/** Global cap — bounds mintmd-store.json no matter how many docs accumulate. */
+const MAX_TOTAL_VERSIONS = 800;
+/** Snapshots older than this are dropped on every prune. */
+const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 /** Skip snapshotting gigantic documents (they'd bloat the store). */
 const MAX_CONTENT_CHARS = 400_000;
 
@@ -40,6 +44,24 @@ async function loadStore(): Promise<VersionStore> {
 
 async function saveStore(store: VersionStore): Promise<void> {
   await saveJson(STORE_KEY, store);
+}
+
+/**
+ * The single pruning policy: expire old snapshots, keep the newest N per
+ * document, then enforce a global cap (the list is newest-first, so
+ * slicing keeps the freshest entries). Runs on every write and at startup.
+ */
+function pruneList(list: DocVersion[]): DocVersion[] {
+  const now = Date.now();
+  let out = list.filter((v) => now - v.timestamp <= MAX_AGE_MS);
+  const perDoc = new Map<string, number>();
+  out = out.filter((v) => {
+    const n = (perDoc.get(v.docKey) ?? 0) + 1;
+    perDoc.set(v.docKey, n);
+    return n <= MAX_VERSIONS_PER_DOC;
+  });
+  if (out.length > MAX_TOTAL_VERSIONS) out = out.slice(0, MAX_TOTAL_VERSIONS);
+  return out;
 }
 
 /** Stable key for a document (path preferred). */
@@ -74,17 +96,69 @@ export async function createSnapshot(opts: {
     label,
   };
   store.versions.unshift(version);
-
-  // prune per-document, keeping the most recent N
-  let kept = 0;
-  store.versions = store.versions.filter((v) => {
-    if (v.docKey !== docKey) return true;
-    kept += 1;
-    return kept <= MAX_VERSIONS_PER_DOC;
-  });
+  store.versions = pruneList(store.versions);
 
   await saveStore(store);
   return version.id;
+}
+
+/**
+ * Apply the pruning policy without adding a snapshot. Called once at app
+ * startup so snapshots of documents that are never written to again still
+ * expire and the global cap holds.
+ * Returns how many entries were removed.
+ */
+export async function pruneVersions(): Promise<number> {
+  const store = await loadStore();
+  const next = pruneList(store.versions);
+  const removed = store.versions.length - next.length;
+  if (removed > 0) await saveStore({ versions: next });
+  return removed;
+}
+
+/**
+ * Drop history whose source document is gone: deleted files (checked on
+ * disk — a merely closed file must keep its history) and untitled drafts
+ * that are no longer open (the workspace never persists them, so their
+ * content is unrecoverable and the history unreachable).
+ * Returns how many entries were removed.
+ */
+export async function pruneOrphanVersions(opts: {
+  /** True when the docKey still maps to an open document. */
+  isDocOpen: (docKey: string) => boolean;
+  /** File-existence probe (fs pathExists); injected for tests. */
+  pathExists: (path: string) => Promise<boolean>;
+}): Promise<number> {
+  const store = await loadStore();
+  const existsCache = new Map<string, boolean>();
+  const alive: DocVersion[] = [];
+  let removed = 0;
+  for (const v of store.versions) {
+    let keep: boolean;
+    if (v.docKey.startsWith("untitled:")) {
+      keep = opts.isDocOpen(v.docKey);
+    } else {
+      let ex = existsCache.get(v.docKey);
+      if (ex === undefined) {
+        ex = await opts.pathExists(v.docKey);
+        existsCache.set(v.docKey, ex);
+      }
+      keep = ex;
+    }
+    if (keep) alive.push(v);
+    else removed += 1;
+  }
+  const next = pruneList(alive);
+  removed += alive.length - next.length;
+  if (removed > 0) await saveStore({ versions: next });
+  return removed;
+}
+
+/** Remove every snapshot of one document (history panel action). */
+export async function clearVersions(docKey: string): Promise<void> {
+  const store = await loadStore();
+  store.versions = store.versions.filter((v) => v.docKey !== docKey);
+  await saveStore(store);
 }
 
 /** Newest-first list of versions for a document. */

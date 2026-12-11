@@ -31,6 +31,8 @@ import {
 } from "../types";
 import { mcpConnect, mcpDisconnect, mcpListTools } from "../ai/mcp";
 import { maskKey } from "../lib/secrets";
+import { confirmDlg } from "../lib/dialogs";
+import { clearAllVersions } from "../lib/versions";
 import { HOST_PROVIDERS, getHostProvider } from "../hosts/registry";
 import { saveHostSecrets } from "../stores/settings";
 import { Icon } from "../ui/Icon";
@@ -1154,6 +1156,30 @@ export function SettingsPage({ onOpenHelp }: { onOpenHelp?: () => void }) {
                 ))}
               </select>
             </Field>
+            <div className="default-app-row">
+              <div>
+                <div className="default-app-title">
+                  {t("settings.clearHistory")}
+                </div>
+                <small className="field-hint">
+                  {t("settings.clearHistoryHint")}
+                </small>
+              </div>
+              <button
+                type="button"
+                className="ghost-btn"
+                onClick={() => {
+                  void (async () => {
+                    if (!(await confirmDlg(t("settings.clearHistoryConfirm"))))
+                      return;
+                    await clearAllVersions();
+                    useUi.getState().showToast(t("settings.clearHistoryDone"));
+                  })();
+                }}
+              >
+                {t("settings.clearHistoryBtn")}
+              </button>
+            </div>
           </>
         );
       case "appearance":

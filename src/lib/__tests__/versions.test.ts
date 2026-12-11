@@ -1,11 +1,14 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearAllVersions,
+  clearVersions,
   createSnapshot,
   docKeyFor,
   formatVersionTime,
   getVersion,
   listVersions,
+  pruneOrphanVersions,
+  pruneVersions,
 } from "../versions";
 
 describe("document version history", () => {
@@ -69,5 +72,79 @@ describe("document version history", () => {
     expect(formatVersionTime(Date.now())).toBe("刚刚");
     expect(formatVersionTime(Date.now() - 5 * 60_000)).toBe("5 分钟前");
     expect(formatVersionTime(Date.now() - 2 * 3600_000)).toBe("2 小时前");
+  });
+});
+
+describe("pruning policy", () => {
+  beforeEach(async () => {
+    await clearAllVersions();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("expires snapshots older than 30 days", async () => {
+    const key = "old-doc";
+    const realNow = Date.now();
+    vi.useFakeTimers();
+    vi.setSystemTime(realNow - 31 * 24 * 3600_000);
+    await createSnapshot({ docKey: key, content: "ancient", source: "ai" });
+    vi.setSystemTime(realNow);
+    expect((await listVersions(key)).length).toBe(1);
+    const removed = await pruneVersions();
+    expect(removed).toBeGreaterThanOrEqual(1);
+    expect((await listVersions(key)).length).toBe(0);
+  });
+
+  it("keeps snapshots within the age window", async () => {
+    await createSnapshot({ docKey: "fresh", content: "v1", source: "ai" });
+    expect(await pruneVersions()).toBe(0);
+    expect((await listVersions("fresh")).length).toBe(1);
+  });
+
+  it("enforces the global cap across documents", async () => {
+    // 30 docs × 30 snapshots = 900 > the 800 global cap
+    for (let d = 0; d < 30; d++) {
+      for (let i = 0; i < 30; i++) {
+        await createSnapshot({
+          docKey: `doc-${d}`,
+          content: `v${d}-${i}`,
+          source: "auto",
+        });
+      }
+    }
+    let total = 0;
+    for (let d = 0; d < 30; d++) {
+      total += (await listVersions(`doc-${d}`)).length;
+    }
+    expect(total).toBeLessThanOrEqual(800);
+    expect(total).toBe(800);
+    // newest entries survive: the last doc's last write is still there
+    expect((await listVersions("doc-29")).length).toBe(30);
+  }, 30_000);
+
+  it("drops orphans: deleted files and closed untitled drafts", async () => {
+    await createSnapshot({ docKey: "/alive.md", content: "a", source: "ai" });
+    await createSnapshot({ docKey: "/gone.md", content: "g", source: "ai" });
+    await createSnapshot({ docKey: "untitled:live", content: "l", source: "ai" });
+    await createSnapshot({ docKey: "untitled:dead", content: "d", source: "ai" });
+    const removed = await pruneOrphanVersions({
+      isDocOpen: (key) => key === "untitled:live",
+      pathExists: async (p) => p === "/alive.md",
+    });
+    expect(removed).toBe(2);
+    expect((await listVersions("/alive.md")).length).toBe(1);
+    expect((await listVersions("untitled:live")).length).toBe(1);
+    expect((await listVersions("/gone.md")).length).toBe(0);
+    expect((await listVersions("untitled:dead")).length).toBe(0);
+  });
+
+  it("clearVersions removes one document only", async () => {
+    await createSnapshot({ docKey: "keep", content: "k", source: "ai" });
+    await createSnapshot({ docKey: "drop", content: "d", source: "ai" });
+    await clearVersions("drop");
+    expect((await listVersions("drop")).length).toBe(0);
+    expect((await listVersions("keep")).length).toBe(1);
   });
 });

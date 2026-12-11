@@ -3,7 +3,9 @@ import { Icon } from "../ui/Icon";
 import { useI18n } from "../i18n";
 import { useWorkspace } from "../stores/workspace";
 import { useUi } from "../stores/ui";
+import { confirmDlg } from "../lib/dialogs";
 import {
+  clearVersions,
   createSnapshot,
   docKeyFor,
   formatVersionTime,
@@ -61,6 +63,26 @@ export function HistoryPanel() {
     <div className="panel history-panel">
       <div className="panel-header is-actions-only">
         <div className="panel-actions">
+          <button
+            type="button"
+            className="icon-btn"
+            title={t("history.clear")}
+            aria-label={t("history.clear")}
+            disabled={!docKey || versions.length === 0}
+            onClick={() => {
+              if (!docKey) return;
+              void (async () => {
+                if (!(await confirmDlg(t("history.clearConfirm")))) return;
+                await clearVersions(docKey);
+                setSelected(null);
+                setCompareTarget(null);
+                showToast(t("history.cleared"));
+                await refresh();
+              })();
+            }}
+          >
+            <Icon name="trash" size={14} />
+          </button>
           <button
             type="button"
             className="icon-btn"
