@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  chatToWire,
   createOpenAiStream,
   createAnthropicStream,
+  toOpenAiMessages,
   trimWireHistory,
 } from "../providers";
-import type { StreamHandlers } from "../providers";
+import type { StreamHandlers, WireMessage } from "../providers";
+import type { ChatMessage } from "../../types";
 
 function collectors() {
   const text: string[] = [];
@@ -210,5 +213,116 @@ describe("trimWireHistory", () => {
     const { messages: kept } = trimWireHistory(msgs);
     expect(kept[kept.length - 1].images?.length).toBe(1);
     expect(kept[0].images).toBeUndefined();
+  });
+});
+
+describe("chatToWire", () => {
+  const asst = (over: Partial<ChatMessage> = {}): ChatMessage => ({
+    id: "a1",
+    role: "assistant",
+    content: "",
+    ...over,
+  });
+
+  it("drops hollow assistants that would 400 the provider", () => {
+    // cancelled turn / denied-only tools — no content, no wire tool_calls
+    const msgs: ChatMessage[] = [
+      { id: "u1", role: "user", content: "改一下" },
+      asst({
+        toolCalls: [
+          { id: "t1", name: "run_command", args: {}, status: "denied" },
+        ],
+      }),
+      { id: "u2", role: "user", content: "继续" },
+    ];
+    const wire = chatToWire(msgs);
+    expect(wire.map((m) => m.role)).toEqual(["user", "user"]);
+  });
+
+  it("keeps thinking-only assistants as reasoning", () => {
+    const wire = chatToWire([
+      { id: "u1", role: "user", content: "问一个" },
+      asst({ thinking: "先想一想" }),
+    ]);
+    expect(wire).toHaveLength(2);
+    expect(wire[1].role).toBe("assistant");
+    expect(wire[1].reasoning).toBe("先想一想");
+    expect(wire[1].content).toBe("");
+  });
+
+  it("keeps tool-only assistants with their done tool calls", () => {
+    const wire = chatToWire([
+      asst({
+        toolCalls: [
+          { id: "t1", name: "edit_document", args: {}, status: "done" },
+        ],
+      }),
+    ]);
+    expect(wire).toHaveLength(1);
+    expect(wire[0].toolCalls).toHaveLength(1);
+  });
+});
+
+describe("toOpenAiMessages", () => {
+  it("round-trips reasoning as reasoning_content", () => {
+    const wire: WireMessage[] = [
+      { role: "assistant", content: "", reasoning: "思考过程" },
+    ];
+    const [msg] = toOpenAiMessages(wire) as Record<string, unknown>[];
+    expect(msg.content).toBeNull();
+    expect(msg.reasoning_content).toBe("思考过程");
+  });
+
+  it("keeps tool_calls with null content", () => {
+    const wire: WireMessage[] = [
+      {
+        role: "assistant",
+        content: "",
+        toolCalls: [{ id: "t1", name: "edit_document", args: { a: 1 } }],
+      },
+    ];
+    const [msg] = toOpenAiMessages(wire) as Record<string, unknown>[];
+    expect(msg.content).toBeNull();
+    expect(Array.isArray(msg.tool_calls)).toBe(true);
+    expect(msg.reasoning_content).toBeUndefined();
+  });
+});
+
+describe("selection-flow poisoned session", () => {
+  it("repairs the exact sequence: system note, prior turn, hollow assistant, new selection ask", () => {
+    // Repro: select text → type a modification note → send. The previous
+    // turn left an empty assistant placeholder (thinking-only / stopped /
+    // errored), so messages[2] was assistant-with-nothing and the provider
+    // answered "assistant must provide content, reasoning_content or
+    // tool_calls" for every later send.
+    const msgs: ChatMessage[] = [
+      { id: "s1", role: "system", content: "已切换文档 → 未命名.md" },
+      { id: "u1", role: "user", content: "上一段的修改" },
+      { id: "a1", role: "assistant", content: "", toolCalls: [], thinking: "" },
+      {
+        id: "u2",
+        role: "user",
+        content: "扩充一下\n\n【选区内容】\n机箱外观仅支持基础结构设计…",
+      },
+    ];
+    const body = toOpenAiMessages(chatToWire(msgs)) as Record<string, unknown>[];
+    expect(body).toHaveLength(3);
+    expect(body.map((m) => m.role)).toEqual(["system", "user", "user"]);
+    for (const m of body) {
+      if (m.role !== "assistant") continue;
+      expect(m.content || m.reasoning_content || m.tool_calls).toBeTruthy();
+    }
+  });
+
+  it("keeps a thinking-only prior turn valid via reasoning_content", () => {
+    const msgs: ChatMessage[] = [
+      { id: "u1", role: "user", content: "改写" },
+      { id: "a1", role: "assistant", content: "", thinking: "先分析选区…" },
+      { id: "u2", role: "user", content: "继续" },
+    ];
+    const body = toOpenAiMessages(chatToWire(msgs)) as Record<string, unknown>[];
+    expect(body).toHaveLength(3);
+    expect(body[1].role).toBe("assistant");
+    expect(body[1].reasoning_content).toBe("先分析选区…");
   });
 });

@@ -45,26 +45,47 @@ export interface WireMessage {
   /** OpenAI tool_call_id / Anthropic tool_use_id. */
   toolCallId?: string;
   toolCalls?: { id: string; name: string; args: Record<string, unknown> }[];
+  /** Model reasoning from a previous turn (round-tripped as reasoning_content). */
+  reasoning?: string;
 }
 
 export function chatToWire(messages: ChatMessage[]): WireMessage[] {
-  return messages.map((m) => {
+  const out: WireMessage[] = [];
+  for (const m of messages) {
     if (m.role === "tool") {
-      return {
+      out.push({
         role: "tool" as const,
         content: m.content,
         toolCallId: (m as { toolCallId?: string }).toolCallId,
-      };
+      });
+      continue;
     }
-    return {
+    if (m.role === "assistant") {
+      const toolCalls = m.toolCalls
+        ?.filter((t) => t.status === "done" || t.status === "running")
+        .map((t) => ({ id: t.id, name: t.name, args: t.args }));
+      const reasoning = m.thinking?.trim() ? m.thinking : undefined;
+      // A hollow assistant (cancelled turn, thinking-only without
+      // reasoning round-trip, denied tools) makes providers reject the
+      // whole request: "assistant must provide content, reasoning_content
+      // or tool_calls". Drop it — the chat store never pairs it with
+      // tool-result messages, so nothing is orphaned.
+      if (!m.content?.trim() && !toolCalls?.length && !reasoning) continue;
+      out.push({
+        role: "assistant",
+        content: m.content,
+        toolCalls,
+        reasoning,
+      });
+      continue;
+    }
+    out.push({
       role: m.role,
       content: m.content,
       images: m.images,
-      toolCalls: m.toolCalls
-        ?.filter((t) => t.status === "done" || t.status === "running")
-        .map((t) => ({ id: t.id, name: t.name, args: t.args })),
-    };
-  });
+    });
+  }
+  return out;
 }
 
 /**
@@ -176,7 +197,8 @@ async function httpGet(
 
 /* ===================== OpenAI-compatible ===================== */
 
-function toOpenAiMessages(msgs: WireMessage[]): unknown[] {
+/** Exported for unit tests — the OpenAI-compatible request body mapping. */
+export function toOpenAiMessages(msgs: WireMessage[]): unknown[] {
   return msgs.map((m) => {
     if (m.role === "tool") {
       return {
@@ -190,6 +212,10 @@ function toOpenAiMessages(msgs: WireMessage[]): unknown[] {
         role: "assistant",
         content: m.content || null,
       };
+      // Round-trip the previous turn's reasoning — providers that stream
+      // reasoning_content accept it back and it keeps thinking-only
+      // assistant turns valid.
+      if (m.reasoning) base.reasoning_content = m.reasoning;
       if (m.toolCalls?.length) {
         base.tool_calls = m.toolCalls.map((t) => ({
           id: t.id,
