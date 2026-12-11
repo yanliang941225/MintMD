@@ -86,8 +86,13 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
     const ro = new ResizeObserver(() => syncBounds());
     if (el) ro.observe(el);
     window.addEventListener("resize", syncBounds);
+    // Conditional rows (error banner, load badge) shift the stage without a
+    // resize — re-assert on an interval so the native webview can never
+    // drift up over the URL bar or outside the modal.
+    const iv = window.setInterval(syncBounds, 400);
     return () => {
       ro.disconnect();
+      window.clearInterval(iv);
       window.removeEventListener("resize", syncBounds);
     };
   }, [open, syncBounds]);
@@ -101,10 +106,19 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
   }, [open, loadState, syncBounds]);
 
   useEffect(() => {
-    if (!open && isTauri()) {
-      void invokeClip("clip_embed_close").catch(() => undefined);
-    }
     if (!open) window.clearTimeout(loadTimer.current);
+    if (isTauri()) {
+      if (!open) {
+        void invokeClip("clip_embed_close").catch(() => undefined);
+      }
+      // Unmount (HMR reload, app teardown) must never orphan the native
+      // child webview — a leftover strip keeps floating over the main UI
+      // with its injected toolbar.
+      return () => {
+        void invokeClip("clip_embed_close").catch(() => undefined);
+      };
+    }
+    return undefined;
   }, [open]);
 
   const openWindow = async () => {

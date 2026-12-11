@@ -65,7 +65,11 @@ describe("helpers", () => {
 
   it("dayGroup buckets by date", () => {
     expect(dayGroup(Date.now())).toBe("今天");
-    expect(dayGroup(Date.now() - 3600_000)).toBe("今天");
+    // Earlier today — pin to 00:01 so the assertion holds even when the
+    // suite runs just after midnight (now - 1h would land on yesterday).
+    const earlierToday = new Date();
+    earlierToday.setHours(0, 1, 0, 0);
+    expect(dayGroup(earlierToday.getTime())).toBe("今天");
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
     yesterday.setHours(12, 0, 0, 0);

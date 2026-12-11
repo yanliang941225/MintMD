@@ -911,6 +911,8 @@ fn clip_embed(
     use tauri::{LogicalPosition, LogicalSize};
 
     if let Some(old) = app.get_webview("clipper") {
+        // Hide first — even if close is delayed, nothing stays on screen.
+        let _ = old.hide();
         let _ = old.close();
     }
     let window = app
@@ -1008,6 +1010,10 @@ fn clip_embed_bounds(app: tauri::AppHandle, x: f64, y: f64, w: f64, h: f64) -> R
 #[tauri::command]
 fn clip_embed_close(app: tauri::AppHandle) -> Result<(), String> {
     if let Some(webview) = app.get_webview("clipper") {
+        // Hide first: the child webview is a native layer above the main
+        // window — if close ever lags or fails, a leftover strip (with its
+        // injected toolbar) must not keep floating over the app UI.
+        let _ = webview.hide();
         let _ = webview.close();
     }
     Ok(())
