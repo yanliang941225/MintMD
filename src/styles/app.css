@@ -4430,6 +4430,7 @@ select:focus {
   font-size: 13.5px;
   line-height: 1.55;
   font-family: var(--font-ui);
+  word-break: break-word; /* same breaking rules as the highlight layer */
   resize: none;
   background: transparent;
   color: transparent;
@@ -4437,6 +4438,14 @@ select:focus {
   outline: none;
   display: block;
   width: 100%;
+  /* The highlight layer behind sits at full width — a scrollbar shrinks
+     the textarea's text box (287→276px) and shifts every wrap point, so
+     the caret drifts off the visible text once content overflows. */
+  scrollbar-width: none;
+}
+
+.ai-input::-webkit-scrollbar {
+  display: none;
 }
 
 .ai-input::placeholder {
