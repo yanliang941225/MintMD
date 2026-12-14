@@ -393,19 +393,14 @@ function AppInner() {
     };
   }, []);
 
-  // Drag & drop .md files onto the window → open in reading mode
+  // Drag & drop .md files onto the window → open in reading mode.
+  // The window config sets dragDropEnabled:false so Tauri's own drag-drop
+  // handler stays out of the way — otherwise the webview never sees HTML5
+  // drops and file drags into the AI sidebar (attachments) or onto the
+  // editor (image paste-equivalent) silently do nothing in the packaged
+  // app. Drops already handled deeper in the tree (sidebar, editor) call
+  // preventDefault and are skipped here.
   useEffect(() => {
-    const openPaths = (paths: string[]) => {
-      const md = paths.filter((p) => /\.(md|markdown|txt)$/i.test(p));
-      if (!md.length) return;
-      void (async () => {
-        for (const p of md) {
-          await useWorkspace.getState().openPath(p).catch(() => undefined);
-        }
-        openInReadMode();
-      })();
-    };
-
     const openDroppedFiles = (files: File[]) => {
       const md = files.filter((f) => /\.(md|markdown|txt)$/i.test(f.name));
       if (!md.length) return;
@@ -425,39 +420,21 @@ function AppInner() {
       })();
     };
 
-    if (!isTauri()) {
-      const onDrop = (e: DragEvent) => {
-        const files = Array.from(e.dataTransfer?.files ?? []);
-        if (!files.length) return;
-        e.preventDefault();
-        openDroppedFiles(files);
-      };
-      const onOver = (e: DragEvent) => {
-        if (e.dataTransfer?.types?.includes("Files")) e.preventDefault();
-      };
-      window.addEventListener("drop", onDrop);
-      window.addEventListener("dragover", onOver);
-      return () => {
-        window.removeEventListener("drop", onDrop);
-        window.removeEventListener("dragover", onOver);
-      };
-    }
-
-    let unlisten: (() => void) | undefined;
-    void (async () => {
-      try {
-        const { getCurrentWebview } = await import("@tauri-apps/api/webview");
-        unlisten = await getCurrentWebview().onDragDropEvent((event) => {
-          if (event.payload.type === "drop") {
-            openPaths(event.payload.paths);
-          }
-        });
-      } catch {
-        /* older tauri / browser */
-      }
-    })();
+    const onDrop = (e: DragEvent) => {
+      const files = Array.from(e.dataTransfer?.files ?? []);
+      if (!files.length) return;
+      if (e.defaultPrevented) return; // AI sidebar / editor took it
+      e.preventDefault();
+      openDroppedFiles(files);
+    };
+    const onOver = (e: DragEvent) => {
+      if (e.dataTransfer?.types?.includes("Files")) e.preventDefault();
+    };
+    window.addEventListener("drop", onDrop);
+    window.addEventListener("dragover", onOver);
     return () => {
-      unlisten?.();
+      window.removeEventListener("drop", onDrop);
+      window.removeEventListener("dragover", onOver);
     };
   }, []);
   useEffect(() => {
