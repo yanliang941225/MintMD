@@ -116,13 +116,29 @@ export function FileTree() {
     void refresh();
   }, [refresh]);
 
-  const onOpen = async (path: string, isDir: boolean) => {
-    if (isDir) return;
+  /**
+   * Open in the editor when the file is text; otherwise hand it to the
+   * system default app (binary formats like pdf/png can't be edited here
+   * but must not error out either). Only toast when both paths fail.
+   */
+  const openAnyFile = async (path: string) => {
     try {
       await openPath(path);
     } catch (e) {
-      showToast(t("toast.openFailed", { error: String(e) }));
+      try {
+        const { openPath: openWithSystem } = await import(
+          "@tauri-apps/plugin-opener"
+        );
+        await openWithSystem(path);
+      } catch {
+        showToast(t("toast.openFailed", { error: String(e) }));
+      }
     }
+  };
+
+  const onOpen = async (path: string, isDir: boolean) => {
+    if (isDir) return;
+    await openAnyFile(path);
   };
 
   return (
@@ -136,7 +152,7 @@ export function FileTree() {
             aria-label={t("files.openFile")}
             onClick={async () => {
               const f = await pickFile();
-              if (f) await openPath(f);
+              if (f) await openAnyFile(f);
             }}
           >
             <Icon name="fileOpen" size={15} />
