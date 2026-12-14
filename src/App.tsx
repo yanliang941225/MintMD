@@ -569,6 +569,15 @@ function AppInner() {
     setCounts(latin + cjk, chars);
   }, [viewMode, active?.id, active?.content, setCounts]);
 
+  // Closing the last document leaves no editor to refresh the outline or
+  // the word counts — clear both, or the panel keeps the dead doc's data.
+  const setOutline = useUi((s) => s.setOutline);
+  useEffect(() => {
+    if (active) return;
+    setOutline([]);
+    setCounts(0, 0);
+  }, [active, setOutline, setCounts]);
+
   // Reset preview when switching documents
   useEffect(() => {
     if (active) setPreviewContent(active.content);
