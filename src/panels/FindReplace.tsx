@@ -231,6 +231,9 @@ export function FindReplace({ getSource, isSourceMode, surface }: FindReplacePro
         className="find-input"
         placeholder={t("find.find")}
         value={query}
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
@@ -270,6 +273,9 @@ export function FindReplace({ getSource, isSourceMode, surface }: FindReplacePro
         className="find-input"
         placeholder={t("find.replace")}
         value={replace}
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
         onChange={(e) => setReplace(e.target.value)}
       />
       <button

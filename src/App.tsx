@@ -555,6 +555,22 @@ function AppInner() {
     setCounts(0, 0);
   }, [active, setOutline, setCounts]);
 
+  // macOS WKWebView auto-capitalizes the first letter of text inputs
+  // (system "Capitalize words" behavior). Disable it everywhere — URLs,
+  // search terms, code and API keys are case-sensitive. A focusin listener
+  // covers every input/textarea, including ones added later.
+  useEffect(() => {
+    const onFocus = (e: FocusEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (!el || (el.tagName !== "INPUT" && el.tagName !== "TEXTAREA")) return;
+      el.setAttribute("autocapitalize", "none");
+      el.setAttribute("autocorrect", "off");
+      el.setAttribute("spellcheck", "false");
+    };
+    document.addEventListener("focusin", onFocus, true);
+    return () => document.removeEventListener("focusin", onFocus, true);
+  }, []);
+
   // Reset preview when switching documents
   useEffect(() => {
     if (active) setPreviewContent(active.content);
