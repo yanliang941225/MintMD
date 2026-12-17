@@ -15,6 +15,8 @@ interface UiState {
   findOpen: boolean;
   findQuery: string;
   replaceQuery: string;
+  /** Find bar mode: find-only, or find + replace expanded. */
+  findMode: "find" | "replace";
   outline: OutlineItem[];
   wordCount: number;
   charCount: number;
@@ -36,6 +38,7 @@ interface UiState {
   setFindOpen: (open: boolean) => void;
   setFindQuery: (q: string) => void;
   setReplaceQuery: (q: string) => void;
+  setFindMode: (mode: "find" | "replace") => void;
   setOutline: (items: OutlineItem[]) => void;
   setCounts: (wordCount: number, charCount: number) => void;
   showToast: (msg: string, action?: { label: string; run: () => void }) => void;
@@ -56,6 +59,7 @@ export const useUi = create<UiState>((set) => ({
   findOpen: false,
   findQuery: "",
   replaceQuery: "",
+  findMode: "find",
   outline: [],
   wordCount: 0,
   charCount: 0,
@@ -75,6 +79,7 @@ export const useUi = create<UiState>((set) => ({
   setFindOpen: (open) => set({ findOpen: open }),
   setFindQuery: (q) => set({ findQuery: q }),
   setReplaceQuery: (q) => set({ replaceQuery: q }),
+  setFindMode: (mode) => set({ findMode: mode }),
   setOutline: (items) => set({ outline: items }),
   setCounts: (wordCount, charCount) => set({ wordCount, charCount }),
   showToast: (msg, action) => {

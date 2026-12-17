@@ -65,6 +65,8 @@ export function FindReplace({ getSource, isSourceMode, surface }: FindReplacePro
   const setQuery = useUi((s) => s.setFindQuery);
   const replace = useUi((s) => s.replaceQuery);
   const setReplace = useUi((s) => s.setReplaceQuery);
+  const findMode = useUi((s) => s.findMode);
+  const setFindMode = useUi((s) => s.setFindMode);
   const showToast = useUi((s) => s.showToast);
   const inputRef = useRef<HTMLInputElement>(null);
   const [hits, setHits] = useState(0);
@@ -269,23 +271,42 @@ export function FindReplace({ getSource, isSourceMode, surface }: FindReplacePro
       >
         <Icon name="chevronDown" size={14} />
       </button>
-      <input
-        className="find-input"
-        placeholder={t("find.replace")}
-        value={replace}
-        autoCapitalize="none"
-        autoCorrect="off"
-        spellCheck={false}
-        onChange={(e) => setReplace(e.target.value)}
-      />
       <button
         type="button"
-        className="ghost-btn"
-        disabled={!query || !canReplace}
-        onClick={doReplaceAll}
+        className="icon-btn"
+        title={t("find.toggleReplace")}
+        aria-label={t("find.toggleReplace")}
+        aria-expanded={findMode === "replace"}
+        onClick={() =>
+          setFindMode(findMode === "replace" ? "find" : "replace")
+        }
       >
-        {t("find.replaceAll")}
+        <Icon
+          name={findMode === "replace" ? "chevronDown" : "chevronRight"}
+          size={14}
+        />
       </button>
+      {findMode === "replace" && (
+        <>
+          <input
+            className="find-input"
+            placeholder={t("find.replace")}
+            value={replace}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            onChange={(e) => setReplace(e.target.value)}
+          />
+          <button
+            type="button"
+            className="ghost-btn"
+            disabled={!query || !canReplace}
+            onClick={doReplaceAll}
+          >
+            {t("find.replaceAll")}
+          </button>
+        </>
+      )}
       <button
         type="button"
         className="icon-btn"

@@ -26,7 +26,8 @@ export const ACTION_SPECS: ActionSpec[] = [
   { id: "edit.redo", label: "act.editRedo", group: "group.edit", defaultBinding: "Mod+Shift+Z" },
   { id: "edit.selectAll", label: "act.editSelectAll", group: "group.edit", defaultBinding: "Mod+A" },
   { id: "edit.find", label: "act.editFind", group: "group.edit", defaultBinding: "Mod+F" },
-  { id: "edit.replace", label: "act.editReplace", group: "group.edit", defaultBinding: "Mod+H" },
+  // ⌘H is macOS's Hide App — ⌘⌥F is the standard find-and-replace chord.
+  { id: "edit.replace", label: "act.editReplace", group: "group.edit", defaultBinding: "Mod+Alt+F" },
 
   // ---- 段落 / 标题 ----
   // Mod+0…9 are reserved by browsers (tab switch / zoom) — use Mod+Alt+…

@@ -607,8 +607,14 @@ function AppInner() {
       save: () => void handleSave(),
       saveAs: () => void handleSaveAs(),
       closeTab: () => void closeTab(),
-      find: () => ui.setFindOpen(true),
-      replace: () => ui.setFindOpen(true),
+      find: () => {
+        ui.setFindMode("find");
+        ui.setFindOpen(true);
+      },
+      replace: () => {
+        ui.setFindMode("replace");
+        ui.setFindOpen(true);
+      },
       setViewMode,
       toggleFocus: () =>
         useSettings
@@ -908,7 +914,10 @@ function AppInner() {
             className="icon-btn"
             title={k("action.find", { shortcut: "⌘F" })}
             aria-label={k("act.editFind")}
-            onClick={() => ui.setFindOpen(true)}
+            onClick={() => {
+              ui.setFindMode("find");
+              ui.setFindOpen(true);
+            }}
           >
             <Icon name="search" size={16} />
           </button>
