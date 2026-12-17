@@ -18,6 +18,7 @@ import { MathInline } from "./math-inline";
 import { ActiveBlock } from "./active-block";
 import { SlashCommands } from "./slash-extension";
 import { DiagramCodeBlock } from "./diagram-code-block";
+import { FindHighlight } from "./find-highlight";
 import { t } from "../i18n";
 
 /**
@@ -57,6 +58,7 @@ export function createExtensions() {
       codeBlock: false,
     }),
     DiagramCodeBlock,
+    FindHighlight,
     Link.configure({
       openOnClick: false,
       autolink: true,

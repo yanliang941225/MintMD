@@ -1020,7 +1020,11 @@ function AppInner() {
               }}
             />
           )}
-          <FindReplace />
+          <FindReplace
+            getSource={() => sourceRef.current}
+            isSourceMode={() => viewMode === "source" || viewMode === "split"}
+            surface={viewMode}
+          />
 
           {compareTarget && active ? (
             <DiffEditor

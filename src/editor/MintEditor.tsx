@@ -3,7 +3,7 @@ import { Editor, EditorContent, useEditor } from "@tiptap/react";
 import { useI18n } from "../i18n";
 import { createExtensions } from "./extensions";
 import { postprocessMarkdown, preprocessMarkdown } from "./markdown-io";
-import { setLiveEditor } from "./bridge";
+import { setLiveEditor, setMountedEditor } from "./bridge";
 import { LocalImageAssets, resolveImageSrcs } from "./image-assets";
 import { ensureActiveDocPath } from "../lib/doc-actions";
 import { isTauri } from "../lib/tauri";
@@ -117,11 +117,15 @@ export function MintEditor({ content, onChange, editable = true, onScrollRatio }
   });
 
   useEffect(() => {
-    if (editor && editable) {
-      setLiveEditor(editor);
-      return () => setLiveEditor(null);
-    }
-    return undefined;
+    if (!editor) return undefined;
+    // Find/navigation may walk a read-only editor too; mutating commands
+    // must keep going through getLiveEditor (editable only).
+    setMountedEditor(editor);
+    if (editable) setLiveEditor(editor);
+    return () => {
+      setMountedEditor(null);
+      if (editable) setLiveEditor(null);
+    };
   }, [editor, editable]);
 
   useEffect(() => {

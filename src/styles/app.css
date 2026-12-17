@@ -547,6 +547,18 @@
   min-width: 36px;
 }
 
+/* Find highlights (ProseMirror decorations — visible in read mode too) */
+.find-match {
+  background: color-mix(in srgb, #facc15 40%, transparent);
+  border-radius: 2px;
+}
+
+.find-current {
+  background: color-mix(in srgb, #f59e0b 60%, transparent);
+  border-radius: 2px;
+  outline: 1px solid #d97706;
+}
+
 /* AI sidebar */
 .ai-sidebar {
   width: 320px;

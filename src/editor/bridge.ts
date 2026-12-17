@@ -13,6 +13,20 @@ export function getLiveEditor(): Editor | null {
   return liveEditor;
 }
 
+/**
+ * The mounted editor even when read-only (阅读模式). Find/navigation can
+ * walk it; mutating commands must keep using getLiveEditor.
+ */
+let mountedEditor: Editor | null = null;
+
+export function setMountedEditor(ed: Editor | null) {
+  mountedEditor = ed;
+}
+
+export function getMountedEditor(): Editor | null {
+  return mountedEditor;
+}
+
 export function subscribeLiveEditor(fn: (ed: Editor | null) => void): () => void {
   listeners.add(fn);
   fn(liveEditor);

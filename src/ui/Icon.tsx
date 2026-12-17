@@ -43,6 +43,7 @@ export type IconName =
   | "close"
   | "chevronLeft"
   | "chevronDown"
+  | "chevronUp"
   | "chevronRight"
   | "collapseAll"
   | "expandAll"
@@ -115,6 +116,7 @@ const P: Record<IconName, string> = {
   close: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   chevronLeft: '<path d="m15 18-6-6 6-6"/>',
   chevronDown: '<path d="m6 9 6 6 6-6"/>',
+  chevronUp: '<path d="m18 15-6-6-6 6"/>',
   chevronRight: '<path d="m9 18 6-6-6-6"/>',
   collapseAll: '<path d="m7 12 5-5 5 5"/><path d="m7 19 5-5 5 5"/>',
   expandAll: '<path d="m7 5 5 5 5-5"/><path d="m7 12 5 5 5-5"/>',

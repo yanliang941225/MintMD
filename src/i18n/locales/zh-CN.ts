@@ -192,6 +192,8 @@ export const zhCN = {
   "find.find": "查找",
   "find.replace": "替换为",
   "find.matches": "{count} 处",
+  "find.prev": "上一个",
+  "find.next": "下一个",
   "find.replaceAll": "全部替换",
   "find.close": "关闭查找",
 

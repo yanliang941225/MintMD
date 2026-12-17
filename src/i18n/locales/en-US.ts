@@ -191,6 +191,8 @@ export const enUS: Record<MessageKey, string> = {
   "find.find": "Find",
   "find.replace": "Replace with",
   "find.matches": "{count} match(es)",
+  "find.prev": "Previous match",
+  "find.next": "Next match",
   "find.replaceAll": "Replace all",
   "find.close": "Close find",
 
