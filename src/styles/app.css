@@ -67,6 +67,24 @@
   background: var(--bg-elevated);
   color: var(--fg-muted);
   font-size: 11px;
+  /* Single line always — items used to wrap to two lines at the default
+     window width (filename, word count, autosave all folded). */
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* Filename is the only flexible item: truncate with an ellipsis instead
+   of wrapping; every other entry keeps its intrinsic width. */
+.status-bar > span:first-child {
+  flex: 0 1 auto;
+  min-width: 80px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status-bar > span:not(:first-child),
+.status-bar > button {
+  flex-shrink: 0;
 }
 
 /* Menu */
