@@ -298,13 +298,18 @@ export function useShortcuts(handlers: ShortcutHandlers, overrides: KeymapOverri
       // Global modifiers (Mod+…) are OK even in inputs except bare-modifier combos
       const action = matchEvent(e, overrides);
       if (!action) return;
-      // Let native undo/redo/select-all work in plain text fields
+      // Let native undo/redo/select-all work in plain text fields. Only the
+      // rich editor (ProseMirror contenteditable) keeps its own select-all;
+      // the source editor and textareas living inside the doc (diagram
+      // source) are plain text fields where native select-all is right —
+      // routing them to runOnEditor was a dead end in source mode (no live
+      // TipTap instance) and selected the whole doc from a diagram textarea.
+      const inRichEditor =
+        !!target?.closest(".mint-prose") && !!target?.isContentEditable;
       if (
         editable &&
-        (action.id === "edit.undo" ||
-          action.id === "edit.redo" ||
-          action.id === "edit.selectAll") &&
-        !(target?.closest(".mint-prose, .diagram-source, .source-editor"))
+        (action.id === "edit.undo" || action.id === "edit.redo" || action.id === "edit.selectAll") &&
+        !inRichEditor
       ) {
         return;
       }
