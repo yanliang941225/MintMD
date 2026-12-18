@@ -690,11 +690,15 @@ const CLIPPER_INIT: &str = r#"
       display: flex; gap: 6px; padding: 8px; border-radius: 12px;
       background: rgba(20,20,20,0.92); color: #fff;
       font: 12px/1.2 -apple-system, sans-serif; box-shadow: 0 8px 30px rgba(0,0,0,0.35);
+      /* The bar floats over page content — only its controls should catch
+         clicks; the gaps between them must not block the page underneath. */
+      pointer-events: none;
     }
-    .mint-clip-bar button { border: none; border-radius: 8px; padding: 7px 12px; cursor: pointer; background: #2a2a2a; color: #fff; font-weight: 600; }
+    .mint-clip-bar button { border: none; border-radius: 8px; padding: 7px 12px; cursor: pointer; background: #2a2a2a; color: #fff; font-weight: 600; pointer-events: auto; }
     .mint-clip-bar button:hover { background: #3a3a3a; }
     .mint-clip-bar button.on { background: #10b981; color: #042f2e; }
     .mint-clip-hint { opacity: 0.8; padding: 7px 4px; }
+    .mint-clip-grip { cursor: move; padding: 7px 2px; opacity: 0.6; pointer-events: auto; user-select: none; }
   `;
 
   // The script is injected at document-start when <body> may not exist yet —
@@ -745,6 +749,26 @@ const CLIPPER_INIT: &str = r#"
     });
     hint.textContent = '点「选择」开始剪藏';
     bar.appendChild(hint);
+    // Drag handle — the bar floats over page content, so users need to
+    // move it out of the way of whatever they are clipping.
+    const grip = document.createElement('span');
+    grip.className = 'mint-clip-grip';
+    grip.textContent = '⋮⋮';
+    grip.title = '拖动移动';
+    bar.appendChild(grip);
+    let dragOff = null;
+    grip.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      const r = bar.getBoundingClientRect();
+      dragOff = { x: e.clientX - r.left, y: e.clientY - r.top };
+    });
+    document.addEventListener('mousemove', (e) => {
+      if (!dragOff) return;
+      bar.style.left = (e.clientX - dragOff.x) + 'px';
+      bar.style.top = (e.clientY - dragOff.y) + 'px';
+      bar.style.right = 'auto';
+    });
+    document.addEventListener('mouseup', () => { dragOff = null; });
     document.body.appendChild(bar);
   }
 
