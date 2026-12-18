@@ -85,7 +85,15 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
     const el = stageRef.current;
     const ro = new ResizeObserver(() => syncBounds());
     if (el) ro.observe(el);
-    window.addEventListener("resize", syncBounds);
+    // Debounce resize: the macOS fullscreen animation fires resize
+    // repeatedly — syncing mid-animation measures a transient rect and
+    // leaves the child webview mispositioned.
+    let resizeTimer = 0;
+    const onResize = () => {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(syncBounds, 100);
+    };
+    window.addEventListener("resize", onResize);
     // Conditional rows (error banner, load badge) shift the stage without a
     // resize — re-assert on an interval so the native webview can never
     // drift up over the URL bar or outside the modal.
@@ -93,7 +101,8 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
     return () => {
       ro.disconnect();
       window.clearInterval(iv);
-      window.removeEventListener("resize", syncBounds);
+      window.clearTimeout(resizeTimer);
+      window.removeEventListener("resize", onResize);
     };
   }, [open, syncBounds]);
 
@@ -271,10 +280,13 @@ export function WebClipper({ open, onClose, onInsert }: WebClipperProps) {
             className={`ghost-btn${fullscreen ? " is-on" : ""}`}
             onClick={() => {
               void invokeClip("clip_fullscreen", { enable: !fullscreen }).catch(
-                () => undefined,
+                (e) => console.error("clip fullscreen failed", e),
               );
               setFullscreen(!fullscreen);
+              // Sync early and again after the macOS fullscreen animation
+              // (~1s) settles — the child webview has no auto-resize.
               window.setTimeout(syncBounds, 250);
+              window.setTimeout(syncBounds, 1200);
             }}
           >
             <Icon name="target" size={13} />
