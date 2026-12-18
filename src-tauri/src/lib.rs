@@ -706,9 +706,28 @@ const CLIPPER_INIT: &str = r#"
   // Style injection lives in install() too: document.documentElement is null
   // at document-start, and a throw there aborted everything after it.
   const SEL = 'h1,h2,h3,h4,h5,h6,p,li,pre,blockquote,figure,table,img,ul,ol';
+  // Block-level containers that are meaningful selection targets when the
+  // clicked element is not in SEL (e.g. Baidu's div-based search results).
+  const BLOCK = 'div,section,article,main,aside,header,footer,nav,form,fieldset,details,figure,td,th,dd,dt';
   // 默认「浏览」：和普通网页一样正常点；点工具条「选择」才进入框选模式。
   let mode = false;
   let bar = null;
+
+  /** Resolve the element a click should select: closest SEL match, else
+   *  the nearest block-level ancestor with text content. */
+  function resolveTarget(el) {
+    if (!el || el.nodeType !== 1) return null;
+    const sel = el.closest && el.closest(SEL);
+    if (sel) return sel;
+    let cur = el;
+    while (cur && cur !== document.body && cur !== document.documentElement) {
+      if (cur.nodeType === 1 && cur.matches && cur.matches(BLOCK)) {
+        if ((cur.textContent || '').trim().length > 0) return cur;
+      }
+      cur = cur.parentElement;
+    }
+    return null;
+  }
 
   function ensureStyle() {
     if (!document.documentElement) return;
@@ -776,17 +795,28 @@ const CLIPPER_INIT: &str = r#"
   // get replaced after navigation instead of detaching with them.
   document.addEventListener('mouseover', (e) => {
     if (!mode) return;
-    const el = e.target.closest && e.target.closest(SEL);
+    const el = resolveTarget(e.target);
     if (el) el.classList.add('mint-clip-hover');
   });
   document.addEventListener('mouseout', (e) => {
-    const el = e.target.closest && e.target.closest(SEL);
+    const el = resolveTarget(e.target);
     if (el) el.classList.remove('mint-clip-hover');
   });
   document.addEventListener('click', (ev) => {
     if (!mode) return;
     if (ev.target.closest && ev.target.closest('.mint-clip-bar')) return;
-    const block = ev.target.closest && ev.target.closest(SEL);
+    // Alt+click: select the parent container (article/main/section/div)
+    // so a whole article can be picked in one click.
+    if (ev.altKey) {
+      const parent = ev.target.closest && ev.target.closest('article,main,section,aside,div');
+      if (parent && parent !== document.body) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        parent.classList.toggle('mint-clip-sel');
+        return;
+      }
+    }
+    const block = resolveTarget(ev.target);
     if (block) {
       ev.preventDefault();
       ev.stopPropagation();
