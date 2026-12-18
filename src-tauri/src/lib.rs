@@ -883,6 +883,10 @@ const CLIPPER_INIT: &str = r#"
   // async collector: pulls images with the page's own cookies, then
   // publishes the payload on window.__mintClipResult for clip_capture.
   window.__mintClipRun = function () {
+    // Clear the previous result first — the Rust poll reads
+    // __mintClipResult immediately, and a stale empty result from an
+    // earlier capture would be returned before this run finishes.
+    window.__mintClipResult = null;
     (async () => {
       const parts = [];
       document.querySelectorAll('.mint-clip-sel').forEach((el) => parts.push(el.outerHTML));
