@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { useI18n } from "../i18n";
 import { useUi } from "../stores/ui";
-import { getLiveEditor, getMountedEditor } from "../editor/bridge";
+import { getLiveEditor, getMountedEditor, setProgrammaticSelection } from "../editor/bridge";
 import {
   clearFindHighlights,
   setFindHighlights,
@@ -154,11 +154,17 @@ export function FindReplace({ getSource, isSourceMode, surface }: FindReplacePro
       }
       const m = matches[idx];
       setFindHighlights(ed, matches, idx);
+      // Mark the jump as programmatic so the AI selection toolbar does
+      // not pop up on every find step. The flag is consumed by the
+      // selectionchange handler; the timeout is a fallback in case the
+      // selection did not actually change.
+      setProgrammaticSelection(true);
       ed.chain()
         .focus()
         .setTextSelection({ from: m.from, to: m.to })
         .scrollIntoView()
         .run();
+      window.setTimeout(() => setProgrammaticSelection(false), 200);
       setHits(matches.length);
       setCurrent(idx + 1);
     },

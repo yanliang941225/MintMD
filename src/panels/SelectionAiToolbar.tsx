@@ -5,7 +5,7 @@ import { useI18n, type MessageKey } from "../i18n";
 import { useSettings } from "../stores/settings";
 import { useUi } from "../stores/ui";
 import { useWorkspace } from "../stores/workspace";
-import { getLiveEditor } from "../editor/bridge";
+import { getLiveEditor, isProgrammaticSelection, setProgrammaticSelection } from "../editor/bridge";
 import { SelectionAiAction } from "../types";
 
 const LABELS: { id: SelectionAiAction; label: MessageKey; prompt: (s: string) => string }[] = [
@@ -39,6 +39,16 @@ export function SelectionAiToolbar() {
 
   useEffect(() => {
     const onSel = () => {
+      // Find navigation selects matches programmatically — never pop the
+      // AI toolbar for those. Consume the flag here (selectionchange
+      // fires async, after the jump); the timeout in FindReplace is the
+      // fallback when the selection did not actually change.
+      if (isProgrammaticSelection()) {
+        setProgrammaticSelection(false);
+        window.clearTimeout(hideTimer.current);
+        setRect(null);
+        return;
+      }
       window.clearTimeout(hideTimer.current);
       hideTimer.current = window.setTimeout(() => {
         const ed = getLiveEditor();

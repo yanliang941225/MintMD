@@ -27,6 +27,21 @@ export function getMountedEditor(): Editor | null {
   return mountedEditor;
 }
 
+/**
+ * True while a programmatic selection change (find navigation) is in
+ * flight — selection-driven UI like the AI selection toolbar must not
+ * treat it as a user selection.
+ */
+let programmaticSelection = false;
+
+export function setProgrammaticSelection(v: boolean) {
+  programmaticSelection = v;
+}
+
+export function isProgrammaticSelection(): boolean {
+  return programmaticSelection;
+}
+
 export function subscribeLiveEditor(fn: (ed: Editor | null) => void): () => void {
   listeners.add(fn);
   fn(liveEditor);
