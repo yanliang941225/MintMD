@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import { Icon } from "../ui/Icon";
 import { useI18n } from "../i18n";
 import { useUi } from "../stores/ui";
-import { getLiveEditor } from "../editor/bridge";
+import { getLiveEditor, getMountedEditor } from "../editor/bridge";
+import type { SourceEditorHandle } from "../editor/SourceEditor";
 import {
   buildOutlineTree,
   expandableIds,
@@ -11,7 +12,12 @@ import {
 
 const LEVEL_OPTIONS = [1, 2, 3, 4, 5, 6] as const;
 
-export function Outline() {
+interface OutlineProps {
+  /** Source-mode textarea handle (源码/分栏). */
+  getSource?: () => SourceEditorHandle | null;
+}
+
+export function Outline({ getSource }: OutlineProps) {
   const { t } = useI18n();
   const outline = useUi((s) => s.outline);
   const [maxLevel, setMaxLevel] = useState<number>(6);
@@ -36,16 +42,46 @@ export function Outline() {
   const expandAll = () => setCollapsed(new Set());
 
   const jumpTo = (pos: number) => {
-    const ed = getLiveEditor();
-    if (!ed) return;
-    ed.commands.focus();
-    ed.commands.setTextSelection(pos + 1);
-    const dom = ed.view.domAtPos(Math.min(pos + 1, ed.state.doc.content.size));
-    const el =
-      dom.node.nodeType === 1
-        ? (dom.node as HTMLElement)
-        : dom.node.parentElement;
-    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+    // Write mode: live ProseMirror editor.
+    const live = getLiveEditor();
+    if (live) {
+      live.commands.focus();
+      live.commands.setTextSelection(pos + 1);
+      const dom = live.view.domAtPos(Math.min(pos + 1, live.state.doc.content.size));
+      const el =
+        dom.node.nodeType === 1
+          ? (dom.node as HTMLElement)
+          : dom.node.parentElement;
+      el?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    // Read mode: mounted but non-editable editor — selection still scrolls.
+    const mounted = getMountedEditor();
+    if (mounted) {
+      mounted.commands.setTextSelection(pos + 1);
+      const dom = mounted.view.domAtPos(
+        Math.min(pos + 1, mounted.state.doc.content.size),
+      );
+      const el =
+        dom.node.nodeType === 1
+          ? (dom.node as HTMLElement)
+          : dom.node.parentElement;
+      el?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    // Source / split mode: outline positions are character offsets into the
+    // markdown — select the heading line and scroll the textarea to it.
+    const ta = getSource?.()?.getElement();
+    if (!ta) return;
+    const value = ta.value;
+    const lineEnd = value.indexOf("\n", pos);
+    const end = lineEnd === -1 ? value.length : lineEnd;
+    ta.focus();
+    ta.setSelectionRange(pos, Math.max(end, pos + 1));
+    const lineHeight =
+      parseFloat(window.getComputedStyle(ta).lineHeight) || 20;
+    const lineNum = value.slice(0, pos).split("\n").length - 1;
+    ta.scrollTop = Math.max(0, lineNum * lineHeight - ta.clientHeight / 3);
   };
 
   return (

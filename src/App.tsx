@@ -1026,7 +1026,7 @@ function AppInner() {
             ) : leftTab === "history" ? (
               <HistoryPanel />
             ) : (
-              <Outline />
+              <Outline getSource={() => sourceRef.current} />
             )}
           </aside>
         )}
