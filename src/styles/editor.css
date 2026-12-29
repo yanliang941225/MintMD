@@ -618,10 +618,8 @@
 .diagram-source {
   display: block;
   width: 100%;
-  min-height: 140px;
   border: none;
   outline: none;
-  resize: vertical;
   padding: 14px 16px;
   background: transparent;
   color: var(--fg);

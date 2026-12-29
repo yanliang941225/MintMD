@@ -127,6 +127,16 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
       codeArea.className = "diagram-source";
       codeArea.spellcheck = false;
       codeArea.value = node.textContent;
+      // Auto-height: a one-line snippet should not leave a 140px void.
+      // Defer with rAF — ProseMirror attaches the node view to the document
+      // asynchronously; measuring before that yields scrollHeight = 0.
+      const resizeTextarea = () => {
+        requestAnimationFrame(() => {
+          codeArea.style.height = "auto";
+          codeArea.style.height = `${codeArea.scrollHeight}px`;
+        });
+      };
+      resizeTextarea();
 
       const figure = document.createElement("div");
       figure.className = "diagram-figure";
@@ -466,6 +476,7 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
 
       codeArea.addEventListener("input", () => {
         commitSource();
+        resizeTextarea();
       });
 
       // Language badge click → quick switch among diagram types
@@ -552,6 +563,7 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
       // Initial layout — prefer the node attr, fall back to a `height:` line
       // in the source so the size survives markdown export/import.
       codeArea.value = node.textContent;
+      resizeTextarea();
       const specHeight = Number(
         /height[:=]\s*(\d+)/i.exec(node.textContent)?.[1] ?? 0,
       );
@@ -560,11 +572,13 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
       if (initialHeight > 0) figure.style.height = `${initialHeight}px`;
       if (isDiagram) {
         dom.append(bar, figure, grip, errorBox, dataPanel, codeArea);
+        resizeTextarea(); // after insert — scrollHeight needs the element in the DOM
         showFigureShell();
         showFigureActions();
         void renderFigure();
       } else {
         dom.append(bar, codeArea);
+        resizeTextarea(); // after insert — scrollHeight needs the element in the DOM
         showEdit();
       }
       // give the caret somewhere to land after the block
@@ -592,6 +606,7 @@ export const DiagramCodeBlock = Node.create<DiagramCodeBlockOptions>({
           const nextText = updated.textContent;
           if (codeArea.value !== nextText && document.activeElement !== codeArea) {
             codeArea.value = nextText;
+            resizeTextarea();
           }
           if (!isBoard) {
             const nextHeight = Number((updated.attrs as { height?: number }).height ?? 0);
